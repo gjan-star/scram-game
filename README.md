@@ -4,8 +4,8 @@
 
 ## 주요 기능
 
-- **실제 지도 (Leaflet + OpenStreetMap / CARTO Dark Matter)**
-  - API 키 없이 작동하는 CartoDB Dark Matter 다크모드 지도를 기본으로 사용합니다.
+- **실제 지도 (Leaflet + OpenStreetMap, API 키 불필요)**
+  - 표준 OpenStreetMap 타일(`tile.openstreetmap.org`)을 사용하며, CSS 필터로 다크모드 지도를 구현해 API 키가 전혀 필요하지 않습니다.
   - 상단 **🌙 다크맵 / ☀️ 라이트맵** 버튼으로 야외 주간 가독성을 높일 수 있습니다.
   - 방장은 지도를 직접 탭해 **플레이 존 중심 좌표**를 이동하거나 반경(`100m`~`2000m`)을 조정·축소할 수 있습니다.
 - **실시간 멀티플레이 (Supabase Realtime Broadcast + Presence)**
