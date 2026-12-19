@@ -1,0 +1,1283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>ECHO MEMORY · 순서 기억 테이블 게임</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #111827;
+      --panel-2: #0f172a;
+      --line: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at 20% 0%, #1e1b4b 0%, #0b1120 46%, #050811 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      overflow: hidden;
+    }
+    button, input { font-family: inherit; }
+
+    /* Views */
+    .view { display: none; width: 100%; height: 100%; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Top Header (Setup) */
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.88);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+    .back-link {
+      text-decoration: none; color: #cbd5e1;
+      font-size: 13px; font-weight: 800;
+      padding: 6px 10px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand h1 {
+      margin: 0; font-size: 17px; font-weight: 900; letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .rt-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 800;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--line); color: #cbd5e1;
+    }
+    .rt-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+    .rt-dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .rt-dot.mid { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .rt-dot.err { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    /* Setup Scroll Area */
+    .setup-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 14px 28px;
+      width: 100%; max-width: 520px; margin: 0 auto;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 18px; padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+    }
+    .card-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13.5px; font-weight: 900; color: #e2e8f0; margin-bottom: 10px;
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: rgba(2, 6, 23, 0.65); padding: 4px; border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px 10px; border: 0; border-radius: 9px;
+      background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active { background: #1e293b; color: #f8fafc; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+
+    .field-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .text-input {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: rgba(2, 6, 23, 0.72);
+      color: var(--text); font-size: 14px; font-weight: 700; outline: none;
+    }
+    .text-input:focus { border-color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+
+    .btn-secondary {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 165, 233, 0.16); color: #e0f2fe;
+      font-size: 13.5px; font-weight: 900; cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-primary {
+      width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 16px; border: 0;
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6 58%, #ec4899);
+      color: #ffffff; font-size: 16px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 12px 28px rgba(139, 92, 246, 0.35);
+      touch-action: manipulation; position: relative; z-index: 5;
+    }
+    .btn-primary:disabled {
+      opacity: 0.55; cursor: not-allowed; box-shadow: none;
+    }
+    .btn-ghost {
+      padding: 6px 10px; border-radius: 9px;
+      border: 1px solid var(--line); background: rgba(30, 41, 59, 0.7);
+      color: #cbd5e1; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+
+    .room-box {
+      margin-top: 12px; padding: 12px; border-radius: 14px;
+      background: rgba(2, 6, 23, 0.58); border: 1px solid var(--line);
+    }
+    .room-code-big {
+      font-size: 28px; font-weight: 900; letter-spacing: 6px;
+      color: #38bdf8; line-height: 1.1;
+    }
+    .auto-approve-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; padding: 8px 10px; border-radius: 10px;
+      background: rgba(34, 197, 94, 0.11); border: 1px solid rgba(34, 197, 94, 0.3);
+      font-size: 11.5px; color: #bbf7d0; cursor: pointer; user-select: none;
+    }
+    .wait-banner {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a; font-size: 12.5px; line-height: 1.5;
+    }
+    .member-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .member-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 13px; font-weight: 700;
+    }
+    .pair-badges { display: inline-flex; align-items: center; gap: 4px; }
+    .mini-swatch {
+      width: 22px; height: 22px; border-radius: 7px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    .mini-act {
+      padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .mini-act.ok { background: #22c55e; color: #052e16; }
+    .mini-act.no { background: #ef4444; color: #fff; }
+
+    .guide-list {
+      margin: 0; padding-left: 18px;
+      font-size: 12.5px; color: #cbd5e1; line-height: 1.65;
+    }
+    .guide-list li { margin-bottom: 4px; }
+    .best-badge {
+      font-size: 11.5px; font-weight: 900; color: #fde047;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.35);
+    }
+
+    /* PLAY VIEW: Exact MESCLA 2 giant half-tiles */
+    .play-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 10px;
+      background: rgba(2, 6, 23, 0.92);
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .hud-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid var(--line);
+      font-size: 12px; font-weight: 900; white-space: nowrap;
+    }
+    .hud-chip.watch { border-color: #f59e0b; color: #fde68a; background: rgba(245,158,11,0.16); }
+    .hud-chip.play { border-color: #22c55e; color: #bbf7d0; background: rgba(34,197,94,0.16); }
+    .hud-chip.fail { border-color: #ef4444; color: #fecaca; background: rgba(239,68,68,0.18); }
+
+    .status-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--line);
+      font-size: 12.5px; font-weight: 800; color: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .step-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
+    .s-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: rgba(148, 163, 184, 0.3);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .s-dot.done { background: #22c55e; }
+    .s-dot.cur { background: #facc15; transform: scale(1.25); box-shadow: 0 0 8px #facc15; }
+
+    .board-wrap {
+      flex: 1; padding: 10px; display: flex; min-height: 0;
+      position: relative;
+    }
+    .big-phone-board {
+      flex: 1; display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr;
+      gap: 10px; width: 100%; height: 100%;
+    }
+    @media (orientation: landscape) {
+      .big-phone-board {
+        grid-template-columns: 1fr 1fr; grid-template-rows: 1fr;
+      }
+    }
+    .half-tile {
+      position: relative; width: 100%; height: 100%;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      border-radius: 26px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      color: #fff; cursor: pointer; user-select: none; touch-action: manipulation;
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      filter: brightness(0.72) saturate(0.88);
+      overflow: hidden;
+    }
+    .half-tile.watch-dim {
+      filter: brightness(0.46) saturate(0.7);
+    }
+    .half-tile.lit {
+      filter: brightness(1.32) saturate(1.25);
+      border-color: #ffffff;
+      transform: scale(0.985);
+      box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.8), 0 0 42px rgba(255, 255, 255, 0.9), inset 0 0 36px rgba(255, 255, 255, 0.55);
+      z-index: 3;
+    }
+    .half-tile.playable:active {
+      transform: scale(0.96);
+    }
+    .half-tile.wrong-flash {
+      animation: wrongShake 0.35s ease;
+      box-shadow: 0 0 0 5px #ef4444, inset 0 0 50px rgba(239, 68, 68, 0.85);
+    }
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .g-ico { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); pointer-events: none; }
+    .g-lbl { font-size: 26px; font-weight: 900; letter-spacing: 0.4px; text-shadow: 0 3px 12px rgba(0,0,0,0.45); pointer-events: none; }
+    .g-sub {
+      font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255,255,255,0.28);
+      pointer-events: none;
+    }
+    .watch-step-badge {
+      position: absolute; top: 14px; right: 14px;
+      min-width: 34px; height: 34px; padding: 0 9px; border-radius: 999px;
+      background: rgba(0, 0, 0, 0.58); border: 2px solid #fff;
+      font-size: 15px; font-weight: 900; display: none;
+      align-items: center; justify-content: center; pointer-events: none;
+    }
+    .half-tile.lit .watch-step-badge { display: flex; }
+
+    /* Overlay (Game Over / Round Fail) */
+    .overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(2, 6, 23, 0.84); backdrop-filter: blur(8px);
+    }
+    .overlay.show { display: flex; }
+    .overlay-card {
+      width: 100%; max-width: 360px;
+      background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 22px; padding: 20px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .overlay-card h2 { margin: 0 0 8px; font-size: 22px; font-weight: 900; }
+    .stat-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 16px;
+    }
+    .stat-box {
+      padding: 12px; border-radius: 14px;
+      background: rgba(30, 41, 59, 0.8); border: 1px solid var(--line);
+    }
+    .stat-num { font-size: 24px; font-weight: 900; color: #38bdf8; }
+    .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 16px);
+      z-index: 260; opacity: 0; pointer-events: none;
+      padding: 10px 16px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96); color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      font-size: 13px; font-weight: 800; transition: all 0.2s ease;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Floating Pop */
+    .floating-pop {
+      position: fixed; z-index: 220; pointer-events: none;
+      font-size: 22px; font-weight: 900;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+      transform: translate(-50%, -50%);
+      animation: popUp 0.62s ease-out forwards;
+    }
+    @keyframes popUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(1.25); }
+    }
+  </style>
+</head>
+<body>
+  <!-- SETUP / LOBBY VIEW -->
+  <section class="view active" id="viewSetup">
+    <header class="top-bar">
+      <a class="back-link" href="./index.html">← 게임 선택</a>
+      <div class="brand">
+        <h1>ECHO MEMORY</h1>
+      </div>
+      <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
+    </header>
+
+    <div class="setup-scroll">
+      <div class="card">
+        <div class="card-title">
+          <span>🌐 멀티플레이 방 연결</span>
+          <span class="best-badge" id="lobbyBestBadge">최고 R0</span>
+        </div>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabCreate">방 만들기 (방장)</button>
+          <button type="button" class="tab-btn" id="tabJoin">방 참가하기</button>
+        </div>
+
+        <div class="field-label">내 닉네임</div>
+        <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
+
+        <div id="createPanel" style="margin-top:10px;">
+          <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+        </div>
+
+        <div id="joinPanel" style="display:none; margin-top:10px;">
+          <div class="row-2">
+            <input class="text-input" id="inpJoinCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리" />
+            <button type="button" class="btn-secondary" id="btnJoinRoom">입장 요청</button>
+          </div>
+        </div>
+
+        <div class="wait-banner" id="waitApprovalBanner" style="display:none;">
+          ⏳ <strong>방장 승인 대기 중...</strong><br />
+          방장이 승인하거나 게임을 시작하면 즉시 입장합니다.
+        </div>
+
+        <div class="room-box" id="onlineRoomBox" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);">방 코드 (친구에게 공유)</div>
+              <div class="room-code-big" id="displayRoomCode">----</div>
+            </div>
+            <span class="rt-pill" id="onlineRoleBadge">방장</span>
+          </div>
+
+          <label class="auto-approve-bar" id="autoApproveWrap">
+            <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
+            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#22c55e;" />
+          </label>
+
+          <div id="pendingWrap" style="display:none; margin-top:10px;">
+            <div style="font-size:11px;font-weight:800;color:#fde68a;">승인 대기 요청</div>
+            <div class="member-list" id="pendingList"></div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;">참가자 &amp; 내 폰 타일 2개</div>
+          <div class="member-list" id="memberList"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btnStartGame">🎮 방을 만들거나 참가 후 시작</button>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">
+          <span>📖 순서 기억(에코) 규칙 안내</span>
+        </div>
+        <ul class="guide-list">
+          <li><strong>멀티플레이 전용</strong>: 모든 참여 폰을 테이블 위에 펼쳐 놓고 <strong>하나의 기억판</strong>으로 함께 플레이합니다. (싱글/AI 없음)</li>
+          <li><strong>폰당 2개 대형 타일</strong>: 각 폰은 서로 다른 2개의 고유 색·아이콘 타일(상/하 또는 좌/우)을 가집니다.</li>
+          <li><strong>시연 단계 (WATCH)</strong>: 매 라운드마다 전체 참여 폰의 타일 중 1개가 순서에 추가됩니다. 모든 폰이 순서대로 번쩍이는 타일과 <strong>단계 번호</strong>를 기억하세요!</li>
+          <li><strong>입력 단계 (PLAY)</strong>: 기억한 순서대로 테이블 위의 실제 폰 타일을 직접 터치하세요. 정답이면 즉시 다음 단계로, 오답이면 팀 목숨이 1개 줄어듭니다.</li>
+          <li><strong>가속 &amp; 목숨</strong>: 라운드가 올라갈수록 시연 속도가 점점 빨라집니다. 팀 목숨 3개를 모두 잃기 전까지 <strong>최고 라운드</strong>에 도전하세요!</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLAY VIEW (2 Giant Half-Tiles per Phone) -->
+  <section class="view" id="viewPlay">
+    <div class="play-hud">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip" id="hudRound">R1</span>
+        <span class="hud-chip watch" id="hudPhase">👀 시연 중</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip" id="hudLives">❤️❤️❤️</span>
+        <span class="hud-chip" id="hudSpeed">0.70s</span>
+        <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <span id="statusMessage">시퀀스를 잘 기억하세요!</span>
+      <div class="step-dots" id="stepDots"></div>
+    </div>
+
+    <div class="board-wrap" id="boardWrap">
+      <div class="big-phone-board" id="bigPhoneBoard">
+        <button type="button" class="half-tile" id="half0"></button>
+        <button type="button" class="half-tile" id="half1"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- GAME OVER OVERLAY -->
+  <div class="overlay" id="resultOverlay">
+    <div class="overlay-card">
+      <h2 id="resultTitle">게임 종료!</h2>
+      <p style="margin:0;font-size:13px;color:#cbd5e1;" id="resultSub">팀 목숨을 모두 사용했습니다.</p>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="statFinalRound">R1</div>
+          <div class="stat-lbl">달성 라운드</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statBestRound" style="color:#fde047;">R1</div>
+          <div class="stat-lbl">팀 최고 기록</div>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 도전하기</button>
+      <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    // Hub Telegram Gate Check (redirect if not approved)
+    if (localStorage.getItem("partyHubApproved") !== "true") {
+      window.location.replace("./index.html");
+      return;
+    }
+
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const BEST_KEY = "echoMemoryBestRound";
+    const MAX_LIVES = 3;
+
+    // 16 distinct vibrant color + icon definitions (up to 8 phones x 2 unique tiles)
+    const PALETTE = [
+      { id: 0, name: "사과", bg: "linear-gradient(135deg,#ef4444,#b91c1c)", color: "#fca5a5", freq: 261.63, path: '<path d="M12 6c2.5-3 6-2 6 2 0 5-4 10-6 11-2-1-6-6-6-11 0-4 3.5-5 6-2z" fill="#fff"/>' },
+      { id: 1, name: "물방울", bg: "linear-gradient(135deg,#0ea5e9,#0369a1)", color: "#7dd3fc", freq: 293.66, path: '<path d="M12 3c4.5 6 7 9.5 7 13a7 7 0 01-14 0c0-3.5 2.5-7 7-13z" fill="#fff"/>' },
+      { id: 2, name: "나뭇잎", bg: "linear-gradient(135deg,#22c55e,#15803d)", color: "#86efac", freq: 329.63, path: '<path d="M19 4C9 4 5 11 5 19c8 0 15-4 14-15z" fill="#fff"/><path d="M6 18l9-9" stroke="#15803d" stroke-width="2" stroke-linecap="round"/>' },
+      { id: 3, name: "태양", bg: "linear-gradient(135deg,#f59e0b,#b45309)", color: "#fde047", freq: 349.23, path: '<circle cx="12" cy="12" r="5" fill="#fff"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></g>' },
+      { id: 4, name: "눈꽃", bg: "linear-gradient(135deg,#06b6d4,#0e7490)", color: "#67e8f9", freq: 392.00, path: '<g stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></g>' },
+      { id: 5, name: "보석", bg: "linear-gradient(135deg,#a855f7,#6b21a8)", color: "#d8b4fe", freq: 440.00, path: '<path d="M12 3l8 7-8 11L4 10l8-7z" fill="#fff"/>' },
+      { id: 6, name: "하트", bg: "linear-gradient(135deg,#ec4899,#9d174d)", color: "#f9a8d4", freq: 493.88, path: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z" fill="#fff"/>' },
+      { id: 7, name: "번개", bg: "linear-gradient(135deg,#eab308,#ca8a04)", color: "#fef08a", freq: 523.25, path: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="#fff"/>' },
+      { id: 8, name: "별", bg: "linear-gradient(135deg,#6366f1,#3730a3)", color: "#a5b4fc", freq: 587.33, path: '<path d="M12 2l2.9 6.3L22 9.2l-5 4.9 1.2 6.9L12 17.7 5.8 21 7 14.1 2 9.2l7.1-.9L12 2z" fill="#fff"/>' },
+      { id: 9, name: "달", bg: "linear-gradient(135deg,#64748b,#334155)", color: "#e2e8f0", freq: 659.25, path: '<path d="M17 15a7 7 0 01-8-10A7 7 0 1017 15z" fill="#fff"/>' },
+      { id: 10, name: "왕관", bg: "linear-gradient(135deg,#fb923c,#c2410c)", color: "#fed7aa", freq: 698.46, path: '<path d="M3 18l2-11 5 5 2-6 2 6 5-5 2 11H3z" fill="#fff"/>' },
+      { id: 11, name: "음표", bg: "linear-gradient(135deg,#14b8a6,#0f766e)", color: "#5eead4", freq: 783.99, path: '<path d="M9 18a2.5 2.5 0 11-2-2.4V5l12-2v10.5a2.5 2.5 0 11-2-2.4V6.2l-8 1.3V18z" fill="#fff"/>' }
+    ];
+
+    function iconSvg(pal, size = 70) {
+      return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${pal.path}</svg>`;
+    }
+
+    // Web Audio synth (distinct musical tone per tile)
+    class SFX {
+      constructor() { this.ctx = null; }
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur = 0.16, type = "sine", vol = 0.16) {
+        this.ensure();
+        if (!this.ctx) return;
+        const c = this.ctx, now = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(now); o.stop(now + dur + 0.02);
+      }
+      tile(pal) { this.tone(pal ? pal.freq : 440, 0.22, "triangle", 0.19); }
+      ok() { this.tone(523.25, 0.11, "triangle", 0.14); setTimeout(() => this.tone(783.99, 0.15, "triangle", 0.14), 90); }
+      wrong() { this.tone(160, 0.28, "sawtooth", 0.18); }
+      over() { this.tone(240, 0.16, "sawtooth", 0.15); setTimeout(() => this.tone(150, 0.28, "sawtooth", 0.15), 140); }
+    }
+    const sfx = new SFX();
+
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+    const myId = hubPlayerId || ("mem-" + Math.random().toString(36).slice(2, 9));
+    const savedNick = localStorage.getItem("partyHubNickname") || "";
+
+    const state = {
+      isHost: true,
+      approved: false,
+      autoApprove: true,
+      roomCode: "",
+      nickname: savedNick,
+      players: [],        // { id, name, isHost, tileIds: [a, b] }
+      pending: [],        // { id, name }
+      running: false,
+      phase: "lobby",     // "lobby" | "watch" | "play" | "fail" | "over"
+      round: 1,
+      lives: MAX_LIVES,
+      sequence: [],       // [{ playerId, halfIdx, palId }]
+      stepIndex: 0,       // current input step during PLAY
+      stepMs: 700,
+      bestRound: Number(localStorage.getItem(BEST_KEY) || "0"),
+      watchTimers: [],
+      seenTapIds: new Set()
+    };
+
+    let sbClient = null;
+    let channel = null;
+    let toastTimer = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+    }
+
+    function setRtBadge(kind, text) {
+      document.getElementById("rtDot").className = "rt-dot" + (kind ? " " + kind : "");
+      document.getElementById("rtText").textContent = text;
+    }
+
+    function getClient() {
+      if (sbClient) return sbClient;
+      if (window.supabase && window.supabase.createClient) {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+      return sbClient;
+    }
+
+    function send(event, payload) {
+      if (!channel) return;
+      channel.send({ type: "broadcast", event, payload }).catch(() => {});
+    }
+
+    function clearWatchTimers() {
+      state.watchTimers.forEach((t) => clearTimeout(t));
+      state.watchTimers = [];
+    }
+
+    function assignTilePairs() {
+      state.players.forEach((p, idx) => {
+        const a = (idx * 2) % PALETTE.length;
+        const b = (idx * 2 + 1) % PALETTE.length;
+        p.tileIds = [a, b];
+      });
+    }
+
+    function getMyPlayer() {
+      return state.players.find((p) => p.id === myId) || null;
+    }
+
+    function updateBestBadge() {
+      document.getElementById("lobbyBestBadge").textContent = `최고 R${state.bestRound}`;
+    }
+
+    function saveBestRound(r) {
+      if (r > state.bestRound) {
+        state.bestRound = r;
+        localStorage.setItem(BEST_KEY, String(r));
+        updateBestBadge();
+      }
+    }
+
+    function renderLobbyMembers() {
+      const list = document.getElementById("memberList");
+      list.innerHTML = state.players.map((p) => {
+        const ids = p.tileIds || [0, 1];
+        const p0 = PALETTE[ids[0] % PALETTE.length];
+        const p1 = PALETTE[ids[1] % PALETTE.length];
+        return `<div class="member-row">
+          <span>${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#38bdf8;'>(나)</small>" : ""}</span>
+          <span class="pair-badges">
+            <span class="mini-swatch" style="background:${p0.bg};" title="${p0.name}">${iconSvg(p0, 13)}</span>
+            <span class="mini-swatch" style="background:${p1.bg};" title="${p1.name}">${iconSvg(p1, 13)}</span>
+          </span>
+        </div>`;
+      }).join("");
+
+      const pWrap = document.getElementById("pendingWrap");
+      const pList = document.getElementById("pendingList");
+      if (state.isHost && state.pending.length > 0) {
+        pWrap.style.display = "block";
+        pList.innerHTML = "";
+        state.pending.forEach((req) => {
+          const row = document.createElement("div");
+          row.className = "member-row";
+          row.innerHTML = `
+            <span>${req.name}</span>
+            <span style="display:flex;gap:5px;">
+              <button type="button" class="mini-act ok" data-act="ok">승인</button>
+              <button type="button" class="mini-act no" data-act="no">거절</button>
+            </span>`;
+          row.querySelector('[data-act="ok"]').addEventListener("click", () => approveJoiner(req));
+          row.querySelector('[data-act="no"]').addEventListener("click", () => rejectJoiner(req));
+          pList.appendChild(row);
+        });
+      } else {
+        pWrap.style.display = "none";
+      }
+      updateStartButton();
+    }
+
+    function updateStartButton() {
+      const inRoom = !!state.roomCode;
+      const btn = document.getElementById("btnStartGame");
+      const aa = document.getElementById("autoApproveWrap");
+      if (aa) aa.style.display = (inRoom && state.isHost) ? "flex" : "none";
+
+      if (!inRoom) {
+        btn.disabled = false;
+        btn.textContent = "🎮 방을 만들거나 참가 후 시작";
+      } else if (state.isHost) {
+        btn.disabled = false;
+        const count = state.players.length;
+        if (state.pending.length > 0) {
+          btn.textContent = `🎮 에코 시작! (승인 ${count} + 대기 ${state.pending.length}명 자동합류)`;
+        } else {
+          btn.textContent = `🎮 에코 시작! (${count}명 준비 완료)`;
+        }
+      } else if (!state.approved) {
+        btn.disabled = true;
+        btn.textContent = "⏳ 방장 승인 대기 중...";
+      } else {
+        btn.disabled = true;
+        btn.textContent = `⏳ 방장의 시작을 기다리는 중... (${state.players.length}명 접속)`;
+      }
+    }
+
+    function broadcastStateSync() {
+      if (!state.isHost) return;
+      assignTilePairs();
+      send("state_sync", { players: state.players });
+    }
+
+    function approveJoiner(req, silent = false) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      if (!state.players.some((p) => p.id === req.id)) {
+        state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileIds: [0, 1] });
+      }
+      assignTilePairs();
+      // Optimistic same-tick UI update
+      renderLobbyMembers();
+      send("join_approved", { targetId: req.id, players: state.players });
+      broadcastStateSync();
+      if (!silent) toast(`${req.name}님을 승인했습니다.`);
+    }
+
+    function rejectJoiner(req) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      send("join_rejected", { targetId: req.id });
+      renderLobbyMembers();
+      toast(`${req.name}님의 입장을 거절했습니다.`);
+    }
+
+    function disconnectRoom() {
+      clearWatchTimers();
+      if (channel && sbClient) {
+        try { sbClient.removeChannel(channel); } catch (_) {}
+      }
+      channel = null;
+      state.roomCode = "";
+      state.approved = false;
+      state.players = [];
+      state.pending = [];
+      state.running = false;
+      setRtBadge("", "연결 대기");
+    }
+
+    function connectOnline(code, asHost, nick) {
+      disconnectRoom();
+      const client = getClient();
+      if (!client) {
+        setRtBadge("err", "연결 실패");
+        toast("Supabase 라이브러리를 불러오지 못했습니다.");
+        return;
+      }
+      setRtBadge("mid", "연결 중...");
+      state.isHost = asHost;
+      state.roomCode = code;
+      state.nickname = nick || (asHost ? "방장" : "참가자");
+      state.approved = asHost;
+
+      if (asHost) {
+        state.players = [{ id: myId, name: state.nickname, isHost: true, tileIds: [0, 1] }];
+        assignTilePairs();
+        document.getElementById("onlineRoomBox").style.display = "block";
+        document.getElementById("waitApprovalBanner").style.display = "none";
+      } else {
+        document.getElementById("onlineRoomBox").style.display = "none";
+        document.getElementById("waitApprovalBanner").style.display = "block";
+      }
+      document.getElementById("displayRoomCode").textContent = code;
+      document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
+      renderLobbyMembers();
+
+      channel = client.channel(`memory-room-${code}`, {
+        config: { broadcast: { self: false }, presence: { key: myId } }
+      });
+
+      channel.on("presence", { event: "sync" }, () => {
+        if (!state.isHost) return;
+        const pres = channel.presenceState();
+        let changed = false;
+        Object.keys(pres).forEach((pid) => {
+          if (pid === myId) return;
+          const entry = pres[pid][0] || {};
+          if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
+            const req = { id: pid, name: entry.name || "참가자" };
+            if (state.autoApprove) {
+              approveJoiner(req, true);
+              toast(`⚡ ${req.name}님이 자동 입장했습니다.`);
+            } else {
+              state.pending.push(req);
+              changed = true;
+            }
+          }
+        });
+        if (changed) {
+          sfx.ok();
+          renderLobbyMembers();
+        }
+      });
+
+      channel.on("broadcast", { event: "state_request" }, () => {
+        if (state.isHost) broadcastStateSync();
+      });
+
+      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.id) return;
+        if (state.players.some((p) => p.id === payload.id)) {
+          send("join_approved", { targetId: payload.id, players: state.players });
+          return;
+        }
+        if (!state.pending.some((x) => x.id === payload.id)) {
+          const req = { id: payload.id, name: payload.name || "참가자" };
+          if (state.autoApprove) {
+            approveJoiner(req, true);
+            sfx.ok();
+            toast(`⚡ ${req.name}님이 자동 입장했습니다.`);
+          } else {
+            state.pending.push(req);
+            sfx.ok();
+            renderLobbyMembers();
+            toast(`🔔 ${req.name}님이 입장을 요청했습니다.`);
+          }
+        }
+      });
+
+      channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        state.approved = true;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        document.getElementById("onlineRoomBox").style.display = "block";
+        renderLobbyMembers();
+        sfx.ok();
+        toast("✅ 입장 승인 완료!");
+      });
+
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        disconnectRoom();
+        sfx.wrong();
+        toast("❌ 방장이 입장을 거절했습니다.");
+      });
+
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
+        if (!payload || (!state.approved && !state.isHost)) return;
+        if (Array.isArray(payload.players)) {
+          state.players = payload.players;
+          renderLobbyMembers();
+        }
+      });
+
+      channel.on("broadcast", { event: "round_start" }, ({ payload }) => {
+        if (!payload) return;
+        if (!state.approved && !state.isHost) {
+          if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+          } else return;
+        }
+        applyRoundStart(payload);
+      });
+
+      channel.on("broadcast", { event: "tap_event" }, ({ payload }) => {
+        if (!payload || !state.running) return;
+        if (payload.tapId && state.seenTapIds.has(payload.tapId)) return;
+        if (payload.tapId) state.seenTapIds.add(payload.tapId);
+        handleRemoteTapResult(payload);
+      });
+
+      channel.on("broadcast", { event: "back_lobby" }, () => {
+        returnToLobbyLocal();
+      });
+
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRtBadge("on", "실시간 연결됨");
+          updateStartButton();
+          try {
+            channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() });
+          } catch (_) {}
+          if (!asHost) {
+            const reqJoin = () => {
+              if (!channel || state.approved) return;
+              send("join_request", { id: myId, name: state.nickname });
+              send("state_request", {});
+            };
+            reqJoin();
+            setTimeout(reqJoin, 400);
+            setTimeout(reqJoin, 1000);
+            setTimeout(reqJoin, 2200);
+            toast(`방 ${code}에 입장 요청을 보냈습니다.`);
+          } else {
+            toast(`방 ${code} 생성 완료!`);
+          }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRtBadge("err", "연결 실패");
+          toast("실시간 방 연결에 실패했습니다.");
+        }
+      });
+    }
+
+    // ---- GAME LOGIC (Sequence Memory / Echo Mode ONLY) ----
+    function calcStepMs(round) {
+      // Smoothly accelerates from 700ms down to 310ms
+      return Math.max(310, Math.round(700 - (round - 1) * 38));
+    }
+
+    function pickNextStep() {
+      const players = state.players;
+      const p = players[Math.floor(Math.random() * players.length)];
+      const halfIdx = Math.random() < 0.5 ? 0 : 1;
+      const palId = (p.tileIds || [0, 1])[halfIdx];
+      return { playerId: p.id, halfIdx, palId };
+    }
+
+    function hostStartNewMatch() {
+      if (!state.roomCode) {
+        toast("먼저 방을 만들거나 참가해 주세요!");
+        return;
+      }
+      if (!state.players.some((p) => p.id === myId)) {
+        state.players.unshift({ id: myId, name: state.nickname || "방장", isHost: true, tileIds: [0, 1] });
+      }
+      if (state.pending.length > 0) {
+        state.pending.forEach((req) => {
+          if (!state.players.some((p) => p.id === req.id)) {
+            state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileIds: [0, 1] });
+          }
+        });
+        state.pending = [];
+      }
+      if (state.players.length < 2) {
+        toast("실제 멀티플레이 전용입니다. 친구 1명 이상 입장 후 시작하세요!");
+        return;
+      }
+      assignTilePairs();
+      state.round = 1;
+      state.lives = MAX_LIVES;
+      state.sequence = [pickNextStep()];
+      state.stepMs = calcStepMs(1);
+      const payload = {
+        players: state.players,
+        round: state.round,
+        lives: state.lives,
+        sequence: state.sequence,
+        stepMs: state.stepMs,
+        startWatchAt: Date.now() + 700
+      };
+      send("round_start", payload);
+      applyRoundStart(payload);
+    }
+
+    function hostAdvanceRound() {
+      state.round += 1;
+      saveBestRound(state.round);
+      state.sequence.push(pickNextStep());
+      state.stepMs = calcStepMs(state.round);
+      const payload = {
+        players: state.players,
+        round: state.round,
+        lives: state.lives,
+        sequence: state.sequence,
+        stepMs: state.stepMs,
+        startWatchAt: Date.now() + 900
+      };
+      send("round_start", payload);
+      applyRoundStart(payload);
+    }
+
+    function hostReplayCurrentRound() {
+      state.stepMs = calcStepMs(state.round);
+      const payload = {
+        players: state.players,
+        round: state.round,
+        lives: state.lives,
+        sequence: state.sequence,
+        stepMs: state.stepMs,
+        startWatchAt: Date.now() + 950
+      };
+      send("round_start", payload);
+      applyRoundStart(payload);
+    }
+
+    function renderMyHalfTiles() {
+      const me = getMyPlayer() || state.players[0];
+      const ids = me && me.tileIds ? me.tileIds : [0, 1];
+      [0, 1].forEach((idx) => {
+        const btn = document.getElementById("half" + idx);
+        const pal = PALETTE[ids[idx] % PALETTE.length];
+        btn.style.background = pal.bg;
+        btn.dataset.palId = String(pal.id);
+        const sub = state.phase === "watch" ? "시연 대기" : state.phase === "play" ? "순서대로 터치!" : "대기 중";
+        btn.innerHTML = `<span class="watch-step-badge" id="badge${idx}"></span><div class="g-ico">${iconSvg(pal, 80)}</div><div class="g-lbl">${pal.name}</div><div class="g-sub">${sub}</div>`;
+        btn.classList.toggle("watch-dim", state.phase === "watch");
+        btn.classList.toggle("playable", state.phase === "play");
+      });
+    }
+
+    function updatePlayHud() {
+      document.getElementById("hudRound").textContent = `R${state.round}`;
+      document.getElementById("hudLives").textContent = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, MAX_LIVES - state.lives));
+      document.getElementById("hudSpeed").textContent = `${(state.stepMs / 1000).toFixed(2)}s`;
+
+      const pEl = document.getElementById("hudPhase");
+      if (state.phase === "watch") {
+        pEl.className = "hud-chip watch"; pEl.textContent = "👀 시연 중";
+      } else if (state.phase === "play") {
+        pEl.className = "hud-chip play"; pEl.textContent = "👆 입력 차례";
+      } else if (state.phase === "fail") {
+        pEl.className = "hud-chip fail"; pEl.textContent = "💥 오답!";
+      } else {
+        pEl.className = "hud-chip"; pEl.textContent = "대기";
+      }
+
+      const dots = document.getElementById("stepDots");
+      dots.innerHTML = state.sequence.map((_, i) => {
+        let cls = "s-dot";
+        if (state.phase === "play") {
+          if (i < state.stepIndex) cls += " done";
+          else if (i === state.stepIndex) cls += " cur";
+        }
+        return `<span class="${cls}"></span>`;
+      }).join("");
+    }
+
+    function flashTile(halfIdx, durationMs, stepNumber = null) {
+      const btn = document.getElementById("half" + halfIdx);
+      const badge = document.getElementById("badge" + halfIdx);
+      const pal = PALETTE[Number(btn.dataset.palId || 0) % PALETTE.length];
+      if (badge && stepNumber !== null) badge.textContent = String(stepNumber);
+      btn.classList.remove("watch-dim");
+      btn.classList.add("lit");
+      sfx.tile(pal);
+      if (navigator.vibrate) navigator.vibrate(25);
+      const t = setTimeout(() => {
+        btn.classList.remove("lit");
+        if (state.phase === "watch") btn.classList.add("watch-dim");
+      }, durationMs);
+      state.watchTimers.push(t);
+    }
+
+    function applyRoundStart(payload) {
+      clearWatchTimers();
+      if (Array.isArray(payload.players)) state.players = payload.players;
+      state.round = payload.round || 1;
+      state.lives = typeof payload.lives === "number" ? payload.lives : MAX_LIVES;
+      state.sequence = Array.isArray(payload.sequence) ? payload.sequence : [];
+      state.stepMs = payload.stepMs || calcStepMs(state.round);
+      state.stepIndex = 0;
+      state.phase = "watch";
+      state.running = true;
+      state.seenTapIds.clear();
+      saveBestRound(state.round);
+
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewSetup").classList.remove("active");
+      document.getElementById("viewPlay").classList.add("active");
+      document.getElementById("statusMessage").textContent = `라운드 ${state.round} 시연 준비...`;
+
+      renderMyHalfTiles();
+      updatePlayHud();
+
+      const delayStart = Math.max(150, (payload.startWatchAt || Date.now() + 500) - Date.now());
+      const gapMs = Math.max(140, Math.round(state.stepMs * 0.28));
+      const litMs = Math.max(200, state.stepMs - gapMs);
+
+      state.sequence.forEach((step, idx) => {
+        const at = delayStart + idx * state.stepMs;
+        state.watchTimers.push(setTimeout(() => {
+          if (!state.running) return;
+          const owner = state.players.find((p) => p.id === step.playerId);
+          document.getElementById("statusMessage").textContent =
+            step.playerId === myId
+              ? `👀 ${idx + 1}/${state.sequence.length} · 내 폰 타일!`
+              : `👀 ${idx + 1}/${state.sequence.length} · ${owner ? owner.name : "다른 폰"} 차례`;
+          if (step.playerId === myId) {
+            flashTile(step.halfIdx, litMs, idx + 1);
+          }
+        }, at));
+      });
+
+      const playStartAt = delayStart + state.sequence.length * state.stepMs + 160;
+      state.watchTimers.push(setTimeout(() => {
+        if (!state.running) return;
+        state.phase = "play";
+        state.stepIndex = 0;
+        renderMyHalfTiles();
+        updatePlayHud();
+        document.getElementById("statusMessage").textContent = `👆 순서대로 터치! (1 / ${state.sequence.length})`;
+      }, playStartAt));
+    }
+
+    function popText(x, y, txt, color) {
+      const d = document.createElement("div");
+      d.className = "floating-pop";
+      d.textContent = txt;
+      d.style.left = x + "px";
+      d.style.top = y + "px";
+      d.style.color = color;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 640);
+    }
+
+    function onHalfTap(e, halfIdx) {
+      if (!state.running || state.phase !== "play") return;
+      e.preventDefault();
+      const expected = state.sequence[state.stepIndex];
+      if (!expected) return;
+
+      const x = e.clientX || window.innerWidth / 2;
+      const y = e.clientY || window.innerHeight / 2;
+      const ok = (expected.playerId === myId && expected.halfIdx === halfIdx);
+      const tapId = `${myId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      state.seenTapIds.add(tapId);
+
+      const payload = {
+        tapId,
+        playerId: myId,
+        halfIdx,
+        ok,
+        stepIndex: state.stepIndex,
+        nextLives: ok ? state.lives : Math.max(0, state.lives - 1)
+      };
+
+      send("tap_event", payload);
+      handleRemoteTapResult(payload, x, y);
+    }
+
+    function handleRemoteTapResult(payload, popX = null, popY = null) {
+      if (payload.ok) {
+        if (payload.playerId === myId) {
+          flashTile(payload.halfIdx, 200);
+          if (popX !== null) popText(popX, popY, `✓ ${payload.stepIndex + 1}`, "#86efac");
+        } else {
+          sfx.ok();
+        }
+        state.stepIndex = payload.stepIndex + 1;
+        updatePlayHud();
+
+        if (state.stepIndex >= state.sequence.length) {
+          state.phase = "watch";
+          document.getElementById("statusMessage").textContent = `🎉 라운드 ${state.round} 클리어! 다음 라운드...`;
+          sfx.ok();
+          if (state.isHost) {
+            state.watchTimers.push(setTimeout(hostAdvanceRound, 800));
+          }
+        } else {
+          document.getElementById("statusMessage").textContent = `👆 순서대로 터치! (${state.stepIndex + 1} / ${state.sequence.length})`;
+        }
+      } else {
+        // Wrong tap!
+        state.lives = typeof payload.nextLives === "number" ? payload.nextLives : Math.max(0, state.lives - 1);
+        state.phase = "fail";
+        sfx.wrong();
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        if (payload.playerId === myId) {
+          const btn = document.getElementById("half" + payload.halfIdx);
+          btn.classList.remove("wrong-flash");
+          void btn.offsetWidth;
+          btn.classList.add("wrong-flash");
+          if (popX !== null) popText(popX, popY, "✗ 오답!", "#fca5a5");
+        }
+        updatePlayHud();
+
+        if (state.lives <= 0) {
+          showGameOver();
+        } else {
+          document.getElementById("statusMessage").textContent = `💥 오답! 남은 목숨 ${state.lives}개 · 다시 시연합니다`;
+          if (state.isHost) {
+            state.watchTimers.push(setTimeout(hostReplayCurrentRound, 1100));
+          }
+        }
+      }
+    }
+
+    function showGameOver() {
+      clearWatchTimers();
+      state.running = false;
+      state.phase = "over";
+      sfx.over();
+      saveBestRound(state.round);
+      document.getElementById("statFinalRound").textContent = `R${state.round}`;
+      document.getElementById("statBestRound").textContent = `R${state.bestRound}`;
+      document.getElementById("resultTitle").textContent = `라운드 ${state.round} 종료!`;
+      document.getElementById("resultSub").textContent = state.isHost
+        ? "목숨을 모두 사용했습니다. 다시 도전할까요?"
+        : "목숨을 모두 사용했습니다. 방장이 재시작할 수 있어요.";
+      document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
+      document.getElementById("resultOverlay").classList.add("show");
+    }
+
+    function returnToLobbyLocal() {
+      clearWatchTimers();
+      state.running = false;
+      state.phase = "lobby";
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewPlay").classList.remove("active");
+      document.getElementById("viewSetup").classList.add("active");
+      renderLobbyMembers();
+    }
+
+    // Bind Giant 2 Half-Tile Buttons
+    [0, 1].forEach((idx) => {
+      document.getElementById("half" + idx).addEventListener("pointerdown", (e) => onHalfTap(e, idx));
+    });
+
+    // Lobby UI Controls
+    document.getElementById("inpNickname").value = savedNick;
+    updateBestBadge();
+
+    document.getElementById("tabCreate").addEventListener("click", () => {
+      document.getElementById("tabCreate").classList.add("active");
+      document.getElementById("tabJoin").classList.remove("active");
+      document.getElementById("createPanel").style.display = "";
+      document.getElementById("joinPanel").style.display = "none";
+    });
+    document.getElementById("tabJoin").addEventListener("click", () => {
+      document.getElementById("tabJoin").classList.add("active");
+      document.getElementById("tabCreate").classList.remove("active");
+      document.getElementById("createPanel").style.display = "none";
+      document.getElementById("joinPanel").style.display = "";
+    });
+
+    document.getElementById("btnCreateRoom").addEventListener("click", () => {
+      const nick = document.getElementById("inpNickname").value.trim() || "방장";
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      connectOnline(code, true, nick);
+    });
+    document.getElementById("btnJoinRoom").addEventListener("click", () => {
+      const nick = document.getElementById("inpNickname").value.trim() || "참가자";
+      const code = document.getElementById("inpJoinCode").value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        toast("4자리 숫자 방 코드를 입력해 주세요.");
+        return;
+      }
+      connectOnline(code, false, nick);
+    });
+    document.getElementById("chkAutoApprove").addEventListener("change", (ev) => {
+      state.autoApprove = !!ev.target.checked;
+      if (state.autoApprove && state.isHost && state.pending.length > 0) {
+        const batch = [...state.pending];
+        batch.forEach((req) => approveJoiner(req, true));
+        toast(`⚡ 대기 중인 ${batch.length}명을 즉시 자동 승인했습니다.`);
+      } else {
+        toast(state.autoApprove ? "⚡ 자동 승인 켜짐" : "🔒 수동 승인 모드");
+      }
+    });
+
+    document.getElementById("btnStartGame").addEventListener("click", () => {
+      if (state.isHost) hostStartNewMatch();
+    });
+    document.getElementById("btnRestartMatch").addEventListener("click", () => {
+      if (state.isHost) hostStartNewMatch();
+    });
+    document.getElementById("btnBackToLobby").addEventListener("click", () => {
+      if (state.isHost) send("back_lobby", {});
+      returnToLobbyLocal();
+    });
+    document.getElementById("btnExitLobby").addEventListener("click", () => {
+      if (state.isHost) send("back_lobby", {});
+      returnToLobbyLocal();
+    });
+
+    // ---- Hub Gate Remote Logout & Startup Status Check ----
+    function hubForceLogout(msg) {
+      localStorage.removeItem("partyHubApproved");
+      try { toast(msg); } catch (_) {}
+      try { alert(msg); } catch (_) {}
+      window.location.replace("./index.html");
+    }
+
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return;
+      if (!window.supabase || !window.supabase.createClient) {
+        setTimeout(attachGateLogoutWatcher, 600);
+        return;
+      }
+      try {
+        const gateClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const gateCh = gateClient.channel("hub-room-GATE", {
+          config: { broadcast: { self: false } }
+        });
+        gateCh.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+          if (payload && payload.playerId === hubPlayerId) {
+            hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+          }
+        });
+        gateCh.subscribe();
+      } catch (_) {}
+    }
+
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try {
+        const res = await fetch(HUB_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_status", playerId: hubPlayerId })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && (data.status === "revoked" || data.status === "rejected")) {
+          hubForceLogout(
+            data.status === "revoked"
+              ? "관리자에 의해 로그아웃되었습니다."
+              : "입장 승인이 취소되었습니다."
+          );
+        }
+      } catch (_) {}
+    }
+
+    attachGateLogoutWatcher();
+    checkHubStatusOnLoad();
+  })();
+  </script>
+</body>
+</html>
