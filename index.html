@@ -1,0 +1,3619 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SCRAM — 야외 GPS 술래잡기 프로토타입</title>
+  <style>
+    :root {
+      --bg-outer: #03050a;
+      --bg-app: #080b12;
+      --bg-panel: #0f1522;
+      --bg-card: #131b2c;
+      --bg-card-2: #182238;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #f5f7ff;
+      --text-dim: #93a0ba;
+      --text-muted: #5d6b87;
+
+      --blue: #1e90ff;
+      --blue-glow: rgba(30, 144, 255, 0.45);
+      --orange: #ff9f1a;
+      --yellow: #ffd13b;
+      --orange-glow: rgba(255, 159, 26, 0.45);
+      --red: #ff2a4b;
+      --red-deep: #b80c2c;
+      --red-glow: rgba(255, 42, 75, 0.5);
+      --green: #00e676;
+      --green-glow: rgba(0, 230, 118, 0.35);
+      --purple: #9b59ff;
+
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(30, 144, 255, 0.14), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(255, 42, 75, 0.14), transparent 42%),
+        var(--bg-outer);
+      color: var(--text);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+    }
+
+    @media (min-width: 500px) {
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 12px 0;
+      }
+      .app-shell {
+        height: min(900px, calc(100dvh - 24px));
+        border-radius: 30px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow:
+          0 24px 80px rgba(0, 0, 0, 0.85),
+          0 0 0 1px rgba(30, 144, 255, 0.14),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) 12px 9px;
+      background: rgba(8, 11, 18, 0.94);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      flex-shrink: 0;
+      gap: 6px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--red) 0%, #ff6b1a 100%);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: -0.04em;
+      box-shadow: 0 0 16px var(--red-glow);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .room-code-mini {
+      font-size: 10px;
+      font-weight: 800;
+      color: #8cc9ff;
+      background: rgba(30, 144, 255, 0.16);
+      border: 1px solid rgba(30, 144, 255, 0.35);
+      padding: 1px 5px;
+      border-radius: 5px;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulseDot 1.6s infinite;
+      flex-shrink: 0;
+    }
+    .live-dot.sim {
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue);
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.muted {
+      color: var(--text-muted);
+      border-color: rgba(255, 42, 75, 0.35);
+    }
+
+    .perm-badge {
+      padding: 5px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-dim);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+      transition: transform 0.12s;
+    }
+    .perm-badge:active { transform: scale(0.94); }
+    .perm-badge.host {
+      background: linear-gradient(135deg, rgba(255, 209, 59, 0.24), rgba(255, 159, 26, 0.18));
+      border-color: rgba(255, 209, 59, 0.65);
+      color: var(--yellow);
+      box-shadow: 0 0 10px rgba(255, 209, 59, 0.22);
+    }
+    .perm-badge.player {
+      background: rgba(30, 144, 255, 0.14);
+      border-color: rgba(30, 144, 255, 0.45);
+      color: #8cc9ff;
+    }
+
+    /* Main Scroll / View Area */
+    .views {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 13px 13px 18px;
+      display: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .view.active { display: block; }
+
+    .view.map-view {
+      padding: 0;
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+    }
+    .view.map-view.active { display: flex; }
+
+    /* Host Status Strip */
+    .host-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255, 209, 59, 0.12), rgba(255, 159, 26, 0.06));
+      border: 1px solid rgba(255, 209, 59, 0.35);
+      margin-bottom: 11px;
+    }
+    .host-bar.locked-view {
+      background: rgba(19, 27, 44, 0.9);
+      border-color: var(--border);
+    }
+    .host-bar-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .host-bar-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--yellow);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .host-bar.locked-view .host-bar-title {
+      color: var(--text-dim);
+    }
+    .host-bar-sub {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      font-variant-numeric: tabular-nums;
+    }
+    .host-bar-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .mini-action-btn {
+      padding: 6px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-action-btn:active { transform: scale(0.95); }
+    .mini-action-btn.lock-on {
+      background: rgba(255, 42, 75, 0.18);
+      border-color: rgba(255, 42, 75, 0.55);
+      color: #ff7e92;
+    }
+    .mini-action-btn.lock-off {
+      background: rgba(0, 230, 118, 0.14);
+      border-color: rgba(0, 230, 118, 0.45);
+      color: var(--green);
+    }
+    .mini-action-btn.pin-btn {
+      background: rgba(255, 209, 59, 0.16);
+      border-color: rgba(255, 209, 59, 0.5);
+      color: var(--yellow);
+    }
+
+    /* Lobby / Config Cards */
+    .hero-banner {
+      position: relative;
+      border-radius: var(--radius-lg);
+      padding: 16px 15px;
+      background:
+        radial-gradient(circle at 88% 20%, rgba(255, 42, 75, 0.28), transparent 46%),
+        radial-gradient(circle at 12% 85%, rgba(30, 144, 255, 0.26), transparent 50%),
+        linear-gradient(160deg, #121a2d 0%, #0b101b 100%);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--blue);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.14;
+    }
+    .hero-title .accent-run { color: var(--yellow); }
+    .hero-title .accent-seek { color: var(--red); }
+
+    .hero-desc {
+      margin: 7px 0 0;
+      font-size: 12px;
+      line-height: 1.48;
+      color: var(--text-dim);
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0 0 11px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title span.tag {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-dim);
+      background: var(--bg-card-2);
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .card-title span.tag.host-tag {
+      color: var(--yellow);
+      border-color: rgba(255, 209, 59, 0.45);
+      background: rgba(255, 209, 59, 0.1);
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      gap: 10px;
+    }
+    .control-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .control-label {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .control-label strong {
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .control-label small {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+    }
+
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 9px;
+      background: var(--bg-card-2);
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .step-btn:active { background: var(--blue); color: #fff; }
+    .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .step-val {
+      min-width: 32px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      flex: 1 1 auto;
+      min-width: 58px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .chip:disabled { opacity: 0.42; cursor: not-allowed; }
+    .chip.active {
+      background: rgba(30, 144, 255, 0.2);
+      border-color: var(--blue);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(30, 144, 255, 0.25);
+    }
+    .chip.active-red {
+      background: rgba(255, 42, 75, 0.2);
+      border-color: var(--red);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 42, 75, 0.25);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #1e90ff 0%, #0066ff 100%);
+      color: #fff;
+      font-size: 15.5px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(30, 144, 255, 0.35);
+      transition: transform 0.12s, filter 0.15s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary:active { transform: scale(0.97); filter: brightness(1.08); }
+    .btn-primary:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-danger {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid rgba(255, 42, 75, 0.55);
+      border-radius: 13px;
+      background: rgba(255, 42, 75, 0.14);
+      color: #ff7e92;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn-danger:active { transform: scale(0.97); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 9px;
+    }
+
+    .btn-demo {
+      padding: 11px 10px;
+      border-radius: 13px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.12s;
+    }
+    .btn-demo:active { transform: scale(0.96); }
+    .btn-demo.run {
+      background: rgba(255, 159, 26, 0.14);
+      border-color: rgba(255, 159, 26, 0.5);
+      color: var(--yellow);
+    }
+    .btn-demo.seek {
+      background: rgba(255, 42, 75, 0.14);
+      border-color: rgba(255, 42, 75, 0.55);
+      color: #ff6b81;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .summary-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 7px;
+      text-align: center;
+    }
+    .summary-box .num {
+      font-size: 19px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .summary-box .lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    .readonly-notice {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px dashed rgba(147, 160, 186, 0.35);
+      background: rgba(15, 21, 34, 0.65);
+      color: var(--text-dim);
+      font-size: 11.5px;
+      line-height: 1.45;
+      margin-bottom: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Map View */
+    .map-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 290px;
+      background: #060910;
+      overflow: hidden;
+    }
+
+    #tacticalCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .map-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .hud-timer-box {
+      flex: 1;
+      background: rgba(8, 12, 20, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 8px 11px;
+      pointer-events: auto;
+    }
+    .hud-timer-box.ping-box {
+      border-color: rgba(255, 42, 75, 0.55);
+      box-shadow: 0 0 16px rgba(255, 42, 75, 0.16);
+    }
+
+    .hud-label {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .hud-time {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      margin-top: 2px;
+    }
+    .hud-time.danger {
+      color: var(--red);
+      text-shadow: 0 0 12px var(--red-glow);
+    }
+
+    .map-status-chips {
+      position: absolute;
+      top: 72px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .mini-badge {
+      pointer-events: auto;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(8, 12, 20, 0.84);
+      border: 1px solid var(--border);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mini-badge.on {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(0, 230, 118, 0.12);
+    }
+    .mini-badge.warn {
+      border-color: var(--red);
+      color: #ff6b81;
+      background: rgba(255, 42, 75, 0.16);
+    }
+    .mini-badge.blue {
+      border-color: var(--blue);
+      color: #6bc1ff;
+      background: rgba(30, 144, 255, 0.16);
+    }
+
+    /* Out-of-bounds warning overlay inside map */
+    .oob-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border: 5px solid var(--red);
+      box-shadow: inset 0 0 70px rgba(255, 42, 75, 0.65);
+      background: rgba(255, 20, 50, 0.14);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 8;
+      animation: oobPulse 0.7s infinite alternate;
+    }
+    .oob-overlay.show { display: flex; }
+    @keyframes oobPulse {
+      from { opacity: 0.78; }
+      to { opacity: 1; }
+    }
+
+    .oob-card {
+      background: rgba(20, 4, 10, 0.94);
+      border: 2px solid var(--red);
+      border-radius: 18px;
+      padding: 14px 20px;
+      text-align: center;
+      box-shadow: 0 0 36px rgba(255, 42, 75, 0.65);
+      pointer-events: auto;
+    }
+    .oob-card h3 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--red);
+      letter-spacing: 0.04em;
+    }
+    .oob-card p {
+      margin: 5px 0 10px;
+      font-size: 12px;
+      color: #ffd5dc;
+    }
+    .oob-return-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--red);
+      color: #fff;
+      font-weight: 900;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Map Controls Panel */
+    .map-controls {
+      background: rgba(10, 14, 24, 0.98);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex-shrink: 0;
+      z-index: 7;
+    }
+
+    .map-action-bar {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-ping {
+      padding: 13px 12px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ff2a4b 0%, #c80828 100%);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 42, 75, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn-ping:active { transform: scale(0.96); }
+    .btn-ping:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-gps {
+      padding: 13px 8px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-gps.active {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(0, 230, 118, 0.12);
+    }
+
+    .map-subcontrols {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toggle-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .ctrl-pill {
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-dim);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .ctrl-pill:disabled { opacity: 0.42; cursor: not-allowed; }
+    .ctrl-pill.on {
+      border-color: var(--blue);
+      color: #8cc9ff;
+      background: rgba(30, 144, 255, 0.16);
+    }
+    .ctrl-pill.warn {
+      border-color: rgba(255, 42, 75, 0.55);
+      color: #ff7e92;
+      background: rgba(255, 42, 75, 0.12);
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 30px);
+      grid-template-rows: repeat(2, 28px);
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .dpad button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-card-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    .dpad button:active { background: var(--blue); }
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+
+    /* Roster View */
+    .roster-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 10px;
+      text-align: center;
+    }
+    .kpi-card .k-num {
+      font-size: 25px;
+      font-weight: 900;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-card .k-lbl {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+    .kpi-card.alive .k-num { color: var(--green); }
+    .kpi-card.caught .k-num { color: var(--text-muted); }
+    .kpi-card.seeker .k-num { color: var(--red); }
+
+    .pending-card {
+      background: rgba(255, 209, 59, 0.07);
+      border: 1px solid rgba(255, 209, 59, 0.35);
+      border-radius: 16px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+    .pending-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .pending-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .roster-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 9px 11px;
+      transition: opacity 0.2s, border-color 0.2s;
+    }
+    .player-row.is-me {
+      border-color: rgba(30, 144, 255, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(30, 144, 255, 0.2);
+    }
+    .player-row.caught {
+      opacity: 0.62;
+      background: #0b0f18;
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .avatar.run {
+      background: linear-gradient(135deg, var(--yellow), var(--orange));
+      color: #141108;
+    }
+    .avatar.seek {
+      background: linear-gradient(135deg, var(--red), var(--red-deep));
+      color: #fff;
+    }
+    .avatar.caught {
+      background: #232a3b;
+      color: var(--text-muted);
+    }
+
+    .p-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .p-name {
+      font-size: 13.5px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .p-me-tag {
+      font-size: 9px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: rgba(30, 144, 255, 0.25);
+      color: #7cc5ff;
+    }
+    .p-host-tag {
+      font-size: 9px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: rgba(255, 209, 59, 0.22);
+      color: var(--yellow);
+    }
+    .p-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-chip {
+      font-size: 9.5px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 6px;
+      letter-spacing: 0.02em;
+    }
+    .status-chip.alive { background: rgba(0, 230, 118, 0.16); color: var(--green); }
+    .status-chip.caught { background: rgba(147, 160, 186, 0.16); color: var(--text-dim); }
+    .status-chip.seeker { background: rgba(255, 42, 75, 0.2); color: #ff6b81; }
+
+    .p-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .p-action {
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .p-action.catch {
+      background: rgba(255, 42, 75, 0.16);
+      border-color: rgba(255, 42, 75, 0.5);
+      color: #ff7a8e;
+    }
+    .p-action.rescue {
+      background: rgba(0, 230, 118, 0.14);
+      border-color: rgba(0, 230, 118, 0.45);
+      color: var(--green);
+    }
+    .p-action.kick {
+      background: rgba(147, 160, 186, 0.12);
+      border-color: rgba(147, 160, 186, 0.3);
+      color: var(--text-dim);
+      padding: 7px 7px;
+    }
+    .p-action.locked {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    .match-ctrl-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .btn-sec {
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-sec:active { transform: scale(0.97); }
+    .btn-sec:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    /* Guide View */
+    .guide-step {
+      display: flex;
+      gap: 11px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .guide-step:last-child { border-bottom: none; }
+    .guide-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: rgba(30, 144, 255, 0.2);
+      color: #79c2ff;
+      font-weight: 900;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .guide-step h4 { margin: 0 0 3px; font-size: 13px; font-weight: 900; }
+    .guide-step p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+
+    .arch-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 10px 0 4px;
+    }
+    .arch-box {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .arch-box span { display: block; font-size: 16px; margin-bottom: 3px; }
+    .arch-arrow { color: var(--blue); font-weight: 900; font-size: 14px; flex-shrink: 0; }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .data-table th, .data-table td {
+      padding: 8px 6px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .data-table th { color: var(--text-dim); font-weight: 800; font-size: 11px; }
+    .data-table td.num {
+      text-align: right;
+      font-weight: 900;
+      color: var(--yellow);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px calc(8px + var(--safe-bottom));
+      background: rgba(8, 11, 18, 0.96);
+      border-top: 1px solid var(--border);
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 4px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+    }
+    .nav-btn .ico { font-size: 19px; line-height: 1; }
+    .nav-btn.active {
+      color: #fff;
+      background: rgba(30, 144, 255, 0.14);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 18px;
+      background: rgba(3, 6, 12, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      overflow-y: auto;
+    }
+    .overlay.show { display: flex; }
+
+    /* Room Gate Overlay */
+    .gate-overlay {
+      z-index: 65;
+      background:
+        radial-gradient(circle at 80% 12%, rgba(255, 42, 75, 0.22), transparent 44%),
+        radial-gradient(circle at 18% 85%, rgba(30, 144, 255, 0.22), transparent 46%),
+        rgba(4, 7, 13, 0.99);
+      justify-content: flex-start;
+      padding-top: calc(24px + var(--safe-top));
+    }
+
+    .gate-inner {
+      width: 100%;
+      max-width: 380px;
+      margin: auto 0;
+    }
+
+    .gate-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .gate-logo .brand-mark {
+      width: 44px;
+      height: 44px;
+      font-size: 22px;
+      border-radius: 13px;
+    }
+    .gate-logo h1 {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+    .gate-sub {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      margin: 0 0 18px;
+      line-height: 1.45;
+    }
+
+    .gate-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .gate-tab {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 8px;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .gate-tab.active.host {
+      background: linear-gradient(135deg, rgba(255, 209, 59, 0.22), rgba(255, 159, 26, 0.2));
+      color: var(--yellow);
+      box-shadow: inset 0 0 0 1px rgba(255, 209, 59, 0.45);
+    }
+    .gate-tab.active.player {
+      background: rgba(30, 144, 255, 0.22);
+      color: #8cc9ff;
+      box-shadow: inset 0 0 0 1px rgba(30, 144, 255, 0.45);
+    }
+
+    .gate-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 18px 16px;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      margin-bottom: 13px;
+    }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .input-box {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-app);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input-box:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.18);
+    }
+    .input-box.code-input {
+      text-align: center;
+      font-size: 26px;
+      letter-spacing: 0.35em;
+      font-variant-numeric: tabular-nums;
+      padding-left: 20px;
+    }
+
+    .code-gen-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .code-display {
+      flex: 1;
+      text-align: center;
+      padding: 12px 10px;
+      border-radius: 12px;
+      background: rgba(30, 144, 255, 0.12);
+      border: 1px solid rgba(30, 144, 255, 0.45);
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.28em;
+      color: #8cc9ff;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-regen {
+      width: 48px;
+      height: 54px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 20px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-regen:active { transform: rotate(90deg); }
+
+    .gate-error {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(255, 42, 75, 0.16);
+      border: 1px solid rgba(255, 42, 75, 0.55);
+      color: #ff8c9e;
+      font-size: 12px;
+      font-weight: 800;
+      display: none;
+      text-align: center;
+    }
+    .gate-error.show {
+      display: block;
+      animation: errShake 0.3s ease-in-out;
+    }
+    @keyframes errShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gate-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    /* Quick PIN Modal */
+    .pin-modal-box {
+      width: 100%;
+      max-width: 310px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(255, 209, 59, 0.45);
+      border-radius: 22px;
+      padding: 20px 18px;
+      text-align: center;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Full-Screen Role Reveal Overlay */
+    .card-scene {
+      width: 260px;
+      height: 365px;
+      perspective: 1200px;
+      margin-bottom: 22px;
+    }
+
+    .flip-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.78s cubic-bezier(0.22, 1.32, 0.36, 1);
+      cursor: pointer;
+    }
+    .flip-card.flipped { transform: rotateY(180deg); }
+    .flip-card.shake { animation: cardShake 0.45s ease-in-out infinite; }
+    @keyframes cardShake {
+      0%, 100% { transform: rotateZ(0deg) scale(1); }
+      25% { transform: rotateZ(-2.5deg) scale(1.02); }
+      75% { transform: rotateZ(2.5deg) scale(1.02); }
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 28px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+      text-align: center;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .card-front {
+      background:
+        radial-gradient(circle at 50% 35%, rgba(80, 185, 255, 0.45), transparent 62%),
+        linear-gradient(160deg, #0c4ea3 0%, #07204d 55%, #040d21 100%);
+      border-color: #36a4ff;
+      box-shadow:
+        0 0 50px rgba(30, 144, 255, 0.55),
+        inset 0 0 36px rgba(30, 144, 255, 0.32);
+    }
+    .q-mark {
+      font-size: 132px;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1;
+      text-shadow: 0 0 35px rgba(100, 200, 255, 0.95);
+      animation: qPulse 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes qPulse {
+      from { transform: scale(0.96); opacity: 0.9; }
+      to { transform: scale(1.05); opacity: 1; }
+    }
+
+    .card-back { transform: rotateY(180deg); }
+    .card-back.run {
+      background:
+        radial-gradient(circle at 50% 30%, rgba(255, 232, 102, 0.5), transparent 58%),
+        linear-gradient(160deg, #ff9f1a 0%, #e06100 58%, #6e2600 100%);
+      border-color: #ffe066;
+      box-shadow:
+        0 0 55px rgba(255, 159, 26, 0.65),
+        inset 0 0 36px rgba(255, 224, 102, 0.25);
+    }
+    .card-back.seek {
+      background:
+        radial-gradient(circle at 50% 30%, rgba(255, 102, 128, 0.45), transparent 58%),
+        linear-gradient(160deg, #ff2a4b 0%, #a80625 58%, #470010 100%);
+      border-color: #ff6b81;
+      box-shadow:
+        0 0 55px rgba(255, 42, 75, 0.65),
+        inset 0 0 36px rgba(255, 90, 110, 0.25);
+    }
+
+    .role-big-en {
+      font-size: 62px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      margin: 10px 0 4px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+    .role-big-ko { font-size: 24px; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 14px; }
+    .role-emoji { font-size: 56px; line-height: 1; }
+    .role-mission {
+      font-size: 13px;
+      line-height: 1.48;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.94);
+      background: rgba(0, 0, 0, 0.26);
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+
+    .reveal-hint {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .countdown-giant {
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--yellow);
+      text-shadow: 0 0 35px rgba(255, 209, 59, 0.75);
+      display: none;
+      margin: 6px 0 12px;
+    }
+    .countdown-giant.show {
+      display: block;
+      animation: popCount 0.55s ease-out;
+    }
+    @keyframes popCount {
+      0% { transform: scale(1.65); opacity: 0.2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .reveal-actions { display: flex; gap: 10px; width: 100%; max-width: 280px; }
+
+    /* Full-Screen Red Flashing Ping! Alert */
+    .ping-flash-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(255, 30, 60, 0.88) 0%, rgba(160, 0, 26, 0.85) 60%, rgba(25, 0, 6, 0.9) 100%);
+    }
+    .ping-flash-overlay.show {
+      display: flex;
+      animation: pingFlash 0.42s ease-in-out 4;
+    }
+    @keyframes pingFlash {
+      0% { opacity: 0; }
+      35% { opacity: 1; }
+      100% { opacity: 0.15; }
+    }
+
+    .ping-word {
+      font-size: 86px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: #fff;
+      text-shadow: 0 0 40px rgba(255, 255, 255, 0.9), 0 0 80px rgba(255, 0, 40, 1);
+      animation: pingZoom 0.42s ease-out 4;
+    }
+    @keyframes pingZoom {
+      0% { transform: scale(0.75); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    .ping-sub {
+      font-size: 15px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 0.03em;
+      margin-top: 6px;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    /* Winner Overlay */
+    .winner-box {
+      width: 100%;
+      max-width: 320px;
+      background: var(--bg-panel);
+      border: 2px solid var(--yellow);
+      border-radius: 26px;
+      padding: 26px 20px;
+      text-align: center;
+      box-shadow: 0 0 50px rgba(255, 209, 59, 0.3);
+    }
+    .winner-box.seek-win {
+      border-color: var(--red);
+      box-shadow: 0 0 50px rgba(255, 42, 75, 0.35);
+    }
+    .winner-emoji { font-size: 56px; line-height: 1; }
+    .winner-title { margin: 12px 0 6px; font-size: 28px; font-weight: 900; }
+    .winner-desc { margin: 0 0 18px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(15, 22, 36, 0.96);
+      border: 1px solid var(--border-strong);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 80;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div class="brand-text">
+          <div class="brand-title">
+            <span>SCRAM</span>
+            <span class="room-code-mini" id="headerRoomCode">4829</span>
+          </div>
+          <div class="brand-sub">
+            <span class="live-dot sim" id="modeDot"></span>
+            <span id="modeLabel">시뮬레이션</span>
+            <span>·</span>
+            <span id="headerRoleText">도망자 RUN</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="perm-badge host" id="btnPermBadge" title="권한 상태 / 관리자 PIN 입력">👑 방장</button>
+        <button class="icon-btn" id="btnMute" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+        <button class="icon-btn" id="btnLeaveRoom" title="입장 화면으로" aria-label="방 나가기">🚪</button>
+      </div>
+    </header>
+
+    <!-- Views -->
+    <main class="views">
+      <!-- 1. Lobby / Role Setup -->
+      <section class="view active" id="view-lobby">
+        <!-- Host / Permission Status Strip -->
+        <div class="host-bar" id="lobbyHostBar">
+          <div class="host-bar-left">
+            <div class="host-bar-title" id="lobbyHostTitle">👑 방장 제어판 활성화</div>
+            <div class="host-bar-sub" id="lobbyHostSub">방 코드 4829 · PIN 1234 · 입장 열림</div>
+          </div>
+          <div class="host-bar-actions">
+            <button class="mini-action-btn lock-off" id="btnLockRoomQuick">🔓 열림</button>
+            <button class="mini-action-btn pin-btn" id="btnOpenPinModal" style="display:none;">🔑 PIN 해제</button>
+          </div>
+        </div>
+
+        <div class="hero-banner">
+          <div class="hero-kicker">● GPS LIVE TAG PROTOTYPE</div>
+          <h2 class="hero-title">
+            야외 술래잡기<br />
+            <span class="accent-run">RUN</span> vs <span class="accent-seek">SEEK</span>
+          </h2>
+          <p class="hero-desc">
+            방 코드·입장 잠금·관리자 PIN으로 매치를 보호하고, 역할 공개 카드와 Ping! 레이더 알림을 테스트해 보세요.
+          </p>
+          <div class="summary-strip">
+            <div class="summary-box">
+              <div class="num" id="sumTotal">6명</div>
+              <div class="lbl">총 참가자</div>
+            </div>
+            <div class="summary-box">
+              <div class="num" style="color: var(--yellow);" id="sumRunners">5명</div>
+              <div class="lbl">도망자 (RUN)</div>
+            </div>
+            <div class="summary-box">
+              <div class="num" style="color: var(--red);" id="sumSeekers">1명</div>
+              <div class="lbl">술래 (SEEK)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="readonly-notice" id="playerOnlyNotice" style="display:none;">
+          <span>🔒 현재 <strong>참가자 모드</strong>입니다. 게임 시작·설정 변경·강제 Ping!은 방장만 조작할 수 있습니다.</span>
+          <button class="mini-action-btn pin-btn" id="btnUnlockFromNotice">PIN 입력</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            매치 설정
+            <span class="tag host-tag" id="settingsTag">방장 전용</span>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label">
+              <strong>총 인원</strong>
+              <small>4명 ~ 12명 구성 가능</small>
+            </div>
+            <div class="stepper">
+              <button class="step-btn host-only" id="btnTotalMinus" aria-label="총 인원 감소">−</button>
+              <span class="step-val" id="valTotal">6</span>
+              <button class="step-btn host-only" id="btnTotalPlus" aria-label="총 인원 증가">+</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label">
+              <strong>술래 인원</strong>
+              <small>도망자보다 적게 배정</small>
+            </div>
+            <div class="stepper">
+              <button class="step-btn host-only" id="btnSeekerMinus" aria-label="술래 인원 감소">−</button>
+              <span class="step-val" id="valSeeker" style="color: var(--red);">1</span>
+              <button class="step-btn host-only" id="btnSeekerPlus" aria-label="술래 인원 증가">+</button>
+            </div>
+          </div>
+
+          <div class="control-row" style="flex-direction: column; align-items: stretch;">
+            <div class="control-label">
+              <strong>라운드 제한 시간</strong>
+              <small>빠른 테스트는 2분 데모를 권장합니다</small>
+            </div>
+            <div class="chip-group" id="durationChips">
+              <button class="chip active host-only" data-sec="120">2분 데모</button>
+              <button class="chip host-only" data-sec="900">15분</button>
+              <button class="chip host-only" data-sec="1800">30분</button>
+              <button class="chip host-only" data-sec="3600">60분</button>
+            </div>
+          </div>
+
+          <div class="control-row" style="flex-direction: column; align-items: stretch;">
+            <div class="control-label">
+              <strong>자동 Ping! 알림 주기</strong>
+              <small>도망자 위치를 레이더에 잠시 노출</small>
+            </div>
+            <div class="chip-group" id="pingChips">
+              <button class="chip active-red host-only" data-sec="30">30초</button>
+              <button class="chip host-only" data-sec="120">2분</button>
+              <button class="chip host-only" data-sec="300">5분</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-primary host-only" id="btnStartRandom">
+          <span>🎴</span>
+          <span>역할 랜덤 배정 & 매치 시작</span>
+        </button>
+
+        <div class="btn-row">
+          <button class="btn-demo run" id="btnDemoRun">🏃 도망자(RUN) 미리보기</button>
+          <button class="btn-demo seek" id="btnDemoSeek">👁️ 술래(SEEK) 미리보기</button>
+        </div>
+
+        <div style="margin-top: 10px;" id="hostEndMatchWrap">
+          <button class="btn-danger host-only" id="btnForceEndMatch">⛔ 진행 중인 매치 강제 종료</button>
+        </div>
+      </section>
+
+      <!-- 2. Live Map / Zone View -->
+      <section class="view map-view" id="view-map">
+        <div class="map-stage">
+          <canvas id="tacticalCanvas"></canvas>
+
+          <div class="map-hud-top">
+            <div class="hud-timer-box">
+              <div class="hud-label">
+                <span>ROUND TIMER</span>
+                <span id="hudMatchState">진행 중</span>
+              </div>
+              <div class="hud-time" id="hudRoundTime">02:00</div>
+            </div>
+            <div class="hud-timer-box ping-box">
+              <div class="hud-label">
+                <span style="color: #ff6b81;">NEXT PING!</span>
+                <span id="hudPingActiveTag">대기</span>
+              </div>
+              <div class="hud-time danger" id="hudPingTime">00:30</div>
+            </div>
+          </div>
+
+          <div class="map-status-chips">
+            <span class="mini-badge blue" id="badgeAliveCount">생존 5 / 5</span>
+            <span class="mini-badge" id="badgeShrinkState">안전 구역 100%</span>
+            <span class="mini-badge warn" id="badgeRoomLock" style="display:none;">🔒 입장 마감</span>
+          </div>
+
+          <div class="oob-overlay" id="oobOverlay">
+            <div class="oob-card">
+              <h3>⚠️ 플레이 존 이탈!</h3>
+              <p>붉은 경계선 밖으로 나갔습니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
+              <button class="oob-return-btn" id="btnReturnZone">존 안으로 복귀</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-controls">
+          <div class="map-action-bar">
+            <button class="btn-ping host-only" id="btnManualPing">
+              <span>📡</span>
+              <span id="pingBtnLabel">강제 Ping! 발송</span>
+            </button>
+            <button class="btn-gps" id="btnToggleGps">
+              <span>📍</span>
+              <span id="gpsBtnText">GPS 연동</span>
+            </button>
+          </div>
+
+          <div class="map-subcontrols">
+            <div class="toggle-cluster">
+              <button class="ctrl-pill host-only" id="btnToggleShrink">구역 축소 OFF</button>
+              <button class="ctrl-pill on" id="btnToggleAutoMove">자동 이동 ON</button>
+              <button class="ctrl-pill warn" id="btnTestOob">이탈 테스트</button>
+            </div>
+            <div class="dpad" aria-label="방향 이동 버튼">
+              <button class="up" data-dir="up" aria-label="위로 이동">▲</button>
+              <button class="left" data-dir="left" aria-label="왼쪽으로 이동">◀</button>
+              <button class="down" data-dir="down" aria-label="아래로 이동">▼</button>
+              <button class="right" data-dir="right" aria-label="오른쪽으로 이동">▶</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Roster / Catch Status & Host Approval -->
+      <section class="view" id="view-roster">
+        <div class="roster-kpis">
+          <div class="kpi-card alive">
+            <div class="k-num" id="kpiAlive">5</div>
+            <div class="k-lbl">생존 (ALIVE)</div>
+          </div>
+          <div class="kpi-card caught">
+            <div class="k-num" id="kpiCaught">0</div>
+            <div class="k-lbl">잡힘 (CAUGHT)</div>
+          </div>
+          <div class="kpi-card seeker">
+            <div class="k-num" id="kpiSeeker">1</div>
+            <div class="k-lbl">술래 (SEEK)</div>
+          </div>
+        </div>
+
+        <!-- Pending Approval Queue (Host Only Controls) -->
+        <div class="pending-card" id="pendingSection">
+          <div class="card-title" style="margin-bottom: 6px;">
+            <span style="color: var(--yellow);">입장 대기 요청 (<span id="pendingCount">0</span>)</span>
+            <button class="mini-action-btn host-only" id="btnSimJoinRequest">+ 가상 요청</button>
+          </div>
+          <div id="pendingList"></div>
+        </div>
+
+        <div class="match-ctrl-row">
+          <button class="btn-sec host-only" id="btnPauseMatch">⏸️ 일시정지</button>
+          <button class="btn-sec host-only" id="btnResetMatch">🔄 라운드 초기화</button>
+        </div>
+
+        <div class="roster-list" id="rosterList"></div>
+      </section>
+
+      <!-- 4. Real-World Sync & Security Guide -->
+      <section class="view" id="view-guide">
+        <div class="card">
+          <div class="card-title">
+            방 코드 & 권한 보안 안내
+            <span class="tag host-tag">프론트엔드 데모</span>
+          </div>
+          <p style="margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-dim);">
+            현재 프로토타입의 <strong>방 코드, 입장 잠금, 관리자 PIN</strong>은 브라우저 로컬 메모리(및 동일 기기 <code>localStorage</code>)에서 동작합니다.
+            실제 야외 멀티플레이어 환경에서는 다른 사람의 휴대폰을 서버 단에서 차단하기 위해 <strong>Firebase Anonymous Auth + Realtime Database 보안 규칙</strong>을 함께 연결해야 합니다.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            실제 멀티플레이어 GPS 연동 구조
+            <span class="tag">초저용량 동기화</span>
+          </div>
+          <div class="arch-flow">
+            <div class="arch-box"><span>📱</span>참가자 폰<br />익명 인증</div>
+            <div class="arch-arrow">⇄</div>
+            <div class="arch-box"><span>⚡</span>Firebase /<br />WebSocket</div>
+            <div class="arch-arrow">⇄</div>
+            <div class="arch-box"><span>🛡️</span>권한 규칙<br />방장 검증</div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-num">1</div>
+            <div>
+              <h4>작은 JSON 패킷만 주고받습니다</h4>
+              <p>위도·경도·상태(생존/잡힘)·Ping 시각만 전송하므로 한 번 전송 시 약 <strong>60~120 bytes</strong> 수준입니다.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="guide-num">2</div>
+            <div>
+              <h4>방장 UID 기반 권한 잠금</h4>
+              <p>GitHub Pages는 정적 호스팅이므로 프론트엔드 코드만으로는 PIN을 숨길 수 없습니다. 백엔드 규칙에서 <code>auth.uid === hostUid</code>일 때만 설정 변경을 허용합니다.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">예상 모바일 데이터 사용량 (1시간 기준)</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>동기화 방식</th>
+                <th>전송 주기</th>
+                <th style="text-align:right;">예상 데이터 (10명)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Ping! 시점에만 공유</td>
+                <td>30초~2분</td>
+                <td class="num">약 0.05~0.2 MB</td>
+              </tr>
+              <tr>
+                <td>실시간 추격 모드</td>
+                <td>2초마다</td>
+                <td class="num">약 1.0~2.0 MB</td>
+              </tr>
+              <tr>
+                <td>고정밀 라이브 맵</td>
+                <td>1초마다</td>
+                <td class="num">약 2.5~4.0 MB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="하단 메뉴">
+      <button class="nav-btn active" data-view="lobby">
+        <span class="ico">👑</span>
+        <span>방/설정</span>
+      </button>
+      <button class="nav-btn" data-view="map">
+        <span class="ico">🗺️</span>
+        <span>작전 지도</span>
+      </button>
+      <button class="nav-btn" data-view="roster">
+        <span class="ico">👥</span>
+        <span>참가자</span>
+      </button>
+      <button class="nav-btn" data-view="guide">
+        <span class="ico">🛡️</span>
+        <span>보안 가이드</span>
+      </button>
+    </nav>
+
+    <!-- 1. Room Gate Overlay (Entry / Access Control) -->
+    <div class="overlay gate-overlay show" id="roomGateOverlay" role="dialog" aria-modal="true" aria-label="입장 화면">
+      <div class="gate-inner">
+        <div class="gate-logo">
+          <div class="brand-mark">S</div>
+          <h1>SCRAM</h1>
+        </div>
+        <p class="gate-sub">야외 GPS 술래잡기 · 방 코드 입장 & 방장 제어판</p>
+
+        <div class="gate-tabs">
+          <button class="gate-tab active host" id="tabGateHost">👑 방장으로 만들기</button>
+          <button class="gate-tab player" id="tabGatePlayer">🙋 참가자로 입장</button>
+        </div>
+
+        <!-- Host Form -->
+        <div class="gate-card" id="gateHostForm">
+          <div class="field">
+            <label>
+              <span>생성된 4자리 방 코드</span>
+              <span style="color: #8cc9ff;">친구에게 공유</span>
+            </label>
+            <div class="code-gen-row">
+              <div class="code-display" id="hostGenCode">4829</div>
+              <button class="btn-regen" id="btnRegenCode" title="방 코드 다시 생성" aria-label="방 코드 재생성">↻</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>
+              <span>관리자 PIN (4자리)</span>
+              <span>기본값 1234</span>
+            </label>
+            <input class="input-box code-input" id="hostPinInput" type="tel" maxlength="4" value="1234" inputmode="numeric" placeholder="1234" />
+          </div>
+          <div class="field">
+            <label><span>방장 닉네임</span></label>
+            <input class="input-box" id="hostNickInput" type="text" maxlength="10" value="방장" placeholder="닉네임 입력" />
+          </div>
+          <button class="btn-primary" id="btnCreateRoom" style="background: linear-gradient(135deg, #ff9f1a 0%, #e06100 100%); box-shadow: 0 8px 24px rgba(255,159,26,0.32);">
+            👑 방 만들고 시작하기
+          </button>
+        </div>
+
+        <!-- Player Form -->
+        <div class="gate-card" id="gatePlayerForm" style="display: none;">
+          <div class="field">
+            <label>
+              <span>참가할 4자리 방 코드</span>
+              <span id="gateCurrentRoomHint" style="color: var(--text-muted);">현재 방: 4829</span>
+            </label>
+            <input class="input-box code-input" id="playerCodeInput" type="tel" maxlength="4" inputmode="numeric" placeholder="0000" />
+          </div>
+          <div class="field">
+            <label><span>내 닉네임</span></label>
+            <input class="input-box" id="playerNickInput" type="text" maxlength="10" value="도전자" placeholder="닉네임 입력" />
+          </div>
+          <button class="btn-primary" id="btnJoinRoom">🙋 방 코드 확인 후 입장</button>
+          <div class="gate-error" id="gateError"></div>
+        </div>
+
+        <button class="btn-sec" id="btnSoloDemo" style="width: 100%; border-color: rgba(30, 144, 255, 0.45); color: #9ed4ff;">
+          ⚡ 혼자 체험 (방장 데모로 바로 입장)
+        </button>
+
+        <p class="gate-note">
+          현재 버전은 로컬 시뮬레이션 모드입니다. 참가자 입장 테스트는 위 <strong>참가자로 입장</strong> 탭에서
+          현재 방 코드(<strong id="noteRoomCode">4829</strong>)를 입력하거나 틀린 코드를 넣어 거부 메시지를 확인해 보세요.
+        </p>
+      </div>
+    </div>
+
+    <!-- 2. Admin PIN Unlock Modal -->
+    <div class="overlay" id="pinModal" role="dialog" aria-modal="true" aria-label="관리자 PIN 입력">
+      <div class="pin-modal-box">
+        <div style="font-size: 38px; line-height: 1; margin-bottom: 8px;">🔐</div>
+        <h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900;">관리자 PIN 입력</h3>
+        <p style="margin: 0 0 14px; font-size: 12px; color: var(--text-dim);">
+          4자리 PIN을 입력하면 방장 권한이 해제됩니다.
+        </p>
+        <input class="input-box code-input" id="pinUnlockInput" type="tel" maxlength="4" inputmode="numeric" placeholder="••••" />
+        <div class="gate-error" id="pinError"></div>
+        <div class="btn-row" style="margin-top: 14px;">
+          <button class="btn-sec" id="btnClosePinModal">취소</button>
+          <button class="btn-primary" id="btnSubmitPin" style="padding: 11px 10px; font-size: 13.5px;">권한 해제</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Full-Screen Role Reveal Overlay -->
+    <div class="overlay" id="roleOverlay" role="dialog" aria-modal="true" aria-label="역할 공개">
+      <div class="card-scene">
+        <div class="flip-card" id="flipCard">
+          <div class="card-face card-front">
+            <div style="font-size: 12px; font-weight: 900; letter-spacing: 0.16em; color: #9ed8ff; margin-bottom: 12px;">SCRAM ROLE CARD</div>
+            <div class="q-mark">?</div>
+            <div style="font-size: 13px; font-weight: 800; color: #cfeaff; margin-top: 14px;">카드를 탭해 역할 확인</div>
+          </div>
+          <div class="card-face card-back run" id="cardBack">
+            <div class="role-emoji" id="revealEmoji">🏃</div>
+            <div class="role-big-en" id="revealEn">RUN</div>
+            <div class="role-big-ko" id="revealKo">도망자</div>
+            <div class="role-mission" id="revealMission">
+              플레이 존 안에서 끝까지 살아남으세요.<br />Ping! 알림 시 위치가 잠시 노출됩니다.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="countdown-giant" id="startCountdown">3</div>
+      <div class="reveal-hint" id="revealHint">잠시 후 당신의 역할이 공개됩니다...</div>
+
+      <div class="reveal-actions">
+        <button class="btn-sec" id="btnCancelReveal" style="flex: 1;">닫기</button>
+        <button class="btn-primary" id="btnEnterMapNow" style="flex: 1.5; padding: 12px 14px; font-size: 14px;">지도 진입</button>
+      </div>
+    </div>
+
+    <!-- 4. Full-Screen Ping! Flash Alert -->
+    <div class="ping-flash-overlay" id="pingFlashOverlay" aria-live="assertive">
+      <div class="ping-word">Ping!</div>
+      <div class="ping-sub" id="pingFlashSub">도망자 위치가 레이더에 포착되었습니다</div>
+    </div>
+
+    <!-- 5. Match Winner Overlay -->
+    <div class="overlay" id="winnerOverlay" role="dialog" aria-modal="true" aria-label="매치 결과">
+      <div class="winner-box" id="winnerBox">
+        <div class="winner-emoji" id="winnerEmoji">🏆</div>
+        <h2 class="winner-title" id="winnerTitle">도망자 승리!</h2>
+        <p class="winner-desc" id="winnerDesc">제한 시간 동안 생존자가 플레이 존에서 끝까지 버텼습니다.</p>
+        <button class="btn-primary host-only" id="btnPlayAgain">새 매치 시작하기</button>
+        <button class="btn-sec" id="btnCloseWinner" style="width: 100%; margin-top: 8px;">지도 계속 보기</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* -----------------------------
+       * Audio Engine (Web Audio API)
+       * ----------------------------- */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        ensure() {
+          if (this.muted) return null;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!this.ctx) this.ctx = new AudioCtx();
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        tone(freq, dur, type = "sine", vol = 0.14, delay = 0, slideTo = null) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          const t = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        }
+        playFlip() {
+          this.tone(240, 0.12, "triangle", 0.12, 0, 520);
+          this.tone(520, 0.18, "sine", 0.12, 0.08, 880);
+        }
+        playRole(isSeeker) {
+          if (isSeeker) {
+            this.tone(180, 0.22, "sawtooth", 0.12, 0, 110);
+            this.tone(220, 0.35, "sawtooth", 0.14, 0.16, 95);
+          } else {
+            this.tone(440, 0.16, "triangle", 0.14, 0);
+            this.tone(660, 0.18, "triangle", 0.14, 0.11);
+            this.tone(880, 0.28, "sine", 0.14, 0.22);
+          }
+        }
+        playTick(final = false) {
+          this.tone(final ? 1040 : 620, final ? 0.28 : 0.1, "square", final ? 0.12 : 0.08);
+        }
+        playPing() {
+          this.tone(920, 0.24, "sawtooth", 0.13, 0, 520);
+          this.tone(1280, 0.35, "sine", 0.16, 0.06, 980);
+          this.tone(920, 0.24, "sawtooth", 0.13, 0.32, 520);
+          this.tone(1520, 0.45, "sine", 0.15, 0.42, 760);
+        }
+        playCatch() {
+          this.tone(520, 0.12, "square", 0.1, 0, 260);
+          this.tone(260, 0.2, "square", 0.12, 0.1, 140);
+        }
+        playOob() {
+          this.tone(420, 0.12, "sawtooth", 0.1, 0, 310);
+        }
+        playError() {
+          this.tone(220, 0.14, "sawtooth", 0.12, 0, 160);
+          this.tone(170, 0.18, "sawtooth", 0.12, 0.14, 120);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* -----------------------------
+       * Helpers: Random Code & Storage
+       * ----------------------------- */
+      function randomFourDigits() {
+        return String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      const STORAGE_KEY = "scram_room_meta_v2";
+      function saveRoomMeta() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            roomCode: state.roomCode,
+            adminPin: state.adminPin,
+            roomLocked: state.roomLocked
+          }));
+        } catch (e) {}
+      }
+      function loadRoomMeta() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      /* -----------------------------
+       * State & Constants
+       * ----------------------------- */
+      const KOREAN_NAMES = [
+        "방장", "민준", "서연", "지호", "하은", "도윤",
+        "수빈", "예준", "지우", "시우", "채원", "현우"
+      ];
+      const EXTRA_CANDIDATES = ["태양", "유나", "성민", "다은", "준서", "소율", "우진", "나연"];
+
+      const BASE_ZONE = [
+        { x: 185, y: 205 },
+        { x: 525, y: 120 },
+        { x: 830, y: 235 },
+        { x: 880, y: 585 },
+        { x: 690, y: 830 },
+        { x: 300, y: 815 },
+        { x: 125, y: 560 }
+      ];
+      const ZONE_CENTER = { x: 505, y: 495 };
+
+      const savedMeta = loadRoomMeta();
+      const initialCode = (savedMeta && /^\d{4}$/.test(savedMeta.roomCode)) ? savedMeta.roomCode : randomFourDigits();
+
+      const state = {
+        // Room & Access Control
+        roomCode: initialCode,
+        adminPin: (savedMeta && /^\d{4}$/.test(savedMeta.adminPin)) ? savedMeta.adminPin : "1234",
+        roomLocked: Boolean(savedMeta && savedMeta.roomLocked),
+        isHost: true,
+        myNickname: "방장",
+        pendingRequests: [
+          { id: "req1", name: "태양", time: "방금 전" }
+        ],
+
+        view: "lobby",
+        totalPlayers: 6,
+        seekerCount: 1,
+        roundDurationSec: 120,
+        pingIntervalSec: 30,
+
+        roundRemaining: 120,
+        pingRemaining: 30,
+        pingRevealTimer: 0,
+        running: false,
+        paused: false,
+        ended: false,
+
+        myRole: "RUN",
+        roleAssigned: false,
+
+        shrinkEnabled: false,
+        shrinkFactor: 1.0,
+        autoMove: true,
+        gpsActive: false,
+        gpsWatchId: null,
+        gpsOrigin: null,
+
+        players: [],
+        rippleEffects: [],
+        myTrail: [],
+        lastOobSound: 0,
+        radarAngle: 0,
+        cityBlocks: [],
+        parks: []
+      };
+
+      function initMapGeometry() {
+        state.cityBlocks = [
+          { x: 60, y: 70, w: 120, h: 95 }, { x: 210, y: 60, w: 150, h: 75 },
+          { x: 390, y: 55, w: 110, h: 85 }, { x: 540, y: 70, w: 145, h: 90 },
+          { x: 720, y: 65, w: 170, h: 105 }, { x: 80, y: 205, w: 95, h: 140 },
+          { x: 210, y: 175, w: 130, h: 110 }, { x: 375, y: 170, w: 125, h: 125 },
+          { x: 535, y: 195, w: 135, h: 95 }, { x: 705, y: 205, w: 145, h: 120 },
+          { x: 875, y: 210, w: 90, h: 165 }, { x: 75, y: 380, w: 110, h: 155 },
+          { x: 215, y: 325, w: 120, h: 130 }, { x: 545, y: 325, w: 115, h: 140 },
+          { x: 705, y: 360, w: 135, h: 150 }, { x: 875, y: 410, w: 90, h: 165 },
+          { x: 90, y: 575, w: 125, h: 145 }, { x: 245, y: 635, w: 135, h: 110 },
+          { x: 410, y: 650, w: 165, h: 125 }, { x: 615, y: 640, w: 135, h: 125 },
+          { x: 785, y: 610, w: 125, h: 140 }, { x: 110, y: 760, w: 160, h: 130 },
+          { x: 310, y: 805, w: 150, h: 115 }, { x: 505, y: 820, w: 145, h: 110 },
+          { x: 690, y: 795, w: 165, h: 125 }
+        ];
+        state.parks = [
+          { x: 365, y: 335, w: 155, h: 270 },
+          { x: 215, y: 485, w: 120, h: 120 },
+          { x: 550, y: 495, w: 125, h: 115 }
+        ];
+      }
+
+      /* -----------------------------
+       * Geometry Helpers
+       * ----------------------------- */
+      function getActiveZone() {
+        const f = state.shrinkFactor;
+        return BASE_ZONE.map((pt) => ({
+          x: ZONE_CENTER.x + (pt.x - ZONE_CENTER.x) * f,
+          y: ZONE_CENTER.y + (pt.y - ZONE_CENTER.y) * f
+        }));
+      }
+
+      function pointInPolygon(x, y, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i].x, yi = poly[i].y;
+          const xj = poly[j].x, yj = poly[j].y;
+          const intersect = ((yi > y) !== (yj > y)) &&
+            (x < (xj - xi) * (y - yi) / ((yj - yi) || 0.0001) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function randomPointInZone(poly) {
+        for (let i = 0; i < 60; i++) {
+          const x = 180 + Math.random() * 640;
+          const y = 180 + Math.random() * 600;
+          if (pointInPolygon(x, y, poly)) return { x, y };
+        }
+        return { x: ZONE_CENTER.x, y: ZONE_CENTER.y };
+      }
+
+      function fmtTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+      }
+
+      function distMeters(a, b) {
+        return Math.round(Math.hypot(a.x - b.x, a.y - b.y) * 0.45);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+      }
+
+      /* -----------------------------
+       * Permission / Host Mode UI Sync
+       * ----------------------------- */
+      function syncRoomCodeHints() {
+        document.getElementById("hostGenCode").textContent = state.roomCode;
+        document.getElementById("headerRoomCode").textContent = state.roomCode;
+        document.getElementById("gateCurrentRoomHint").textContent = `현재 방: ${state.roomCode}`;
+        document.getElementById("noteRoomCode").textContent = state.roomCode;
+      }
+
+      function syncPermissionUI() {
+        syncRoomCodeHints();
+        const isHost = state.isHost;
+
+        // Header Badge
+        const permBtn = document.getElementById("btnPermBadge");
+        permBtn.className = "perm-badge " + (isHost ? "host" : "player");
+        permBtn.textContent = isHost ? "👑 방장" : "🙋 참가자";
+
+        // Lobby Host Bar
+        const hostBar = document.getElementById("lobbyHostBar");
+        hostBar.classList.toggle("locked-view", !isHost);
+        document.getElementById("lobbyHostTitle").textContent = isHost
+          ? "👑 방장 제어판 활성화"
+          : "🙋 참가자 모드 (보기 전용)";
+        document.getElementById("lobbyHostSub").textContent = isHost
+          ? `방 코드 ${state.roomCode} · PIN ${state.adminPin} · ${state.roomLocked ? "입장 마감" : "입장 열림"}`
+          : `방 코드 ${state.roomCode} · ${state.roomLocked ? "입장 마감됨" : "입장 열림"}`;
+
+        const lockBtn = document.getElementById("btnLockRoomQuick");
+        lockBtn.style.display = isHost ? "inline-flex" : "none";
+        lockBtn.className = "mini-action-btn " + (state.roomLocked ? "lock-on" : "lock-off");
+        lockBtn.textContent = state.roomLocked ? "🔒 마감" : "🔓 열림";
+
+        document.getElementById("btnOpenPinModal").style.display = isHost ? "none" : "inline-flex";
+        document.getElementById("playerOnlyNotice").style.display = isHost ? "none" : "flex";
+        document.getElementById("settingsTag").textContent = isHost ? "방장 제어 가능" : "🔒 방장 전용";
+        document.getElementById("hostEndMatchWrap").style.display = isHost ? "block" : "none";
+        document.getElementById("pingBtnLabel").textContent = isHost ? "강제 Ping! 발송" : "🔒 Ping! (방장 전용)";
+
+        document.getElementById("badgeRoomLock").style.display = state.roomLocked ? "inline-flex" : "none";
+
+        // Disable/enable all host-only controls
+        document.querySelectorAll(".host-only").forEach((el) => {
+          el.disabled = !isHost;
+        });
+
+        renderPendingList();
+        renderRoster();
+      }
+
+      function requireHost(actionName) {
+        if (state.isHost) return true;
+        showToast(`${actionName}은(는) 방장만 사용할 수 있습니다.`);
+        openPinModal();
+        return false;
+      }
+
+      function openPinModal() {
+        document.getElementById("pinUnlockInput").value = "";
+        document.getElementById("pinError").classList.remove("show");
+        document.getElementById("pinModal").classList.add("show");
+      }
+
+      /* -----------------------------
+       * Player Generation & Roster
+       * ----------------------------- */
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+      }
+
+      function buildPlayers(forcedMyRole = null) {
+        const total = state.totalPlayers;
+        const seekerCount = Math.min(state.seekerCount, total - 1);
+        const roles = Array(total).fill("RUN");
+
+        if (forcedMyRole === "SEEK") {
+          roles[0] = "SEEK";
+          const idxs = [];
+          for (let i = 1; i < total; i++) idxs.push(i);
+          shuffle(idxs);
+          for (let k = 0; k < seekerCount - 1 && k < idxs.length; k++) roles[idxs[k]] = "SEEK";
+        } else if (forcedMyRole === "RUN") {
+          roles[0] = "RUN";
+          const idxs = [];
+          for (let i = 1; i < total; i++) idxs.push(i);
+          shuffle(idxs);
+          for (let k = 0; k < seekerCount && k < idxs.length; k++) roles[idxs[k]] = "SEEK";
+        } else {
+          for (let k = 0; k < seekerCount; k++) roles[k] = "SEEK";
+          shuffle(roles);
+        }
+
+        state.players = [];
+        for (let i = 0; i < total; i++) {
+          const p = i === 0 ? { x: ZONE_CENTER.x, y: ZONE_CENTER.y + 40 } : randomPointInZone(BASE_ZONE);
+          const angle = Math.random() * Math.PI * 2;
+          const displayName = i === 0 ? state.myNickname : (KOREAN_NAMES[i] || ("플레이어 " + (i + 1)));
+          state.players.push({
+            id: "p" + i,
+            name: displayName,
+            isMe: i === 0,
+            isHostPlayer: i === 0 ? state.isHost : (i === 1 && !state.isHost),
+            role: roles[i],
+            status: roles[i] === "SEEK" ? "SEEKER" : "ALIVE",
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(angle) * (roles[i] === "SEEK" ? 36 : 30),
+            vy: Math.sin(angle) * (roles[i] === "SEEK" ? 36 : 30),
+            heading: angle
+          });
+        }
+        state.myRole = state.players[0].role;
+        state.roleAssigned = true;
+        state.myTrail = [{ x: state.players[0].x, y: state.players[0].y }];
+        updateHeaderRole();
+        renderRoster();
+      }
+
+      function updateHeaderRole() {
+        const el = document.getElementById("headerRoleText");
+        if (!state.roleAssigned) {
+          el.textContent = "대기 중";
+          el.style.color = "var(--text-dim)";
+          return;
+        }
+        if (state.myRole === "RUN") {
+          el.textContent = "도망자 RUN";
+          el.style.color = "var(--yellow)";
+        } else {
+          el.textContent = "술래 SEEK";
+          el.style.color = "#ff6b81";
+        }
+      }
+
+      function renderPendingList() {
+        const section = document.getElementById("pendingSection");
+        const countEl = document.getElementById("pendingCount");
+        const list = document.getElementById("pendingList");
+        countEl.textContent = String(state.pendingRequests.length);
+        section.style.display = (state.isHost || state.pendingRequests.length > 0) ? "block" : "none";
+        list.innerHTML = "";
+
+        if (state.pendingRequests.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "font-size:11.5px; color:var(--text-muted); padding:4px 0;";
+          empty.textContent = "대기 중인 입장 요청이 없습니다.";
+          list.appendChild(empty);
+          return;
+        }
+
+        state.pendingRequests.forEach((req) => {
+          const row = document.createElement("div");
+          row.className = "pending-row";
+
+          const left = document.createElement("div");
+          left.innerHTML = `<strong style="font-size:13px;">${req.name}</strong> <span style="font-size:11px; color:var(--text-dim);">· ${req.time}</span>`;
+
+          const btns = document.createElement("div");
+          btns.className = "p-btns";
+
+          if (state.isHost) {
+            const approveBtn = document.createElement("button");
+            approveBtn.className = "p-action rescue";
+            approveBtn.textContent = "승인";
+            approveBtn.addEventListener("click", () => {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
+              const pt = randomPointInZone(getActiveZone());
+              const ang = Math.random() * Math.PI * 2;
+              state.players.push({
+                id: "join_" + Date.now() + Math.random(),
+                name: req.name,
+                isMe: false,
+                isHostPlayer: false,
+                role: "RUN",
+                status: "ALIVE",
+                x: pt.x,
+                y: pt.y,
+                vx: Math.cos(ang) * 30,
+                vy: Math.sin(ang) * 30,
+                heading: ang
+              });
+              state.totalPlayers = Math.min(12, state.players.length);
+              syncLobbySummary();
+              renderPendingList();
+              renderRoster();
+              updateHud();
+              showToast(`${req.name}님 입장 승인 완료`);
+            });
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.className = "p-action catch";
+            rejectBtn.textContent = "거절";
+            rejectBtn.addEventListener("click", () => {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
+              renderPendingList();
+              showToast(`${req.name}님 입장 요청 거절됨`);
+            });
+
+            btns.appendChild(approveBtn);
+            btns.appendChild(rejectBtn);
+          } else {
+            const lockTag = document.createElement("span");
+            lockTag.className = "status-chip caught";
+            lockTag.textContent = "승인 대기";
+            btns.appendChild(lockTag);
+          }
+
+          row.appendChild(left);
+          row.appendChild(btns);
+          list.appendChild(row);
+        });
+      }
+
+      function renderRoster() {
+        const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+        const caught = state.players.filter((p) => p.role === "RUN" && p.status === "CAUGHT").length;
+        const seekers = state.players.filter((p) => p.role === "SEEK").length;
+
+        document.getElementById("kpiAlive").textContent = alive;
+        document.getElementById("kpiCaught").textContent = caught;
+        document.getElementById("kpiSeeker").textContent = seekers;
+
+        const me = state.players[0];
+        const list = document.getElementById("rosterList");
+        list.innerHTML = "";
+
+        state.players.forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "player-row" + (p.isMe ? " is-me" : "") + (p.status === "CAUGHT" ? " caught" : "");
+
+          const av = document.createElement("div");
+          av.className = "avatar " + (p.status === "CAUGHT" ? "caught" : (p.role === "SEEK" ? "seek" : "run"));
+          av.textContent = p.status === "CAUGHT" ? "✕" : (p.role === "SEEK" ? "술" : "도");
+
+          const info = document.createElement("div");
+          info.className = "p-info";
+          const dist = me && !p.isMe ? `${distMeters(me, p)}m` : "내 위치";
+          const chipClass = p.status === "ALIVE" ? "alive" : (p.status === "CAUGHT" ? "caught" : "seeker");
+          const chipLabel = p.status === "ALIVE" ? "생존" : (p.status === "CAUGHT" ? "잡힘" : "술래");
+
+          info.innerHTML = `
+            <div class="p-name">
+              <span>${p.name}</span>
+              ${p.isMe ? '<span class="p-me-tag">ME</span>' : ""}
+              ${p.isHostPlayer ? '<span class="p-host-tag">방장</span>' : ""}
+            </div>
+            <div class="p-meta">
+              <span class="status-chip ${chipClass}">${chipLabel}</span>
+              <span>📍 ${dist}</span>
+            </div>
+          `;
+
+          const btns = document.createElement("div");
+          btns.className = "p-btns";
+
+          if (p.role === "SEEK") {
+            const sBtn = document.createElement("span");
+            sBtn.className = "p-action locked";
+            sBtn.textContent = "추격 중";
+            btns.appendChild(sBtn);
+          } else if (p.status === "ALIVE") {
+            const catchBtn = document.createElement("button");
+            catchBtn.className = "p-action catch";
+            catchBtn.textContent = "잡힘";
+            catchBtn.addEventListener("click", () => {
+              p.status = "CAUGHT";
+              sound.playCatch();
+              showToast(`${p.name} 잡힘 처리됨`);
+              renderRoster();
+              updateHud();
+              checkWinConditions();
+            });
+            btns.appendChild(catchBtn);
+          } else {
+            const rescueBtn = document.createElement("button");
+            rescueBtn.className = "p-action rescue";
+            rescueBtn.textContent = "구출";
+            rescueBtn.addEventListener("click", () => {
+              p.status = "ALIVE";
+              sound.playRole(false);
+              showToast(`${p.name} 생존 복구됨`);
+              renderRoster();
+              updateHud();
+            });
+            btns.appendChild(rescueBtn);
+          }
+
+          // Host kick button for non-self players
+          if (state.isHost && !p.isMe) {
+            const kickBtn = document.createElement("button");
+            kickBtn.className = "p-action kick";
+            kickBtn.textContent = "강퇴";
+            kickBtn.title = "참가자 강퇴";
+            kickBtn.addEventListener("click", () => {
+              state.players = state.players.filter((x) => x.id !== p.id);
+              state.totalPlayers = Math.max(2, state.players.length);
+              sound.playError();
+              syncLobbySummary();
+              renderRoster();
+              updateHud();
+              checkWinConditions();
+              showToast(`${p.name}님이 방에서 강퇴되었습니다.`);
+            });
+            btns.appendChild(kickBtn);
+          }
+
+          row.appendChild(av);
+          row.appendChild(info);
+          row.appendChild(btns);
+          list.appendChild(row);
+        });
+      }
+
+      /* -----------------------------
+       * View Navigation
+       * ----------------------------- */
+      function switchView(name) {
+        state.view = name;
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        document.getElementById("view-" + name).classList.add("active");
+        document.querySelectorAll(".nav-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.view === name);
+        });
+        if (name === "map") {
+          resizeCanvas();
+          drawMap();
+        }
+        if (name === "roster") {
+          renderPendingList();
+          renderRoster();
+        }
+      }
+
+      function syncLobbySummary() {
+        if (state.seekerCount >= state.totalPlayers) {
+          state.seekerCount = Math.max(1, state.totalPlayers - 1);
+        }
+        document.getElementById("valTotal").textContent = state.totalPlayers;
+        document.getElementById("valSeeker").textContent = state.seekerCount;
+        document.getElementById("sumTotal").textContent = state.totalPlayers + "명";
+        document.getElementById("sumRunners").textContent = Math.max(0, state.totalPlayers - state.seekerCount) + "명";
+        document.getElementById("sumSeekers").textContent = state.seekerCount + "명";
+      }
+
+      /* -----------------------------
+       * Dramatic Role Reveal Flow
+       * ----------------------------- */
+      let revealTimers = [];
+      function clearRevealTimers() {
+        revealTimers.forEach((id) => clearTimeout(id));
+        revealTimers = [];
+      }
+
+      function startRoleReveal(forcedRole = null) {
+        sound.ensure();
+        clearRevealTimers();
+        buildPlayers(forcedRole);
+        resetMatchTimers();
+
+        const overlay = document.getElementById("roleOverlay");
+        const flipCard = document.getElementById("flipCard");
+        const back = document.getElementById("cardBack");
+        const cdEl = document.getElementById("startCountdown");
+        const hintEl = document.getElementById("revealHint");
+
+        const isSeek = state.myRole === "SEEK";
+        back.className = "card-face card-back " + (isSeek ? "seek" : "run");
+        document.getElementById("revealEmoji").textContent = isSeek ? "👁️" : "🏃";
+        document.getElementById("revealEn").textContent = isSeek ? "SEEK" : "RUN";
+        document.getElementById("revealKo").textContent = isSeek ? "술래" : "도망자";
+        document.getElementById("revealMission").innerHTML = isSeek
+          ? "제한 시간 안에 모든 도망자를 찾아 잡으세요.<br />Ping! 알림으로 위치를 추적할 수 있습니다."
+          : "플레이 존 안에서 끝까지 살아남으세요.<br />Ping! 알림이 울리면 위치가 잠시 노출됩니다.";
+
+        flipCard.classList.remove("flipped", "shake");
+        cdEl.classList.remove("show");
+        hintEl.textContent = "역할을 무작위 추첨하는 중...";
+        overlay.classList.add("show");
+        flipCard.classList.add("shake");
+
+        const doFlip = () => {
+          clearRevealTimers();
+          flipCard.classList.remove("shake");
+          flipCard.classList.add("flipped");
+          sound.playFlip();
+          revealTimers.push(setTimeout(() => sound.playRole(isSeek), 220));
+          hintEl.textContent = isSeek ? "당신은 술래입니다! 추격을 준비하세요." : "당신은 도망자입니다! 숨거나 달리세요.";
+
+          let count = 3;
+          const runCountdown = () => {
+            if (!overlay.classList.contains("show")) return;
+            cdEl.textContent = count > 0 ? String(count) : "START!";
+            cdEl.classList.remove("show");
+            void cdEl.offsetWidth;
+            cdEl.classList.add("show");
+            sound.playTick(count === 0);
+            if (count === 0) {
+              revealTimers.push(setTimeout(() => {
+                overlay.classList.remove("show");
+                startMatch();
+                switchView("map");
+              }, 680));
+            } else {
+              count -= 1;
+              revealTimers.push(setTimeout(runCountdown, 760));
+            }
+          };
+          revealTimers.push(setTimeout(runCountdown, 900));
+        };
+
+        flipCard.onclick = () => {
+          if (!flipCard.classList.contains("flipped")) doFlip();
+        };
+        revealTimers.push(setTimeout(doFlip, 1150));
+      }
+
+      /* -----------------------------
+       * Match Lifecycle & Timers
+       * ----------------------------- */
+      function resetMatchTimers() {
+        state.roundRemaining = state.roundDurationSec;
+        state.pingRemaining = state.pingIntervalSec;
+        state.pingRevealTimer = 0;
+        state.shrinkFactor = 1.0;
+        state.ended = false;
+        state.paused = false;
+        state.rippleEffects = [];
+        document.getElementById("oobOverlay").classList.remove("show");
+        document.getElementById("winnerOverlay").classList.remove("show");
+        document.getElementById("btnPauseMatch").textContent = "⏸️ 일시정지";
+        updateHud();
+      }
+
+      function startMatch() {
+        state.running = true;
+        state.paused = false;
+        state.ended = false;
+        updateHud();
+      }
+
+      function triggerPing(manual = false) {
+        if (!state.roleAssigned) {
+          buildPlayers();
+          startMatch();
+        }
+        state.pingRemaining = state.pingIntervalSec;
+        state.pingRevealTimer = 6.0;
+        sound.playPing();
+
+        try {
+          if (navigator.vibrate) navigator.vibrate([180, 70, 220]);
+        } catch (e) {}
+
+        state.players.forEach((p) => {
+          if (p.role === "RUN" && p.status === "ALIVE") {
+            state.rippleEffects.push({ x: p.x, y: p.y, r: 8, maxR: 130, alpha: 1, color: "#ff2a4b" });
+          }
+        });
+
+        const flash = document.getElementById("pingFlashOverlay");
+        document.getElementById("pingFlashSub").textContent = manual
+          ? "방장 강제 Ping! 발동 — 6초간 위치 노출"
+          : "정기 Ping! 발동 — 6초간 도망자 위치 노출";
+        flash.classList.remove("show");
+        void flash.offsetWidth;
+        flash.classList.add("show");
+        setTimeout(() => flash.classList.remove("show"), 1750);
+
+        updateHud();
+      }
+
+      function finishMatch(winner) {
+        if (state.ended) return;
+        state.ended = true;
+        state.running = false;
+        const box = document.getElementById("winnerBox");
+        const emoji = document.getElementById("winnerEmoji");
+        const title = document.getElementById("winnerTitle");
+        const desc = document.getElementById("winnerDesc");
+
+        if (winner === "SEEK") {
+          box.classList.add("seek-win");
+          emoji.textContent = "🚨";
+          title.textContent = "술래(SEEK) 승리!";
+          desc.textContent = "모든 도망자가 잡혔습니다. 추격에 성공했습니다!";
+          sound.playRole(true);
+        } else if (winner === "HOST_END") {
+          box.classList.add("seek-win");
+          emoji.textContent = "⛔";
+          title.textContent = "매치 강제 종료";
+          desc.textContent = "방장이 진행 중인 매치를 종료했습니다.";
+          sound.playError();
+        } else {
+          box.classList.remove("seek-win");
+          emoji.textContent = "🏆";
+          const aliveCount = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+          title.textContent = "도망자(RUN) 승리!";
+          desc.textContent = `제한 시간 종료! 생존자 ${aliveCount}명이 끝까지 살아남았습니다.`;
+          sound.playRole(false);
+        }
+        document.getElementById("winnerOverlay").classList.add("show");
+        updateHud();
+      }
+
+      function checkWinConditions() {
+        if (!state.roleAssigned || state.ended) return;
+        const aliveRunners = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+        if (aliveRunners === 0) finishMatch("SEEK");
+        else if (state.roundRemaining <= 0) finishMatch("RUN");
+      }
+
+      function updateHud() {
+        document.getElementById("hudRoundTime").textContent = fmtTime(state.roundRemaining);
+        document.getElementById("hudPingTime").textContent = fmtTime(state.pingRemaining);
+        document.getElementById("hudMatchState").textContent = state.ended
+          ? "종료"
+          : (state.paused ? "일시정지" : (state.running ? "진행 중" : "대기"));
+        document.getElementById("hudPingActiveTag").textContent = state.pingRevealTimer > 0
+          ? `노출 ${Math.ceil(state.pingRevealTimer)}초`
+          : "대기";
+
+        const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+        const totalRun = state.players.filter((p) => p.role === "RUN").length;
+        document.getElementById("badgeAliveCount").textContent = `생존 ${alive} / ${totalRun}`;
+
+        const shrinkPct = Math.round(state.shrinkFactor * 100);
+        const shrinkBadge = document.getElementById("badgeShrinkState");
+        shrinkBadge.textContent = state.shrinkEnabled ? `구역 축소 ${shrinkPct}%` : `안전 구역 ${shrinkPct}%`;
+        shrinkBadge.classList.toggle("warn", state.shrinkEnabled && shrinkPct < 80);
+      }
+
+      /* -----------------------------
+       * Tactical Canvas Map Rendering
+       * ----------------------------- */
+      const canvas = document.getElementById("tacticalCanvas");
+      const ctx = canvas.getContext("2d");
+      let viewW = 400, viewH = 480;
+
+      function resizeCanvas() {
+        const parent = canvas.parentElement;
+        if (!parent) return;
+        const rect = parent.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = rect.width;
+        viewH = rect.height;
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function worldToScreen(wx, wy) {
+        const pad = 16;
+        const scale = Math.min((viewW - pad * 2) / 1000, (viewH - pad * 2) / 1000);
+        const offsetX = (viewW - 1000 * scale) / 2;
+        const offsetY = (viewH - 1000 * scale) / 2;
+        return { x: offsetX + wx * scale, y: offsetY + wy * scale, scale };
+      }
+
+      function screenToWorld(sx, sy) {
+        const pad = 16;
+        const scale = Math.min((viewW - pad * 2) / 1000, (viewH - pad * 2) / 1000);
+        const offsetX = (viewW - 1000 * scale) / 2;
+        const offsetY = (viewH - 1000 * scale) / 2;
+        return {
+          x: Math.max(20, Math.min(980, (sx - offsetX) / scale)),
+          y: Math.max(20, Math.min(980, (sy - offsetY) / scale))
+        };
+      }
+
+      function drawMap() {
+        ctx.clearRect(0, 0, viewW, viewH);
+        ctx.fillStyle = "#060911";
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        ctx.strokeStyle = "rgba(42, 74, 128, 0.22)";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 1000; g += 100) {
+          const p1 = worldToScreen(g, 0), p2 = worldToScreen(g, 1000);
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+          const q1 = worldToScreen(0, g), q2 = worldToScreen(1000, g);
+          ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+        }
+
+        ctx.fillStyle = "rgba(18, 56, 48, 0.36)";
+        ctx.strokeStyle = "rgba(0, 230, 118, 0.14)";
+        state.parks.forEach((pk) => {
+          const p = worldToScreen(pk.x, pk.y);
+          ctx.fillRect(p.x, p.y, pk.w * p.scale, pk.h * p.scale);
+          ctx.strokeRect(p.x, p.y, pk.w * p.scale, pk.h * p.scale);
+        });
+
+        ctx.fillStyle = "#0f1727";
+        ctx.strokeStyle = "rgba(100, 130, 190, 0.12)";
+        state.cityBlocks.forEach((b) => {
+          const p = worldToScreen(b.x, b.y);
+          ctx.fillRect(p.x, p.y, b.w * p.scale, b.h * p.scale);
+          ctx.strokeRect(p.x, p.y, b.w * p.scale, b.h * p.scale);
+        });
+
+        ctx.strokeStyle = "rgba(130, 155, 200, 0.18)";
+        ctx.lineWidth = 4;
+        [200, 495, 770].forEach((y) => {
+          const a = worldToScreen(0, y), b = worldToScreen(1000, y);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        });
+        [195, 530, 860].forEach((x) => {
+          const a = worldToScreen(x, 0), b = worldToScreen(x, 1000);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        });
+
+        const zone = getActiveZone();
+        const pts = zone.map((pt) => worldToScreen(pt.x, pt.y));
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, viewW, viewH);
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.fillStyle = "rgba(180, 12, 38, 0.2)";
+        ctx.fill("evenodd");
+        ctx.restore();
+
+        if (state.shrinkEnabled) {
+          const targetPts = BASE_ZONE.map((pt) => worldToScreen(
+            ZONE_CENTER.x + (pt.x - ZONE_CENTER.x) * 0.52,
+            ZONE_CENTER.y + (pt.y - ZONE_CENTER.y) * 0.52
+          ));
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = "rgba(255, 209, 59, 0.5)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          targetPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.strokeStyle = "#ff2a4b";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "rgba(255, 42, 75, 0.85)";
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        const labelPos = worldToScreen(ZONE_CENTER.x, ZONE_CENTER.y - 310 * state.shrinkFactor);
+        ctx.font = "900 10px system-ui, sans-serif";
+        ctx.fillStyle = "rgba(255, 90, 115, 0.9)";
+        ctx.textAlign = "center";
+        ctx.fillText("PLAY ZONE", labelPos.x, Math.max(16, labelPos.y));
+
+        const me = state.players[0];
+        if (me) {
+          const mp = worldToScreen(me.x, me.y);
+          ctx.save();
+          ctx.translate(mp.x, mp.y);
+          const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 115);
+          grad.addColorStop(0, "rgba(30, 144, 255, 0.22)");
+          grad.addColorStop(1, "rgba(30, 144, 255, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 115, state.radarAngle, state.radarAngle + 0.55);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (state.myTrail.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = state.myRole === "SEEK" ? "rgba(255, 65, 95, 0.45)" : "rgba(255, 209, 59, 0.45)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          state.myTrail.forEach((pt, idx) => {
+            const sp = worldToScreen(pt.x, pt.y);
+            if (idx === 0) ctx.moveTo(sp.x, sp.y);
+            else ctx.lineTo(sp.x, sp.y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        state.rippleEffects.forEach((r) => {
+          const rp = worldToScreen(r.x, r.y);
+          ctx.save();
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = Math.max(0, r.alpha);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, r.r * rp.scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        const pingActive = state.pingRevealTimer > 0;
+        state.players.forEach((p) => {
+          if (p.isMe) return;
+          const sp = worldToScreen(p.x, p.y);
+          const showRunner = state.myRole === "RUN" || pingActive || p.status === "CAUGHT";
+          if (p.role === "RUN" && !showRunner) return;
+
+          if (me && pingActive && p.role === "RUN" && p.status === "ALIVE") {
+            const mp = worldToScreen(me.x, me.y);
+            ctx.save();
+            ctx.setLineDash([4, 5]);
+            ctx.strokeStyle = "rgba(255, 42, 75, 0.55)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(mp.x, mp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          if (p.status === "CAUGHT") {
+            ctx.fillStyle = "#5d6b87";
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2); ctx.fill();
+          } else if (p.role === "SEEK") {
+            ctx.shadowColor = "rgba(255, 42, 75, 0.9)";
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = "#ff2a4b";
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.stroke();
+          } else {
+            ctx.shadowColor = pingActive ? "rgba(255, 42, 75, 0.9)" : "rgba(255, 159, 26, 0.85)";
+            ctx.shadowBlur = pingActive ? 16 : 10;
+            ctx.fillStyle = pingActive ? "#ff5268" : "#ffba26";
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, pingActive ? 8 : 6.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#080b12"; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          ctx.restore();
+
+          ctx.font = "800 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = p.status === "CAUGHT" ? "#7c8aa5" : "#fff";
+          ctx.fillText(p.name, sp.x, sp.y - 12);
+        });
+
+        if (me) {
+          const mp = worldToScreen(me.x, me.y);
+          ctx.save();
+          ctx.fillStyle = state.myRole === "SEEK" ? "rgba(255, 42, 75, 0.28)" : "rgba(30, 144, 255, 0.28)";
+          ctx.beginPath(); ctx.arc(mp.x, mp.y, 17, 0, Math.PI * 2); ctx.fill();
+          ctx.translate(mp.x, mp.y);
+          ctx.rotate(me.heading);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 26, -0.45, 0.45); ctx.closePath(); ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.fillStyle = state.myRole === "SEEK" ? "#ff2a4b" : "#1e90ff";
+          ctx.shadowColor = state.myRole === "SEEK" ? "rgba(255,42,75,0.9)" : "rgba(30,144,255,0.9)";
+          ctx.shadowBlur = 16;
+          ctx.beginPath(); ctx.arc(mp.x, mp.y, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.6; ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      /* -----------------------------
+       * Movement & GPS Hook
+       * ----------------------------- */
+      function moveMeTo(x, y) {
+        const me = state.players[0];
+        if (!me) return;
+        const dx = x - me.x, dy = y - me.y;
+        if (Math.hypot(dx, dy) > 1) me.heading = Math.atan2(dy, dx);
+        me.x = Math.max(20, Math.min(980, x));
+        me.y = Math.max(20, Math.min(980, y));
+        state.myTrail.push({ x: me.x, y: me.y });
+        if (state.myTrail.length > 26) state.myTrail.shift();
+        checkOutOfBounds();
+      }
+
+      function checkOutOfBounds() {
+        const me = state.players[0];
+        if (!me) return;
+        const inside = pointInPolygon(me.x, me.y, getActiveZone());
+        const overlay = document.getElementById("oobOverlay");
+        if (!inside) {
+          overlay.classList.add("show");
+          const now = Date.now();
+          if (now - state.lastOobSound > 2200) {
+            sound.playOob();
+            state.lastOobSound = now;
+          }
+        } else {
+          overlay.classList.remove("show");
+        }
+      }
+
+      let isDragging = false;
+      function handleMapPointer(e) {
+        if (state.gpsActive) return;
+        const rect = canvas.getBoundingClientRect();
+        moveMeTo(...Object.values(screenToWorld(e.clientX - rect.left, e.clientY - rect.top)));
+      }
+      canvas.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        canvas.setPointerCapture(e.pointerId);
+        handleMapPointer(e);
+      });
+      canvas.addEventListener("pointermove", (e) => { if (isDragging) handleMapPointer(e); });
+      canvas.addEventListener("pointerup", () => { isDragging = false; });
+      canvas.addEventListener("pointercancel", () => { isDragging = false; });
+
+      function nudgeMe(dir) {
+        const me = state.players[0];
+        if (!me) return;
+        const step = 36;
+        if (dir === "up") moveMeTo(me.x, me.y - step);
+        if (dir === "down") moveMeTo(me.x, me.y + step);
+        if (dir === "left") moveMeTo(me.x - step, me.y);
+        if (dir === "right") moveMeTo(me.x + step, me.y);
+      }
+      document.querySelectorAll(".dpad button").forEach((btn) => {
+        btn.addEventListener("click", () => nudgeMe(btn.dataset.dir));
+      });
+      window.addEventListener("keydown", (e) => {
+        if (state.view !== "map") return;
+        if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") nudgeMe("up");
+        if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") nudgeMe("down");
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") nudgeMe("left");
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") nudgeMe("right");
+      });
+
+      function toggleGps() {
+        const btn = document.getElementById("btnToggleGps");
+        const txt = document.getElementById("gpsBtnText");
+        const dot = document.getElementById("modeDot");
+        const modeLbl = document.getElementById("modeLabel");
+
+        if (state.gpsActive) {
+          if (state.gpsWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(state.gpsWatchId);
+          }
+          state.gpsWatchId = null;
+          state.gpsActive = false;
+          state.gpsOrigin = null;
+          btn.classList.remove("active");
+          txt.textContent = "GPS 연동";
+          dot.classList.add("sim");
+          modeLbl.textContent = "시뮬레이션";
+          showToast("시뮬레이션 모드로 전환되었습니다.");
+          return;
+        }
+        if (!navigator.geolocation) {
+          showToast("브라우저가 GPS를 지원하지 않아 시뮬레이션으로 유지됩니다.");
+          return;
+        }
+        txt.textContent = "연결 중...";
+        state.gpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (!state.gpsActive) {
+              state.gpsActive = true;
+              btn.classList.add("active");
+              txt.textContent = "GPS ON";
+              dot.classList.remove("sim");
+              modeLbl.textContent = "실제 GPS";
+              showToast("실제 GPS 좌표와 연동되었습니다!");
+            }
+            const { latitude, longitude } = pos.coords;
+            if (!state.gpsOrigin) state.gpsOrigin = { lat: latitude, lng: longitude };
+            const dyMeters = (state.gpsOrigin.lat - latitude) * 111320;
+            const dxMeters = (longitude - state.gpsOrigin.lng) * 111320 * Math.cos(latitude * Math.PI / 180);
+            moveMeTo(ZONE_CENTER.x + dxMeters * 2.2, ZONE_CENTER.y + dyMeters * 2.2);
+          },
+          () => {
+            state.gpsActive = false;
+            state.gpsWatchId = null;
+            btn.classList.remove("active");
+            txt.textContent = "GPS 연동";
+            dot.classList.add("sim");
+            modeLbl.textContent = "시뮬레이션";
+            showToast("GPS 권한이 없어 시뮬레이션으로 계속합니다.");
+          },
+          { enableHighAccuracy: true, maximumAge: 2000, timeout: 5000 }
+        );
+      }
+
+      /* -----------------------------
+       * Main Loop
+       * ----------------------------- */
+      let lastFrame = performance.now();
+      let hudAccum = 0;
+
+      function tick(now) {
+        const dt = Math.min(0.08, (now - lastFrame) / 1000);
+        lastFrame = now;
+        state.radarAngle = (state.radarAngle + dt * 1.35) % (Math.PI * 2);
+
+        for (let i = state.rippleEffects.length - 1; i >= 0; i--) {
+          const r = state.rippleEffects[i];
+          r.r += dt * 95;
+          r.alpha = 1 - r.r / r.maxR;
+          if (r.r >= r.maxR) state.rippleEffects.splice(i, 1);
+        }
+
+        if (state.running && !state.paused && !state.ended) {
+          state.roundRemaining -= dt;
+          state.pingRemaining -= dt;
+          if (state.pingRevealTimer > 0) state.pingRevealTimer = Math.max(0, state.pingRevealTimer - dt);
+          if (state.shrinkEnabled) state.shrinkFactor = Math.max(0.52, state.shrinkFactor - dt * 0.0045);
+          if (state.pingRemaining <= 0) triggerPing(false);
+
+          const zone = getActiveZone();
+          state.players.forEach((p) => {
+            if (p.isMe || p.status === "CAUGHT" || !state.autoMove) return;
+            let nx = p.x + p.vx * dt;
+            let ny = p.y + p.vy * dt;
+            if (!pointInPolygon(nx, ny, zone)) {
+              const backAngle = Math.atan2(ZONE_CENTER.y - p.y, ZONE_CENTER.x - p.x) + (Math.random() - 0.5) * 0.7;
+              const speed = p.role === "SEEK" ? 38 : 32;
+              p.vx = Math.cos(backAngle) * speed;
+              p.vy = Math.sin(backAngle) * speed;
+              nx = p.x + p.vx * dt;
+              ny = p.y + p.vy * dt;
+            } else if (Math.random() < 0.015) {
+              const spd = Math.hypot(p.vx, p.vy);
+              const ang = Math.atan2(p.vy, p.vx) + (Math.random() - 0.5) * 1.1;
+              p.vx = Math.cos(ang) * spd;
+              p.vy = Math.sin(ang) * spd;
+            }
+            p.x = nx; p.y = ny;
+          });
+
+          checkOutOfBounds();
+          checkWinConditions();
+        }
+
+        hudAccum += dt;
+        if (hudAccum >= 0.25) {
+          hudAccum = 0;
+          updateHud();
+        }
+        if (state.view === "map") drawMap();
+        requestAnimationFrame(tick);
+      }
+
+      /* -----------------------------
+       * Room Gate Events
+       * ----------------------------- */
+      const gateOverlay = document.getElementById("roomGateOverlay");
+      const tabHost = document.getElementById("tabGateHost");
+      const tabPlayer = document.getElementById("tabGatePlayer");
+      const hostForm = document.getElementById("gateHostForm");
+      const playerForm = document.getElementById("gatePlayerForm");
+      const gateError = document.getElementById("gateError");
+
+      function showGateError(msg) {
+        gateError.textContent = msg;
+        gateError.classList.remove("show");
+        void gateError.offsetWidth;
+        gateError.classList.add("show");
+        sound.playError();
+      }
+
+      tabHost.addEventListener("click", () => {
+        tabHost.classList.add("active", "host");
+        tabPlayer.classList.remove("active", "player");
+        hostForm.style.display = "block";
+        playerForm.style.display = "none";
+        gateError.classList.remove("show");
+      });
+
+      tabPlayer.addEventListener("click", () => {
+        tabPlayer.classList.add("active", "player");
+        tabHost.classList.remove("active", "host");
+        hostForm.style.display = "none";
+        playerForm.style.display = "block";
+        gateError.classList.remove("show");
+      });
+
+      document.getElementById("btnRegenCode").addEventListener("click", () => {
+        state.roomCode = randomFourDigits();
+        saveRoomMeta();
+        syncRoomCodeHints();
+        showToast(`새 방 코드 ${state.roomCode} 생성됨`);
+      });
+
+      document.getElementById("btnCreateRoom").addEventListener("click", () => {
+        sound.ensure();
+        const pinVal = document.getElementById("hostPinInput").value.trim();
+        if (!/^\d{4}$/.test(pinVal)) {
+          showToast("관리자 PIN은 숫자 4자리로 입력해 주세요.");
+          sound.playError();
+          return;
+        }
+        state.adminPin = pinVal;
+        state.isHost = true;
+        state.roomLocked = false;
+        state.myNickname = document.getElementById("hostNickInput").value.trim() || "방장";
+        saveRoomMeta();
+        buildPlayers("RUN");
+        resetMatchTimers();
+        state.running = true;
+        syncPermissionUI();
+        gateOverlay.classList.remove("show");
+        switchView("lobby");
+        showToast(`방 코드 ${state.roomCode}로 방장으로 입장했습니다!`);
+      });
+
+      document.getElementById("btnJoinRoom").addEventListener("click", () => {
+        sound.ensure();
+        const codeVal = document.getElementById("playerCodeInput").value.trim();
+        const nickVal = document.getElementById("playerNickInput").value.trim() || "참가자";
+
+        if (!/^\d{4}$/.test(codeVal)) {
+          showGateError("4자리 숫자 방 코드를 입력해 주세요.");
+          return;
+        }
+        if (codeVal !== state.roomCode) {
+          showGateError(`방 코드(${codeVal})가 일치하지 않습니다. 현재 방 코드를 확인해 주세요.`);
+          return;
+        }
+        if (state.roomLocked) {
+          showGateError("⛔ 방장이 입장을 마감(잠금)했습니다. 방장에게 요청하세요.");
+          return;
+        }
+
+        state.isHost = false;
+        state.myNickname = nickVal;
+        buildPlayers("RUN");
+        resetMatchTimers();
+        state.running = true;
+        syncPermissionUI();
+        gateOverlay.classList.remove("show");
+        switchView("lobby");
+        showToast(`${nickVal}님, 방 ${state.roomCode}에 참가자로 입장했습니다.`);
+      });
+
+      document.getElementById("btnSoloDemo").addEventListener("click", () => {
+        sound.ensure();
+        state.isHost = true;
+        state.roomLocked = false;
+        state.myNickname = "방장 (데모)";
+        saveRoomMeta();
+        buildPlayers("RUN");
+        resetMatchTimers();
+        state.running = true;
+        syncPermissionUI();
+        gateOverlay.classList.remove("show");
+        switchView("lobby");
+        showToast("혼자 체험(방장 데모) 모드로 바로 입장했습니다!");
+      });
+
+      document.getElementById("btnLeaveRoom").addEventListener("click", () => {
+        gateOverlay.classList.add("show");
+        syncRoomCodeHints();
+      });
+
+      /* -----------------------------
+       * Admin PIN Unlock Modal Events
+       * ----------------------------- */
+      document.getElementById("btnPermBadge").addEventListener("click", () => {
+        if (state.isHost) {
+          showToast(`방장 권한 활성 중 · 코드 ${state.roomCode} / PIN ${state.adminPin}`);
+        } else {
+          openPinModal();
+        }
+      });
+      document.getElementById("btnOpenPinModal").addEventListener("click", openPinModal);
+      document.getElementById("btnUnlockFromNotice").addEventListener("click", openPinModal);
+      document.getElementById("btnClosePinModal").addEventListener("click", () => {
+        document.getElementById("pinModal").classList.remove("show");
+      });
+
+      document.getElementById("btnSubmitPin").addEventListener("click", () => {
+        const entered = document.getElementById("pinUnlockInput").value.trim();
+        const err = document.getElementById("pinError");
+        if (entered === state.adminPin) {
+          state.isHost = true;
+          if (state.players[0]) state.players[0].isHostPlayer = true;
+          document.getElementById("pinModal").classList.remove("show");
+          syncPermissionUI();
+          sound.playFlip();
+          showToast("👑 관리자 PIN 인증 완료! 방장 권한이 해제되었습니다.");
+        } else {
+          err.textContent = "PIN 번호가 올바르지 않습니다.";
+          err.classList.remove("show");
+          void err.offsetWidth;
+          err.classList.add("show");
+          sound.playError();
+        }
+      });
+
+      /* -----------------------------
+       * Main App Control Events
+       * ----------------------------- */
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+
+      document.getElementById("btnMute").addEventListener("click", (e) => {
+        sound.muted = !sound.muted;
+        e.currentTarget.textContent = sound.muted ? "🔇" : "🔊";
+        e.currentTarget.classList.toggle("muted", sound.muted);
+        showToast(sound.muted ? "사운드가 음소거되었습니다." : "사운드가 켜졌습니다.");
+      });
+
+      document.getElementById("btnLockRoomQuick").addEventListener("click", () => {
+        if (!requireHost("입장 잠금/열기")) return;
+        state.roomLocked = !state.roomLocked;
+        saveRoomMeta();
+        syncPermissionUI();
+        showToast(state.roomLocked ? "🔒 입장이 마감되었습니다. 신규 참가자가 차단됩니다." : "🔓 입장이 다시 열렸습니다.");
+      });
+
+      document.getElementById("btnTotalMinus").addEventListener("click", () => {
+        if (!requireHost("인원 변경")) return;
+        if (state.totalPlayers > 4) state.totalPlayers--;
+        syncLobbySummary();
+      });
+      document.getElementById("btnTotalPlus").addEventListener("click", () => {
+        if (!requireHost("인원 변경")) return;
+        if (state.totalPlayers < 12) state.totalPlayers++;
+        syncLobbySummary();
+      });
+      document.getElementById("btnSeekerMinus").addEventListener("click", () => {
+        if (!requireHost("술래 인원 변경")) return;
+        if (state.seekerCount > 1) state.seekerCount--;
+        syncLobbySummary();
+      });
+      document.getElementById("btnSeekerPlus").addEventListener("click", () => {
+        if (!requireHost("술래 인원 변경")) return;
+        if (state.seekerCount < Math.min(4, state.totalPlayers - 1)) state.seekerCount++;
+        syncLobbySummary();
+      });
+
+      document.querySelectorAll("#durationChips .chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          if (!requireHost("라운드 시간 변경")) return;
+          document.querySelectorAll("#durationChips .chip").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+          state.roundDurationSec = Number(chip.dataset.sec);
+          state.roundRemaining = state.roundDurationSec;
+          updateHud();
+        });
+      });
+
+      document.querySelectorAll("#pingChips .chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          if (!requireHost("Ping 주기 변경")) return;
+          document.querySelectorAll("#pingChips .chip").forEach((c) => c.classList.remove("active-red"));
+          chip.classList.add("active-red");
+          state.pingIntervalSec = Number(chip.dataset.sec);
+          state.pingRemaining = state.pingIntervalSec;
+          updateHud();
+        });
+      });
+
+      document.getElementById("btnStartRandom").addEventListener("click", () => {
+        if (!requireHost("매치 시작")) return;
+        startRoleReveal(null);
+      });
+      document.getElementById("btnForceEndMatch").addEventListener("click", () => {
+        if (!requireHost("매치 강제 종료")) return;
+        finishMatch("HOST_END");
+      });
+      document.getElementById("btnDemoRun").addEventListener("click", () => startRoleReveal("RUN"));
+      document.getElementById("btnDemoSeek").addEventListener("click", () => startRoleReveal("SEEK"));
+
+      document.getElementById("btnCancelReveal").addEventListener("click", () => {
+        clearRevealTimers();
+        document.getElementById("roleOverlay").classList.remove("show");
+      });
+      document.getElementById("btnEnterMapNow").addEventListener("click", () => {
+        clearRevealTimers();
+        document.getElementById("roleOverlay").classList.remove("show");
+        startMatch();
+        switchView("map");
+      });
+
+      document.getElementById("btnManualPing").addEventListener("click", () => {
+        if (!requireHost("강제 Ping! 발송")) return;
+        triggerPing(true);
+      });
+      document.getElementById("btnToggleGps").addEventListener("click", toggleGps);
+
+      document.getElementById("btnToggleShrink").addEventListener("click", (e) => {
+        if (!requireHost("안전 구역 축소")) return;
+        state.shrinkEnabled = !state.shrinkEnabled;
+        e.currentTarget.textContent = state.shrinkEnabled ? "구역 축소 ON" : "구역 축소 OFF";
+        e.currentTarget.classList.toggle("on", state.shrinkEnabled);
+        showToast(state.shrinkEnabled ? "안전 구역이 서서히 축소됩니다." : "안전 구역 축소가 중지되었습니다.");
+        updateHud();
+      });
+
+      document.getElementById("btnToggleAutoMove").addEventListener("click", (e) => {
+        state.autoMove = !state.autoMove;
+        e.currentTarget.textContent = state.autoMove ? "자동 이동 ON" : "자동 이동 OFF";
+        e.currentTarget.classList.toggle("on", state.autoMove);
+      });
+
+      document.getElementById("btnTestOob").addEventListener("click", () => {
+        moveMeTo(75, 110);
+        showToast("플레이 존 이탈 경고 테스트 중");
+      });
+      document.getElementById("btnReturnZone").addEventListener("click", () => {
+        moveMeTo(ZONE_CENTER.x, ZONE_CENTER.y);
+        showToast("안전 구역으로 복귀했습니다.");
+      });
+
+      document.getElementById("btnSimJoinRequest").addEventListener("click", () => {
+        if (!requireHost("가상 요청 추가")) return;
+        if (state.roomLocked) {
+          showToast("입장이 마감되어 새 요청을 받을 수 없습니다.");
+          return;
+        }
+        const name = EXTRA_CANDIDATES[Math.floor(Math.random() * EXTRA_CANDIDATES.length)];
+        state.pendingRequests.push({ id: "req_" + Date.now(), name, time: "방금 전" });
+        renderPendingList();
+        showToast(`${name}님의 가상 입장 요청이 도착했습니다.`);
+      });
+
+      document.getElementById("btnPauseMatch").addEventListener("click", (e) => {
+        if (!requireHost("일시정지/재개")) return;
+        state.paused = !state.paused;
+        e.currentTarget.textContent = state.paused ? "▶️ 매치 재개" : "⏸️ 일시정지";
+        updateHud();
+      });
+      document.getElementById("btnResetMatch").addEventListener("click", () => {
+        if (!requireHost("라운드 초기화")) return;
+        buildPlayers(state.myRole);
+        resetMatchTimers();
+        startMatch();
+        showToast("라운드가 초기화되었습니다.");
+      });
+
+      document.getElementById("btnPlayAgain").addEventListener("click", () => {
+        if (!requireHost("새 매치 시작")) return;
+        document.getElementById("winnerOverlay").classList.remove("show");
+        switchView("lobby");
+      });
+      document.getElementById("btnCloseWinner").addEventListener("click", () => {
+        document.getElementById("winnerOverlay").classList.remove("show");
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.view === "map") resizeCanvas();
+      });
+
+      /* -----------------------------
+       * Boot
+       * ----------------------------- */
+      initMapGeometry();
+      syncLobbySummary();
+      buildPlayers("RUN");
+      syncPermissionUI();
+      resizeCanvas();
+      updateHud();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
