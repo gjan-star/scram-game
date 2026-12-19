@@ -105,19 +105,32 @@
       font-size: 13.5px; font-weight: 900; cursor: pointer;
       touch-action: manipulation;
     }
-    .speed-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-    .speed-btn {
-      padding: 9px 6px; border-radius: 11px; border: 1.5px solid var(--line);
-      background: rgba(15, 23, 42, 0.78); color: #cbd5e1;
-      font-size: 12px; font-weight: 800; cursor: pointer; text-align: center;
-      line-height: 1.3;
+    .speed-slider-wrap { margin-top: 8px; }
+    .speed-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 12px;
+      border-radius: 999px; outline: none; cursor: pointer;
+      background: linear-gradient(90deg, #22c55e 0%, #a3e635 24%, #facc15 48%, #f97316 74%, #ef4444 100%);
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.45);
     }
-    .speed-btn.active {
-      background: rgba(56, 189, 248, 0.22); border-color: #38bdf8; color: #e0f2fe;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.22);
+    .speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 24px; height: 24px;
+      border-radius: 50%; background: #ffffff; border: 3px solid #0f172a;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.55); cursor: pointer;
     }
-    .speed-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-primary {
+    .speed-slider::-moz-range-thumb {
+      width: 24px; height: 24px; border-radius: 50%; background: #ffffff;
+      border: 3px solid #0f172a; box-shadow: 0 2px 10px rgba(0,0,0,0.55); cursor: pointer;
+    }
+    .speed-slider:disabled { opacity: 0.55; cursor: not-allowed; }
+    .speed-scale {
+      display: flex; justify-content: space-between; margin-top: 6px;
+      font-size: 10.5px; font-weight: 800; color: #94a3b8;
+    }
+    .speed-readout {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 900; margin-bottom: 6px;
+    }
+        .btn-primary {
       width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 16px; border: 0;
       background: linear-gradient(135deg, #38bdf8, #8b5cf6 58%, #ec4899);
       color: #ffffff; font-size: 16px; font-weight: 900; cursor: pointer;
@@ -377,7 +390,7 @@
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
   </style>
-  <script src="./avatar.js?v=20261220a"></script>
+  <script src="./avatar.js?v=20261220c"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -449,16 +462,21 @@
         <div class="combo-grid" id="comboGrid"></div>
       </div>
 
-      <!-- Host Speed Preset Selector -->
+      <!-- Host Speed Level Slider (Lv.1 Easy ~ Lv.10 Hell) -->
       <div class="card" id="speedPresetCard">
         <div class="card-title">
-          <span>⏱️ 시연 속도 (방장 설정 · 단계별 동기화)</span>
-          <span id="speedPresetLabel" style="font-size:11.5px;color:#7dd3fc;">보통</span>
+          <span>⏱️ 시연 속도 조절 (방장 설정 · 실시간 동기화)</span>
+          <span id="speedPresetLabel" style="font-size:11.5px;color:#fb923c;">Lv.5 빠름</span>
         </div>
-        <div class="speed-row">
-          <button type="button" class="speed-btn" data-speed="slow">🐢 여유<br /><span style="font-size:10px;opacity:.8;">1.40s · 휴지 0.45s</span></button>
-          <button type="button" class="speed-btn active" data-speed="normal">🙂 보통<br /><span style="font-size:10px;opacity:.8;">1.15s · 휴지 0.38s</span></button>
-          <button type="button" class="speed-btn" data-speed="fast">⚡ 빠름<br /><span style="font-size:10px;opacity:.8;">0.85s · 휴지 0.28s</span></button>
+        <div class="speed-slider-wrap">
+          <div class="speed-readout">
+            <span id="speedLevelName" style="color:#fde047;">Lv.5 빠름</span>
+            <span id="speedMsText" style="color:#cbd5e1;">점등 620ms · 휴지 170ms</span>
+          </div>
+          <input type="range" id="speedSlider" class="speed-slider" min="1" max="10" step="1" value="5" />
+          <div class="speed-scale">
+            <span>쉬움 (1)</span><span>보통 (3)</span><span>빠름 (5)</span><span>익스트림 (8)</span><span style="color:#f87171;">헬 🔥 (10)</span>
+          </div>
         </div>
       </div>
 
@@ -469,7 +487,7 @@
         <ul class="guide-list">
           <li><strong>1인 1타일 · 한 화면 1타일</strong>: 로비에서 고른 <strong>딱 1가지 색상·아이콘</strong>이 내 폰 화면 전체에 꽉 차게 표시됩니다. (최대 12명 비중복, 싱글/AI 없음)</li>
           <li><strong>차례 공개 &amp; 준비</strong>: 매 턴 시작 전 다음 차례 사용자의 <strong>타일·닉네임</strong>을 크게 보여주고 준비시킵니다.</li>
-          <li><strong>방장 주도 실시간 시연 &amp; 속도 선택</strong>: 방장이 단계마다 <code>watch_step</code>을 직접 송출해 모든 폰의 시연 타이밍이 딱 맞습니다. 시연 속도는 로비에서 <strong>여유(1.40s) · 보통(1.15s, 기본) · 빠름(0.85s)</strong> 중 선택할 수 있으며, 매 턴 새 랜덤 시퀀스(3칸 시작 → 3턴마다 +1, 최대 8칸)가 출제됩니다.</li>
+          <li><strong>방장 속도 조절 바 (Lv.1 쉬움 ~ Lv.10 헬 🔥)</strong>: 방장이 단계마다 <code>watch_step</code>을 직접 송출해 모든 폰이 동시에 동기화됩니다. 슬라이더로 <strong>쉬움(1.35s)</strong>부터 <strong>헬(0.16s 🔥)</strong>까지 실시간 조절할 수 있으며, 매 턴 새 랜덤 시퀀스(3칸 시작 → 최대 10칸)가 출제됩니다.</li>
           <li><strong>지목 → 시연 → 플레이</strong>: 시연이 끝나면 지목된 사용자가 테이블 위 폰들의 타일을 순서대로 터치합니다.</li>
           <li><strong>실패 시 탈락</strong>: 오답을 누르면 해당 차례 플레이어가 탈락합니다. 탈락한 폰도 계속 테이블의 타일 1개로 유지되며, <strong>최후의 1명</strong>이 우승합니다!</li>
         </ul>
@@ -487,7 +505,7 @@
       </div>
       <div style="display:flex;align-items:center;gap:5px;">
         <span class="hud-chip out" id="hudElimBadge" style="display:none;">탈락 · 타일 유지</span>
-        <span class="hud-chip" id="hudSpeed">1.15s</span>
+        <span class="hud-chip" id="hudSpeed">0.62s</span>
         <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
       </div>
     </div>
@@ -619,10 +637,10 @@
       running: false,
       phase: "lobby",     // "lobby" | "call" | "watch" | "play" | "fail" | "win"
       sequence: [],       // array of playerIds representing each phone's single tile
-      speedPreset: "normal", // "slow" | "normal" | "fast"
+      speedLevel: 5, // 1..10 (Lv.1 Easy ~ Lv.10 Hell)
       stepIndex: 0,
-      stepMs: 1150,
-      gapMs: 380,
+      stepMs: 620,
+      gapMs: 170,
       timers: [],
       seenTapIds: new Set()
     };
@@ -914,8 +932,8 @@
 
       channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
         if (!payload || (!state.approved && !state.isHost)) return;
-        if (payload.speedPreset && SPEED_PRESETS[payload.speedPreset]) {
-          state.speedPreset = payload.speedPreset;
+        if (typeof payload.speedLevel === "number") {
+          state.speedLevel = Math.max(1, Math.min(10, Math.round(payload.speedLevel)));
           renderSpeedPresetUI();
         }
         if (Array.isArray(payload.players)) {
@@ -936,8 +954,8 @@
       });
 
       channel.on("broadcast", { event: "speed_sync" }, ({ payload }) => {
-        if (!payload || !payload.speedPreset) return;
-        state.speedPreset = payload.speedPreset;
+        if (!payload || typeof payload.speedLevel !== "number") return;
+        state.speedLevel = Math.max(1, Math.min(10, Math.round(payload.speedLevel)));
         renderSpeedPresetUI();
       });
 
@@ -1008,38 +1026,54 @@
     }
 
     // ---- 1-PLAYER 1-TILE TURN-BASED SURVIVAL (Fresh Random Sequence Every Turn!) ----
-    const SPEED_PRESETS = {
-      slow:   { label: "여유", startLit: 1400, startGap: 450, minLit: 850, minGap: 280, litDecay: 42, gapDecay: 14 },
-      normal: { label: "보통", startLit: 1150, startGap: 380, minLit: 650, minGap: 220, litDecay: 40, gapDecay: 14 },
-      fast:   { label: "빠름", startLit: 850,  startGap: 280, minLit: 480, minGap: 180, litDecay: 34, gapDecay: 10 }
+    const SPEED_LEVELS = {
+      1:  { name: "쉬움",     color: "#4ade80", lit: 1350, gap: 380, minLit: 900, minGap: 250, litDecay: 30, gapDecay: 10 },
+      2:  { name: "쉬움",     color: "#86efac", lit: 1150, gap: 320, minLit: 780, minGap: 220, litDecay: 28, gapDecay: 9 },
+      3:  { name: "보통",     color: "#bef264", lit: 950,  gap: 260, minLit: 640, minGap: 180, litDecay: 25, gapDecay: 8 },
+      4:  { name: "보통",     color: "#fde047", lit: 780,  gap: 220, minLit: 520, minGap: 150, litDecay: 22, gapDecay: 7 },
+      5:  { name: "빠름",     color: "#facc15", lit: 620,  gap: 170, minLit: 420, minGap: 120, litDecay: 18, gapDecay: 6 },
+      6:  { name: "빠름",     color: "#fb923c", lit: 500,  gap: 140, minLit: 340, minGap: 100, litDecay: 15, gapDecay: 5 },
+      7:  { name: "익스트림", color: "#f97316", lit: 380,  gap: 110, minLit: 260, minGap: 85,  litDecay: 12, gapDecay: 4 },
+      8:  { name: "익스트림", color: "#fb7185", lit: 300,  gap: 90,  minLit: 200, minGap: 70,  litDecay: 10, gapDecay: 3 },
+      9:  { name: "헬 🔥",    color: "#f43f5e", lit: 220,  gap: 75,  minLit: 140, minGap: 60,  litDecay: 8,  gapDecay: 2 },
+      10: { name: "헬 🔥",    color: "#ef4444", lit: 160,  gap: 55,  minLit: 100, minGap: 55,  litDecay: 6,  gapDecay: 0 }
     };
-    function getPreset(key) {
-      return SPEED_PRESETS[key] || SPEED_PRESETS.normal;
+    function getLevelCfg(lv) {
+      const k = Math.max(1, Math.min(10, Math.round(Number(lv) || 5)));
+      return { lv: k, ...SPEED_LEVELS[k] };
     }
-    function calcSeqLength(turnNumber) {
-      return Math.min(8, 3 + Math.floor((turnNumber - 1) / 3));
+    function calcSeqLength(turnNumber, lv = state.speedLevel) {
+      const k = getLevelCfg(lv).lv;
+      const stepPer = k >= 7 ? 2 : 3;
+      const maxLen = k >= 9 ? 10 : 8;
+      return Math.min(maxLen, 3 + Math.floor((turnNumber - 1) / stepPer));
     }
-    function calcStepTiming(turnNumber, presetKey = state.speedPreset) {
-      const p = getPreset(presetKey);
+    function calcStepTiming(turnNumber, lv = state.speedLevel) {
+      const c = getLevelCfg(lv);
       const t = Math.max(0, (turnNumber || 1) - 1);
-      const litMs = Math.max(p.minLit, Math.round(p.startLit - t * p.litDecay));
-      const gapMs = Math.max(p.minGap, Math.round(p.startGap - t * p.gapDecay));
+      const litMs = Math.max(c.minLit, Math.round(c.lit - t * c.litDecay));
+      const gapMs = Math.max(55, Math.max(c.minGap, Math.round(c.gap - t * c.gapDecay)));
       return { litMs, gapMs, stepMs: litMs + gapMs };
     }
     function calcStepMs(turnNumber) {
       return calcStepTiming(turnNumber).litMs;
     }
     function renderSpeedPresetUI() {
-      const p = getPreset(state.speedPreset);
+      const c = getLevelCfg(state.speedLevel);
+      const sl = document.getElementById("speedSlider");
+      if (sl) {
+        sl.value = String(c.lv);
+        sl.disabled = !state.isHost;
+      }
       const lbl = document.getElementById("speedPresetLabel");
-      if (lbl) lbl.textContent = p.label;
-      document.querySelectorAll(".speed-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.speed === state.speedPreset);
-        btn.disabled = !state.isHost;
-      });
+      if (lbl) { lbl.textContent = `Lv.${c.lv} ${c.name}`; lbl.style.color = c.color; }
+      const nm = document.getElementById("speedLevelName");
+      if (nm) { nm.textContent = `Lv.${c.lv} ${c.name}`; nm.style.color = c.color; }
+      const mt = document.getElementById("speedMsText");
+      if (mt) mt.textContent = `점등 ${c.lit}ms · 휴지 ${c.gap}ms`;
     }
 
-    // Generates a completely independent fresh random sequence of playerIds (never reuses prior sequence)
+        // Generates a completely independent fresh random sequence of playerIds (never reuses prior sequence)
     function generateFreshSequence(len) {
       const ids = state.players.map((p) => p.id);
       let seq = [];
@@ -1119,9 +1153,9 @@
         return;
       }
 
-      const len = calcSeqLength(state.turnNumber);
+      const len = calcSeqLength(state.turnNumber, state.speedLevel);
       state.maxSeqLen = Math.max(state.maxSeqLen, len);
-      const timing = calcStepTiming(state.turnNumber, state.speedPreset);
+      const timing = calcStepTiming(state.turnNumber, state.speedLevel);
       const sequence = generateFreshSequence(len);
       const callMs = 1650;
       const startWatchAt = Date.now() + callMs;
@@ -1132,7 +1166,7 @@
         activeTurnIdx: turnIdx,
         turnNumber: state.turnNumber,
         maxSeqLen: state.maxSeqLen,
-        speedPreset: state.speedPreset,
+        speedLevel: state.speedLevel,
         sequence,
         litMs: timing.litMs,
         gapMs: timing.gapMs,
@@ -1269,12 +1303,12 @@
       renderMySingleTile();
       updatePlayHud();
 
-      if (payload.speedPreset && SPEED_PRESETS[payload.speedPreset]) {
-        state.speedPreset = payload.speedPreset;
+      if (typeof payload.speedLevel === "number") {
+        state.speedLevel = Math.max(1, Math.min(10, Math.round(payload.speedLevel)));
         renderSpeedPresetUI();
       }
-      state.gapMs = payload.gapMs || calcStepTiming(state.turnNumber, state.speedPreset).gapMs;
-      state.stepMs = payload.litMs || payload.stepMs || calcStepTiming(state.turnNumber, state.speedPreset).litMs;
+      state.gapMs = payload.gapMs || calcStepTiming(state.turnNumber, state.speedLevel).gapMs;
+      state.stepMs = payload.litMs || payload.stepMs || calcStepTiming(state.turnNumber, state.speedLevel).litMs;
 
       // Update call banner with accurate human-friendly speed readout
       document.getElementById("callMeta").textContent =
@@ -1509,15 +1543,20 @@
       }
       connectOnline(code, false, nick);
     });
-    document.querySelectorAll(".speed-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!state.isHost) { toast("방장만 시연 속도를 바꿀 수 있습니다."); return; }
-        state.speedPreset = btn.dataset.speed || "normal";
+    const speedSliderEl = document.getElementById("speedSlider");
+    if (speedSliderEl) {
+      speedSliderEl.addEventListener("input", () => {
+        if (!state.isHost) { renderSpeedPresetUI(); return; }
+        state.speedLevel = Math.max(1, Math.min(10, Number(speedSliderEl.value) || 5));
         renderSpeedPresetUI();
-        send("speed_sync", { speedPreset: state.speedPreset });
-        toast(`⏱️ 시연 속도: ${getPreset(state.speedPreset).label}`);
+        send("speed_sync", { speedLevel: state.speedLevel });
       });
-    });
+      speedSliderEl.addEventListener("change", () => {
+        if (!state.isHost) return;
+        const c = getLevelCfg(state.speedLevel);
+        toast(`⏱️ 시연 속도: Lv.${c.lv} ${c.name} (${c.lit}ms)`);
+      });
+    }
     renderSpeedPresetUI();
 
     document.getElementById("chkAutoApprove").addEventListener("change", (ev) => {
