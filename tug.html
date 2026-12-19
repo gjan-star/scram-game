@@ -170,6 +170,24 @@
     .danger-glow.left { left: 0; background: linear-gradient(90deg, rgba(236,72,153,0.45), transparent); }
     .danger-glow.right { right: 0; background: linear-gradient(-90deg, rgba(16,185,129,0.45), transparent); }
 
+    #tugCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+    .hud-overlay-bottom {
+      position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 3;
+      display: flex; justify-content: space-between; font-size: 13px; font-weight: 900;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+      pointer-events: none;
+    }
+    .hud-overlay-top {
+      position: absolute; left: 12px; right: 12px; top: 10px; z-index: 3;
+      display: flex; justify-content: space-between; font-size: 12px; font-weight: 900;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+      pointer-events: none;
+    }
+    .hud-overlay-top .la { color: #f472b6; }
+    .hud-overlay-top .lb { color: #34d399; }
+
     /* High Iron Bridge Deck */
     .bridge-labels {
       display: flex; justify-content: space-between; font-size: 12px; font-weight: 900;
@@ -389,31 +407,18 @@
     </div>
 
     <div class="arena" id="arena">
-      <div class="danger-glow left" id="glowA"></div>
-      <div class="danger-glow right" id="glowB"></div>
+      <div class="danger-glow left" id="glowA" style="z-index:2;"></div>
+      <div class="danger-glow right" id="glowB" style="z-index:2;"></div>
+      <canvas id="tugCanvas"></canvas>
 
-      <div class="bridge-labels">
+      <div class="hud-overlay-top">
         <span class="la">◀ 💗 A팀 승리선</span>
         <span class="lb">B팀 승리선 💚 ▶</span>
       </div>
 
-      <div class="bridge">
-        <div class="cliff-edge a"></div>
-        <div class="center-line"></div>
-        <div class="cliff-edge b"></div>
-
-        <div class="rope-group" id="ropeGroup">
-          <div class="rope-line">
-            <div class="rope-flag"></div>
-          </div>
-          <div class="team-crew a" id="crewA">💗🧍</div>
-          <div class="team-crew b" id="crewB">🧍💚</div>
-        </div>
-      </div>
-
-      <div class="score-meter">
+      <div class="hud-overlay-bottom">
         <span style="color:#f472b6;" id="meterA">A팀: 0회</span>
-        <span style="color:#e2e8f0;" id="meterPos">중앙</span>
+        <span style="color:#f8fafc;" id="meterPos">중앙</span>
         <span style="color:#34d399;" id="meterB">B팀: 0회</span>
       </div>
     </div>
@@ -485,7 +490,19 @@
       pending: [],
       running: false,
       ropePos: 0,    // -WIN_DIFF (A wins) .. +WIN_DIFF (B wins)
-      seenPullIds: new Set()
+      seenPullIds: new Set(),
+      // Canvas animation state
+      visualRopePos: 0,
+      strainA: 0,
+      strainB: 0,
+      lastPullAtA: 0,
+      lastPullAtB: 0,
+      fallActive: false,
+      loserTeam: null,
+      fallTime: 0,
+      particles: [],
+      tugRafId: null,
+      tugLastTs: 0
     };
 
     let sbClient = null, channel = null, toastTimer = null;
@@ -628,7 +645,7 @@
           if (pid === myId) return;
           const e = pres[pid][0] || {};
           if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
-            const req = { id: pid, name: e.name || "참가자" };
+            const req = { id: pid, name: e.name || "참가자", photo: e.photo || "" };
             if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
             else { state.pending.push(req); changed = true; }
           }
@@ -737,8 +754,10 @@
       state.ropePos = 0;
       state.seenPullIds.clear();
       state.running = true;
-      document.getElementById("crewA").classList.remove("falling");
-      document.getElementById("crewB").classList.remove("falling");
+      state.visualRopePos = 0;
+      state.strainA = 0; state.strainB = 0;
+      state.fallActive = false; state.loserTeam = null; state.fallTime = 0;
+      state.particles = [];
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewSetup").classList.remove("active");
       document.getElementById("viewPlay").classList.add("active");
@@ -747,6 +766,8 @@
       const pb = document.getElementById("btnPull");
       pb.className = "pull-btn " + (myTeam === "A" ? "a" : "b");
       pb.textContent = myTeam === "A" ? "💗 A팀 힘껏 당기기!" : "💚 B팀 힘껏 당기기!";
+      resizeTugCanvas();
+      startTugLoop();
       renderArena();
     }
 
@@ -754,6 +775,16 @@
       const p = state.players.find((x) => x.id === playerId);
       if (p) p.taps = (p.taps || 0) + 1;
       state.ropePos += (team === "A" ? -1 : 1);
+      const now = Date.now();
+      if (team === "A") {
+        state.strainA = Math.min(1, state.strainA + 0.38);
+        state.lastPullAtA = now;
+        spawnTugFX("A");
+      } else {
+        state.strainB = Math.min(1, state.strainB + 0.38);
+        state.lastPullAtB = now;
+        spawnTugFX("B");
+      }
       renderArena();
       if (state.ropePos <= -WIN_DIFF) {
         if (state.isHost) send("match_end", { winnerTeam: "A", players: state.players });
@@ -799,8 +830,7 @@
       document.getElementById("meterA").textContent = `A팀: ${tA}회`;
       document.getElementById("meterB").textContent = `B팀: ${tB}회`;
 
-      const pct = 50 + (state.ropePos / WIN_DIFF) * 38;
-      document.getElementById("ropeGroup").style.left = pct + "%";
+      // Canvas smoothly interpolates state.visualRopePos toward state.ropePos
 
       const ratio = Math.abs(state.ropePos) / WIN_DIFF;
       document.getElementById("glowA").style.opacity = state.ropePos < -12 ? String(Math.min(1, ratio)) : "0";
@@ -814,7 +844,10 @@
       state.running = false;
       sfx.win();
       // Dramatic falling animation for losing team
-      document.getElementById(winnerTeam === "A" ? "crewB" : "crewA").classList.add("falling");
+      state.fallActive = true;
+      state.loserTeam = winnerTeam === "A" ? "B" : "A";
+      state.fallTime = 0;
+      spawnConfetti(winnerTeam === "A" ? "#f472b6" : "#34d399");
 
       const sorted = [...state.players].sort((a, b) => (b.taps || 0) - (a.taps || 0));
       const mvp = sorted[0];
@@ -827,10 +860,359 @@
 
     function returnToLobbyLocal() {
       state.running = false;
+      stopTugLoop();
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
       document.getElementById("viewSetup").classList.add("active");
       renderLobbyTeams();
+    }
+
+    // ---- DYNAMIC CANVAS TUG-OF-WAR ENGINE ----
+    const avatarCache = new Map();
+    function getAvatarImg(src) {
+      if (!src) return null;
+      let img = avatarCache.get(src);
+      if (!img) {
+        img = new Image();
+        img.src = src;
+        avatarCache.set(src, img);
+      }
+      return img.complete && img.naturalWidth > 0 ? img : null;
+    }
+
+    let tCanvas = null, tCtx = null, tW = 360, tH = 340;
+    function resizeTugCanvas() {
+      tCanvas = document.getElementById("tugCanvas");
+      if (!tCanvas) return;
+      const rect = tCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      tW = Math.max(280, Math.round(rect.width));
+      tH = Math.max(220, Math.round(rect.height));
+      tCanvas.width = Math.round(tW * dpr);
+      tCanvas.height = Math.round(tH * dpr);
+      tCtx = tCanvas.getContext("2d");
+      tCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", () => { if (document.getElementById("viewPlay").classList.contains("active")) resizeTugCanvas(); });
+
+    function spawnTugFX(team) {
+      const bridgeY = tH * 0.62;
+      const ropeShift = (state.visualRopePos / WIN_DIFF) * (tW * 0.34);
+      const centerX = tW * 0.5 + ropeShift;
+      // Tension sparks near center flag
+      for (let i = 0; i < 4; i++) {
+        state.particles.push({
+          x: centerX + (Math.random() - 0.5) * 18,
+          y: bridgeY - 34 + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 130,
+          vy: -40 - Math.random() * 80,
+          r: 2 + Math.random() * 2.5,
+          life: 0.28 + Math.random() * 0.2,
+          maxLife: 0.48,
+          color: i % 2 === 0 ? "#fde047" : (team === "A" ? "#f472b6" : "#34d399"),
+          kind: "spark"
+        });
+      }
+      // Foot dust puff on pulling side
+      const fx = team === "A" ? centerX - 66 : centerX + 66;
+      for (let i = 0; i < 3; i++) {
+        state.particles.push({
+          x: fx + (Math.random() - 0.5) * 32,
+          y: bridgeY - 4,
+          vx: (team === "A" ? 1 : -1) * (35 + Math.random() * 45),
+          vy: -12 - Math.random() * 26,
+          r: 3.5 + Math.random() * 4,
+          life: 0.38,
+          maxLife: 0.38,
+          color: "rgba(226,232,240,0.6)",
+          kind: "dust"
+        });
+      }
+    }
+
+    function spawnConfetti(color) {
+      for (let i = 0; i < 34; i++) {
+        state.particles.push({
+          x: tW * 0.5 + (Math.random() - 0.5) * tW * 0.7,
+          y: tH * 0.16 + Math.random() * 40,
+          vx: (Math.random() - 0.5) * 160,
+          vy: -40 + Math.random() * 90,
+          r: 3.5 + Math.random() * 3.5,
+          life: 1.6 + Math.random() * 0.9,
+          maxLife: 2.5,
+          color: [color, "#fde047", "#ffffff", "#38bdf8"][i % 4],
+          kind: "confetti"
+        });
+      }
+    }
+
+    function startTugLoop() {
+      stopTugLoop();
+      state.tugLastTs = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.05, (now - state.tugLastTs) / 1000);
+        state.tugLastTs = now;
+        drawTugScene(dt, now);
+        state.tugRafId = requestAnimationFrame(loop);
+      };
+      state.tugRafId = requestAnimationFrame(loop);
+    }
+
+    function stopTugLoop() {
+      if (state.tugRafId) {
+        cancelAnimationFrame(state.tugRafId);
+        state.tugRafId = null;
+      }
+    }
+
+    function drawTugCharacter(ctx, x, footY, p, isTeamA, strain, now, isFalling, isWinner, fallT, idx) {
+      ctx.save();
+      let px = x;
+      let py = footY;
+      let rot = isTeamA ? -0.28 - strain * 0.14 : 0.28 + strain * 0.14;
+
+      if (isFalling) {
+        const grav = 420;
+        const dir = isTeamA ? 1 : -1;
+        px += dir * (fallT * 60 + idx * 10);
+        py += 0.5 * grav * fallT * fallT;
+        rot += dir * fallT * (3.2 + idx * 0.6);
+      } else if (isWinner) {
+        py -= Math.abs(Math.sin(now * 0.011 + idx)) * 22;
+        rot = Math.sin(now * 0.014 + idx) * 0.1;
+      } else {
+        // Dynamic rocking while pulling
+        const rock = Math.sin(now * (0.018 + strain * 0.025) + idx * 1.4) * (2.5 + strain * 5);
+        px += isTeamA ? -rock * 0.6 : rock * 0.6;
+        rot += (isTeamA ? -1 : 1) * (Math.sin(now * 0.024 + idx) * strain * 0.08);
+      }
+
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+
+      const suit = isTeamA ? "#ec4899" : "#10b981";
+      const suitDark = isTeamA ? "#9d174d" : "#047857";
+      const dir = isTeamA ? 1 : -1; // facing toward center rope
+
+      // Braced Legs
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 7; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-4, -22); ctx.lineTo(-12 * dir, -2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, -22); ctx.lineTo(14 * dir, -2); ctx.stroke();
+
+      // White sneakers
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.ellipse(-12 * dir, -2, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(14 * dir, -2, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Tracksuit torso
+      ctx.fillStyle = suit;
+      ctx.beginPath(); ctx.roundRect(-11, -50, 22, 30, 8); ctx.fill();
+      ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, -48); ctx.lineTo(0, -24); ctx.stroke();
+
+      // Arms reaching forward to grip rope (or flailing/cheering)
+      ctx.strokeStyle = suitDark; ctx.lineWidth = 6; ctx.lineCap = "round";
+      if (isFalling) {
+        ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(-18, -68); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(20, -64); ctx.stroke();
+      } else if (isWinner) {
+        ctx.beginPath(); ctx.moveTo(-8, -44); ctx.lineTo(-16, -72); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(8, -44); ctx.lineTo(16, -72); ctx.stroke();
+      } else {
+        const pullGrip = 22 + Math.sin(now * 0.025 + idx) * strain * 3.5;
+        ctx.beginPath(); ctx.moveTo(3 * dir, -43); ctx.lineTo(pullGrip * dir, -34); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-2 * dir, -41); ctx.lineTo((pullGrip - 5) * dir, -33); ctx.stroke();
+      }
+
+      // Head with avatar photo compositing!
+      const hr = 15;
+      const hy = -65;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.closePath();
+      const img = getAvatarImg(p.photo);
+      if (img) {
+        ctx.save(); ctx.clip();
+        ctx.drawImage(img, -hr, hy - hr, hr * 2, hr * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = suit; ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText((p.name || "?").slice(0, 1), 0, hy + 1);
+      }
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = isTeamA ? "#fbcfe8" : "#a7f3d0";
+      ctx.stroke();
+      ctx.restore();
+
+      // Sweat droplets when pulling hard
+      if (!isFalling && !isWinner && strain > 0.35) {
+        ctx.fillStyle = "#7dd3fc";
+        const sy = hy - 10 + ((now * 0.08 + idx * 17) % 14);
+        ctx.beginPath(); ctx.arc(-dir * 16, sy, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Nickname pill
+      if (!isFalling) {
+        ctx.rotate(-rot); // Keep text upright
+        ctx.font = "bold 10.5px sans-serif";
+        const nm = p.name || "";
+        const tw = Math.max(28, ctx.measureText(nm).width + 10);
+        ctx.fillStyle = "rgba(2,6,23,0.78)";
+        ctx.beginPath(); ctx.roundRect(-tw / 2, -97, tw, 15, 7); ctx.fill();
+        ctx.fillStyle = isTeamA ? "#fbcfe8" : "#a7f3d0";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(nm, 0, -89.5);
+      }
+
+      ctx.restore();
+    }
+
+    function drawTugScene(dt, now) {
+      if (!tCtx) resizeTugCanvas();
+      if (!tCtx) return;
+
+      // Smooth rope & decay strain
+      state.visualRopePos += (state.ropePos - state.visualRopePos) * Math.min(1, dt * 14);
+      state.strainA = Math.max(0, state.strainA - dt * 1.4);
+      state.strainB = Math.max(0, state.strainB - dt * 1.4);
+      if (state.fallActive) state.fallTime += dt;
+
+      const ratio = Math.min(1, Math.abs(state.visualRopePos) / WIN_DIFF);
+      const bridgeY = tH * 0.62;
+      const winLineA = tW * 0.14;
+      const winLineB = tW * 0.86;
+      const ropeShift = (state.visualRopePos / WIN_DIFF) * (tW * 0.36);
+      const centerX = tW * 0.5 + ropeShift;
+
+      // 1. Massive indoor stadium background wall
+      const bg = tCtx.createLinearGradient(0, 0, 0, tH);
+      bg.addColorStop(0, "#111827");
+      bg.addColorStop(0.58, "#05070e");
+      bg.addColorStop(1, "#000000");
+      tCtx.fillStyle = bg; tCtx.fillRect(0, 0, tW, tH);
+
+      // Geometric stadium panels
+      tCtx.strokeStyle = "rgba(148,163,184,0.08)"; tCtx.lineWidth = 1.5;
+      for (let x = 0; x < tW; x += 64) {
+        tCtx.beginPath(); tCtx.moveTo(x, 0); tCtx.lineTo(x, bridgeY); tCtx.stroke();
+      }
+      for (let y = 32; y < bridgeY; y += 54) {
+        tCtx.beginPath(); tCtx.moveTo(0, y); tCtx.lineTo(tW, y); tCtx.stroke();
+      }
+
+      // Overhead dramatic spotlights
+      const drawSpot = (sx, color, alpha) => {
+        const g = tCtx.createRadialGradient(sx, 0, 8, sx, bridgeY * 0.72, tH * 0.85);
+        g.addColorStop(0, `rgba(${color},${alpha})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        tCtx.fillStyle = g;
+        tCtx.beginPath();
+        tCtx.moveTo(sx - 28, 0); tCtx.lineTo(sx + 28, 0);
+        tCtx.lineTo(sx + tW * 0.3, tH); tCtx.lineTo(sx - tW * 0.3, tH);
+        tCtx.closePath(); tCtx.fill();
+      };
+      drawSpot(tW * 0.24, "236,72,153", 0.16 + (state.visualRopePos < -8 ? ratio * 0.22 : 0));
+      drawSpot(tW * 0.76, "16,185,129", 0.16 + (state.visualRopePos > 8 ? ratio * 0.22 : 0));
+
+      // Escalating red danger strobe when close to cliff
+      if (ratio > 0.5 && !state.fallActive) {
+        const pulse = (Math.sin(now * 0.015) * 0.5 + 0.5) * (ratio - 0.5) * 0.42;
+        tCtx.fillStyle = `rgba(239,68,68,${pulse.toFixed(3)})`;
+        tCtx.fillRect(0, 0, tW, tH);
+      }
+
+      // 2. High Iron Bridge Deck & Support Trusses
+      tCtx.fillStyle = "#1e293b";
+      tCtx.fillRect(0, bridgeY, tW, 20);
+      tCtx.fillStyle = "#0f172a";
+      tCtx.fillRect(0, bridgeY + 18, tW, 26);
+
+      // Diagonal steel truss girders
+      tCtx.strokeStyle = "#334155"; tCtx.lineWidth = 2.4;
+      for (let x = 0; x < tW; x += 36) {
+        tCtx.beginPath();
+        tCtx.moveTo(x, bridgeY + 18); tCtx.lineTo(x + 18, bridgeY + 44); tCtx.lineTo(x + 36, bridgeY + 18);
+        tCtx.stroke();
+      }
+      // Rivets
+      tCtx.fillStyle = "#64748b";
+      for (let x = 10; x < tW; x += 24) {
+        tCtx.beginPath(); tCtx.arc(x, bridgeY + 9, 2.2, 0, Math.PI * 2); tCtx.fill();
+      }
+
+      // Abyss fog drifting beneath the bridge
+      const fog = tCtx.createLinearGradient(0, bridgeY + 26, 0, tH);
+      fog.addColorStop(0, "rgba(15,23,42,0.12)");
+      fog.addColorStop(0.55, "rgba(30,41,59,0.52)");
+      fog.addColorStop(1, "rgba(2,6,23,0.95)");
+      tCtx.fillStyle = fog; tCtx.fillRect(0, bridgeY + 26, tW, tH - bridgeY - 26);
+
+      // Cliff win lines (Pink Left, Mint Right) & center dashed line
+      tCtx.fillStyle = "#ec4899"; tCtx.fillRect(winLineA - 3, bridgeY - 10, 6, 30);
+      tCtx.fillStyle = "#10b981"; tCtx.fillRect(winLineB - 3, bridgeY - 10, 6, 30);
+      tCtx.strokeStyle = "rgba(255,255,255,0.45)"; tCtx.setLineDash([6, 6]); tCtx.lineWidth = 2;
+      tCtx.beginPath(); tCtx.moveTo(tW * 0.5, bridgeY - 40); tCtx.lineTo(tW * 0.5, bridgeY + 20); tCtx.stroke();
+      tCtx.setLineDash([]);
+
+      // 3. Braided Tug Rope with tension vibration
+      const vib = Math.sin(now * 0.08) * Math.max(state.strainA, state.strainB) * 2.5;
+      const ropeY = bridgeY - 34 + vib;
+      tCtx.save();
+      tCtx.strokeStyle = "#593515"; tCtx.lineWidth = 10;
+      tCtx.beginPath(); tCtx.moveTo(-40, ropeY); tCtx.lineTo(tW + 40, ropeY); tCtx.stroke();
+      tCtx.strokeStyle = "#d9a066"; tCtx.lineWidth = 6; tCtx.setLineDash([10, 8]);
+      tCtx.beginPath(); tCtx.moveTo(-40, ropeY); tCtx.lineTo(tW + 40, ropeY); tCtx.stroke();
+      tCtx.setLineDash([]);
+      tCtx.restore();
+
+      // Center Flag Ribbon on the rope
+      tCtx.save();
+      tCtx.translate(centerX, ropeY);
+      tCtx.fillStyle = "#facc15";
+      tCtx.beginPath(); tCtx.roundRect(-8, -18, 16, 34, 4); tCtx.fill();
+      tCtx.fillStyle = "#ef4444"; tCtx.fillRect(-5, -14, 10, 26);
+      tCtx.strokeStyle = "#ffffff"; tCtx.lineWidth = 2;
+      tCtx.strokeRect(-8, -18, 16, 34);
+      tCtx.restore();
+
+      // 4. Characters standing on both sides (exact team counts!)
+      const teamA = state.players.filter((p) => p.team === "A");
+      const teamB = state.players.filter((p) => p.team === "B");
+      const spacingA = Math.min(44, Math.max(24, (tW * 0.32) / Math.max(1, teamA.length)));
+      const spacingB = Math.min(44, Math.max(24, (tW * 0.32) / Math.max(1, teamB.length)));
+
+      teamA.forEach((p, idx) => {
+        const cx = centerX - 64 - idx * spacingA;
+        const isFall = state.fallActive && state.loserTeam === "A";
+        const isWin = state.fallActive && state.loserTeam === "B";
+        drawTugCharacter(tCtx, cx, bridgeY, p, true, state.strainA, now, isFall, isWin, state.fallTime, idx);
+      });
+
+      teamB.forEach((p, idx) => {
+        const cx = centerX + 64 + idx * spacingB;
+        const isFall = state.fallActive && state.loserTeam === "B";
+        const isWin = state.fallActive && state.loserTeam === "A";
+        drawTugCharacter(tCtx, cx, bridgeY, p, false, state.strainB, now, isFall, isWin, state.fallTime, idx);
+      });
+
+      // 5. Particles (sparks, dust, confetti)
+      state.particles = state.particles.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        pt.vy += (pt.kind === "confetti" ? 180 : pt.kind === "spark" ? 260 : 60) * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) return false;
+        tCtx.save();
+        tCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        tCtx.fillStyle = pt.color;
+        if (pt.kind === "confetti") {
+          tCtx.fillRect(pt.x, pt.y, pt.r * 1.4, pt.r);
+        } else {
+          tCtx.beginPath(); tCtx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); tCtx.fill();
+        }
+        tCtx.restore();
+        return true;
+      });
     }
 
     // Bind UI

@@ -1477,5 +1477,74 @@
     }
   })();
   </script>
+
+  <canvas id="mesclaFxCanvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:240;"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById("mesclaFxCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    let W = 0, H = 0, parts = [], ripples = [], ambient = [];
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = W * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!ambient.length) {
+        const cols = ["#38bdf8", "#ff3b5c", "#ffb703", "#a855f7", "#22c55e"];
+        for (let i = 0; i < 16; i++) {
+          ambient.push({ x: Math.random() * W, y: Math.random() * H, r: 1.5 + Math.random() * 2, vy: -0.25 - Math.random() * 0.25, col: cols[i % cols.length] });
+        }
+      }
+    }
+    window.addEventListener("resize", resize); resize();
+    function burst(x, y, color) {
+      ripples.push({ x, y, r: 10, maxR: 120, life: 0.42, maxLife: 0.42, color });
+      for (let i = 0; i < 16; i++) {
+        const a = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.3;
+        const sp = 90 + Math.random() * 190;
+        parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 3.5, life: 0.42 + Math.random() * 0.22, maxLife: 0.64, color });
+      }
+    }
+    window.addEventListener("pointerdown", (e) => {
+      const tile = e.target && e.target.closest ? e.target.closest(".tile, [data-slot], .combo-card, button") : null;
+      let col = "#38bdf8";
+      if (tile) {
+        const bg = getComputedStyle(tile).backgroundColor;
+        if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") col = bg;
+      }
+      burst(e.clientX || W / 2, e.clientY || H / 2, col);
+    }, { passive: true });
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      ctx.clearRect(0, 0, W, H);
+      for (const a of ambient) {
+        a.y += a.vy; if (a.y < -10) { a.y = H + 10; a.x = Math.random() * W; }
+        ctx.globalAlpha = 0.22; ctx.fillStyle = a.col;
+        ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ripples = ripples.filter((rp) => {
+        rp.life -= dt; if (rp.life <= 0) return false;
+        const p = 1 - rp.life / rp.maxLife;
+        ctx.strokeStyle = rp.color; ctx.globalAlpha = (1 - p) * 0.72;
+        ctx.lineWidth = 4 * (1 - p) + 1;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r + p * rp.maxR, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1; return true;
+      });
+      parts = parts.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= 0.94; pt.vy *= 0.94; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; return true;
+      });
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
 </body>
 </html>

@@ -131,49 +131,42 @@
       font-size: 12px; font-weight: 900;
     }
 
-    /* Live Shared Track */
-    .track-area {
-      flex: 1; overflow-y: auto; padding: 12px 12px 8px;
-      display: flex; flex-direction: column; gap: 10px;
-      background: linear-gradient(180deg, rgba(15,23,42,0.5) 0%, rgba(2,6,23,0.85) 100%);
+    /* Live Side-Scrolling Canvas Stage */
+    .canvas-stage {
+      position: relative; flex: 1; min-height: 220px; width: 100%;
+      overflow: hidden; background: #0b1120;
+      display: flex; flex-direction: column;
     }
-    .track-header {
-      display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted);
-      padding: 0 4px;
+    #commuteCanvas {
+      width: 100%; height: 100%; display: block;
     }
-    .lane {
-      background: rgba(17,24,39,0.85); border: 1px solid rgba(148,163,184,0.2);
-      border-radius: 14px; padding: 8px 10px;
+    .mini-progress-wrap {
+      position: absolute; top: 8px; left: 10px; right: 10px; z-index: 4;
+      background: rgba(2, 6, 23, 0.62); backdrop-filter: blur(4px);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 999px;
+      padding: 5px 10px; display: flex; align-items: center; gap: 8px;
+      pointer-events: none;
     }
-    .lane.me { border-color: rgba(56,189,248,0.65); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.25); }
-    .lane-top {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 12px; font-weight: 800; margin-bottom: 6px;
+    .mini-progress-bar {
+      position: relative; flex: 1; height: 6px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
     }
-    .status-tag {
-      font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
-      background: rgba(56,189,248,0.18); color: #7dd3fc;
-    }
-    .status-tag.stun { background: rgba(239,68,68,0.25); color: #fca5a5; }
-    .status-tag.boost { background: rgba(250,204,21,0.22); color: #fde047; }
-    .status-tag.done { background: rgba(34,197,94,0.25); color: #86efac; }
-    .road {
-      position: relative; height: 26px; border-radius: 999px;
-      background: repeating-linear-gradient(90deg, rgba(30,41,59,0.95) 0 22px, rgba(51,65,85,0.6) 22px 30px);
-      overflow: hidden; border: 1px solid rgba(255,255,255,0.08);
-    }
-    .road-fill {
-      position: absolute; left: 0; top: 0; bottom: 0;
-      background: linear-gradient(90deg, rgba(14,165,233,0.45), rgba(250,204,21,0.65));
-      transition: width 0.14s linear;
-    }
-    .runner-pin {
+    .mini-dot {
       position: absolute; top: 50%; transform: translate(-50%, -50%);
-      font-size: 18px; line-height: 1; transition: left 0.14s linear;
-      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 1.5px solid #fff; overflow: hidden;
+      background: #38bdf8; box-shadow: 0 2px 6px rgba(0,0,0,0.65);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 8px; font-weight: 900; color: #082f49;
+      transition: left 0.14s linear;
     }
+    .mini-dot.me {
+      width: 18px; height: 18px; z-index: 2; border-color: #fde047;
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+    }
+    .mini-dot img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    /* Event Banner */
+        /* Event Banner */
     .event-card {
       margin: 0 12px 8px; padding: 10px 14px; border-radius: 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -352,7 +345,14 @@
       </div>
     </div>
 
-    <div class="track-area" id="trackArea"></div>
+    <div class="canvas-stage" id="canvasStage">
+      <div class="mini-progress-wrap">
+        <span style="font-size:10px;font-weight:900;color:#bae6fd;">🏠</span>
+        <div class="mini-progress-bar" id="miniProgressBar"></div>
+        <span style="font-size:10px;font-weight:900;color:#fde047;">🏢</span>
+      </div>
+      <canvas id="commuteCanvas"></canvas>
+    </div>
 
     <div class="event-card" id="eventCard">
       <div>
@@ -454,7 +454,18 @@
       zoneCenter: 50,
       rafId: null,
       lastFrame: 0,
-      syncTimer: null
+      syncTimer: null,
+      // Visual animation state
+      cameraDist: 0,
+      scrollPhase: 0,
+      jumpStart: 0,
+      jumpDur: 650,
+      activeVehicle: null,   // "bike" | "bus" | "taxi" | null
+      dodgeUntil: 0,
+      eventSpawnAt: 0,
+      worldObs: null,        // { type, icon, title, startAt, hitDist }
+      particles: [],
+      speedLines: []
     };
 
     let sbClient = null, channel = null, toastTimer = null;
@@ -580,7 +591,7 @@
           if (pid === myId) return;
           const e = pres[pid][0] || {};
           if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
-            const req = { id: pid, name: e.name || "참가자" };
+            const req = { id: pid, name: e.name || "참가자", photo: e.photo || "" };
             if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
             else { state.pending.push(req); changed = true; }
           }
@@ -634,7 +645,8 @@
         if (p) {
           p.dist = payload.dist; p.status = payload.status; p.statusKind = payload.statusKind || "";
           if (payload.finishTime) p.finishTime = payload.finishTime;
-          renderTrack();
+          resizeCommuteCanvas();
+      renderTrack();
           checkAllFinished();
         }
       });
@@ -697,12 +709,12 @@
     function hostStartRace() {
       if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
       if (!state.players.some((p) => p.id === myId)) {
-        state.players.unshift({ id: myId, name: state.nickname || "방장", avatar: AVATARS[0], isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
+        state.players.unshift({ id: myId, name: state.nickname || "방장", avatar: AVATARS[0], photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "", isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
       }
       if (state.pending.length > 0) {
         state.pending.forEach((req) => {
           if (!state.players.some((p) => p.id === req.id)) {
-            state.players.push({ id: req.id, name: req.name || "참가자", avatar: AVATARS[state.players.length % AVATARS.length], isHost: false, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
+            state.players.push({ id: req.id, name: req.name || "참가자", avatar: AVATARS[state.players.length % AVATARS.length], photo: req.photo || "", isHost: false, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
           }
         });
         state.pending = [];
@@ -722,6 +734,9 @@
       state.stunUntil = 0; state.boostUntil = 0; state.boostPower = 0;
       state.curEvent = null; state.nextEventAt = Date.now() + 2600;
       state.cursorPos = 0; state.cursorDir = 1; state.cursorSpeed = 95;
+      state.cameraDist = 0; state.scrollPhase = 0; state.jumpStart = 0;
+      state.activeVehicle = null; state.dodgeUntil = 0; state.worldObs = null;
+      state.particles = []; state.speedLines = [];
       randomizeZone(); showEventCard(null);
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewSetup").classList.remove("active");
@@ -761,6 +776,9 @@
       // Trigger periodic obstacle / vehicle events
       if (!state.finished && !state.curEvent && t >= state.nextEventAt) {
         state.curEvent = rollNextEvent();
+        state.eventSpawnAt = t;
+        const vKind = state.curEvent.icon === "🚲" ? "bike" : state.curEvent.icon === "🚌" ? "bus" : state.curEvent.icon === "🚕" ? "taxi" : null;
+        state.worldObs = { type: state.curEvent.type, vKind, icon: state.curEvent.icon, startAt: t, resolved: false };
         showEventCard(state.curEvent);
       }
 
@@ -776,6 +794,7 @@
           const activeBoost = t < state.boostUntil ? state.boostPower : 0;
           if (t >= state.boostUntil && state.myStatusKind === "boost") {
             state.myStatus = "달리는 중"; state.myStatusKind = "";
+            state.activeVehicle = null;
           }
           state.mySpeed = Math.max(18, state.mySpeed - 12 * dt);
           state.myDist = Math.min(GOAL_M, state.myDist + (state.mySpeed + activeBoost) * dt);
@@ -809,7 +828,7 @@
       const myRank = sorted.findIndex((p) => p.id === myId) + 1;
       document.getElementById("hudRank").textContent = `${myRank}위`;
 
-      renderTrack();
+      drawCommuteScene(dt, t);
       state.rafId = requestAnimationFrame(raceLoop);
     }
 
@@ -832,6 +851,17 @@
           state.boostUntil = t + (ev.type === "vehicle" ? 2600 : 1200);
           state.mySpeed = Math.min(82, state.mySpeed + 18);
           state.myStatus = ev.okLabel; state.myStatusKind = "boost";
+          if (ev.type === "hurdle") {
+            state.jumpStart = t; state.jumpDur = 680;
+            spawnDust(12, "#fde68a");
+          } else if (ev.type === "vehicle") {
+            state.activeVehicle = ev.icon === "🚲" ? "bike" : ev.icon === "🚌" ? "bus" : "taxi";
+            spawnDust(14, "#38bdf8");
+          } else if (ev.type === "guard") {
+            state.dodgeUntil = t + 700;
+            spawnDust(10, "#86efac");
+          }
+          state.worldObs = null;
           popText(isPerfect ? `PERFECT! ${ev.okLabel}` : ev.okLabel, "#fde047");
         } else {
           sfx.miss();
@@ -839,10 +869,12 @@
           if (ev.type === "hurdle" || ev.type === "guard") {
             state.stunUntil = t + 1350;
             state.myStatus = ev.failLabel; state.myStatusKind = "stun";
+            spawnDust(12, "#fca5a5");
           } else {
             state.mySpeed = Math.max(16, state.mySpeed - 12);
             state.myStatus = "놓침"; state.myStatusKind = "";
           }
+          state.worldObs = null;
           popText(`MISS! ${ev.failLabel}`, "#fca5a5");
         }
         state.curEvent = null;
@@ -865,29 +897,456 @@
       broadcastProgress();
     }
 
+    // ---- SIDE-SCROLLING PARALLAX CANVAS ENGINE ----
+    const avatarImgCache = new Map();
+    function getAvatarImg(src) {
+      if (!src) return null;
+      let img = avatarImgCache.get(src);
+      if (!img) {
+        img = new Image();
+        img.src = src;
+        avatarImgCache.set(src, img);
+      }
+      return img.complete && img.naturalWidth > 0 ? img : null;
+    }
+
+    function spawnDust(count, color = "rgba(255,255,255,0.7)") {
+      for (let i = 0; i < count; i++) {
+        state.particles.push({
+          x: -10 + Math.random() * 20,
+          y: -4 - Math.random() * 12,
+          vx: -60 - Math.random() * 90,
+          vy: -30 - Math.random() * 65,
+          r: 2.5 + Math.random() * 4,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          color
+        });
+      }
+    }
+
+    let cCanvas = null, cCtx = null, cW = 360, cH = 260;
+    function resizeCommuteCanvas() {
+      cCanvas = document.getElementById("commuteCanvas");
+      if (!cCanvas) return;
+      const rect = cCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cW = Math.max(280, Math.round(rect.width));
+      cH = Math.max(200, Math.round(rect.height));
+      cCanvas.width = Math.round(cW * dpr);
+      cCanvas.height = Math.round(cH * dpr);
+      cCtx = cCanvas.getContext("2d");
+      cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", () => { if (state.running) resizeCommuteCanvas(); });
+
+    function lerp(a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); }
+    function lerpColor(c1, c2, t) {
+      const k = Math.max(0, Math.min(1, t));
+      return `rgb(${Math.round(lerp(c1[0], c2[0], k))},${Math.round(lerp(c1[1], c2[1], k))},${Math.round(lerp(c1[2], c2[2], k))})`;
+    }
+
+    function drawHeadPhoto(ctx, x, y, r, photo, fallbackEmoji, teamColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.closePath();
+      const img = getAvatarImg(photo);
+      if (img) {
+        ctx.save();
+        ctx.clip();
+        ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = teamColor || "#38bdf8";
+        ctx.fill();
+        ctx.font = `bold ${Math.round(r * 1.15)}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(fallbackEmoji || "🏃", x, y + 1);
+      }
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawRunner(ctx, x, y, p, isMe, phase, tNow) {
+      const status = p.status || "";
+      const isStun = p.statusKind === "stun" || (isMe && tNow < state.stunUntil);
+      const isTaxi = status.includes("택시") || (isMe && state.activeVehicle === "taxi");
+      const isBus = status.includes("버스") || (isMe && state.activeVehicle === "bus");
+      const isBike = status.includes("자전거") || (isMe && state.activeVehicle === "bike");
+      const isBoost = p.statusKind === "boost" || isTaxi || isBus || isBike;
+      const isDodge = isMe && tNow < state.dodgeUntil;
+
+      let jumpY = 0;
+      if (isMe && state.jumpStart && tNow - state.jumpStart < state.jumpDur) {
+        const u = (tNow - state.jumpStart) / state.jumpDur;
+        jumpY = -Math.sin(u * Math.PI) * 52;
+      }
+
+      const baseCol = isMe ? "#38bdf8" : ["#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#fb7185"][(p.name || "").length % 5];
+      const ry = y + jumpY;
+
+      // Ground shadow
+      ctx.save();
+      const shScale = Math.max(0.45, 1 + jumpY / 110);
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, (isBus ? 38 : isTaxi ? 32 : 16) * shScale, 5 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(x, ry);
+
+      if (isBus) {
+        // City Bus with player face in driver/passenger window
+        const bob = Math.sin(phase * 1.4) * 1.8;
+        ctx.translate(0, bob);
+        ctx.fillStyle = "#2563eb";
+        ctx.beginPath(); ctx.roundRect(-42, -46, 84, 38, 8); ctx.fill();
+        ctx.fillStyle = "#60a5fa";
+        ctx.fillRect(-42, -28, 84, 6);
+        // Windows
+        ctx.fillStyle = "#dbeafe";
+        ctx.fillRect(-34, -40, 18, 12);
+        ctx.fillRect(-10, -40, 18, 12);
+        ctx.fillRect(14, -40, 22, 12);
+        // Headlight
+        ctx.fillStyle = "#fef08a"; ctx.fillRect(38, -20, 4, 7);
+        // Player face peeking out window
+        drawHeadPhoto(ctx, 22, -33, 10, p.photo, p.avatar, baseCol);
+        // Wheels
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(-24, -6, 8, 0, Math.PI * 2); ctx.arc(24, -6, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath(); ctx.arc(-24, -6, 3.5, 0, Math.PI * 2); ctx.arc(24, -6, 3.5, 0, Math.PI * 2); ctx.fill();
+        // Name tag
+        drawNameTag(ctx, 0, -56, p.name, isMe);
+        ctx.restore();
+        return;
+      }
+
+      if (isTaxi) {
+        const bob = Math.sin(phase * 1.8) * 1.6;
+        ctx.translate(0, bob);
+        // Taxi body
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath(); ctx.roundRect(-34, -26, 68, 19, 6); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(-20, -40, 38, 16, 6); ctx.fill();
+        // Roof sign
+        ctx.fillStyle = "#f8fafc"; ctx.fillRect(-6, -46, 12, 6);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(-4, -44, 8, 2);
+        // Windows
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(-14, -36, 13, 10);
+        ctx.fillRect(3, -36, 12, 10);
+        // Checkered stripe
+        ctx.fillStyle = "#1e293b";
+        for (let k = -26; k < 26; k += 8) ctx.fillRect(k, -17, 4, 3);
+        // Headlight
+        ctx.fillStyle = "#fff7ed"; ctx.fillRect(31, -21, 4, 6);
+        // Player face peeking through taxi window
+        drawHeadPhoto(ctx, 8, -31, 9.5, p.photo, p.avatar, baseCol);
+        // Wheels
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(-19, -6, 7.5, 0, Math.PI * 2); ctx.arc(19, -6, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#cbd5e1";
+        ctx.beginPath(); ctx.arc(-19, -6, 3, 0, Math.PI * 2); ctx.arc(19, -6, 3, 0, Math.PI * 2); ctx.fill();
+        drawNameTag(ctx, 0, -56, p.name, isMe);
+        ctx.restore();
+        return;
+      }
+
+      if (isBike) {
+        const bob = Math.sin(phase * 1.6) * 2;
+        ctx.translate(0, bob);
+        // Wheels
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(-14, -8, 8.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(14, -8, 8.5, 0, Math.PI * 2); ctx.stroke();
+        // Frame
+        ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-14, -8); ctx.lineTo(-2, -20); ctx.lineTo(14, -8);
+        ctx.moveTo(-2, -20); ctx.lineTo(10, -22); ctx.lineTo(14, -8);
+        ctx.stroke();
+        // Rider torso leaning forward
+        ctx.strokeStyle = baseCol; ctx.lineWidth = 5; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-5, -22); ctx.lineTo(4, -36); ctx.stroke();
+        // Rider head photo
+        drawHeadPhoto(ctx, 7, -45, 11, p.photo, p.avatar, baseCol);
+        drawNameTag(ctx, 2, -62, p.name, isMe);
+        ctx.restore();
+        return;
+      }
+
+      // Running / Stumbling / Jumping character
+      const swing = isStun ? 0 : Math.sin(phase) * (isBoost ? 14 : 11);
+      const bob = isStun ? 0 : Math.abs(Math.sin(phase)) * 4;
+      ctx.translate(0, -bob);
+      if (isStun) ctx.rotate(0.55);
+      else if (isDodge) ctx.rotate(0.32);
+      else if (isBoost) ctx.rotate(0.18);
+
+      // Legs
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 4.2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(-swing, -2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(swing, -2); ctx.stroke();
+
+      // Torso (suit jacket)
+      ctx.strokeStyle = baseCol; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(2, -36); ctx.stroke();
+
+      // Tie accent
+      ctx.strokeStyle = isMe ? "#facc15" : "#f8fafc"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(3, -34); ctx.lineTo(4, -23); ctx.stroke();
+
+      // Arms swinging
+      ctx.strokeStyle = baseCol; ctx.lineWidth = 3.8;
+      ctx.beginPath(); ctx.moveTo(2, -33); ctx.lineTo(swing * 0.9, -21); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2, -33); ctx.lineTo(-swing * 0.85, -22); ctx.stroke();
+
+      // Briefcase in front hand
+      if (!isStun) {
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(swing * 0.85 - 4, -21, 8, 6);
+      }
+
+      // Avatar head photo
+      drawHeadPhoto(ctx, 3, -47, isMe ? 13 : 11.5, p.photo, p.avatar, baseCol);
+
+      // Dizzy stars when stunned
+      if (isStun) {
+        ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+        const a = tNow * 0.008;
+        ctx.fillText("⭐", Math.cos(a) * 14, -60 + Math.sin(a) * 4);
+        ctx.fillText("💫", Math.cos(a + Math.PI) * 14, -60 + Math.sin(a + Math.PI) * 4);
+      }
+      drawNameTag(ctx, 2, -66, p.name, isMe);
+      ctx.restore();
+    }
+
+    function drawNameTag(ctx, x, y, name, isMe) {
+      ctx.save();
+      ctx.font = "bold 10.5px sans-serif";
+      const label = (isMe ? "★ " : "") + (name || "");
+      const w = Math.max(30, ctx.measureText(label).width + 10);
+      ctx.fillStyle = isMe ? "rgba(14,165,233,0.9)" : "rgba(15,23,42,0.82)";
+      ctx.beginPath(); ctx.roundRect(x - w / 2, y - 9, w, 15, 7); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, x, y - 1.5);
+      ctx.restore();
+    }
+
+    function drawObstacle(ctx, obs, x, roadY, tNow) {
+      ctx.save();
+      ctx.translate(x, roadY);
+      if (obs.type === "hurdle") {
+        ctx.fillStyle = "#334155"; ctx.fillRect(-3, -32, 6, 32);
+        ctx.fillStyle = "#f97316"; ctx.fillRect(-10, -34, 20, 8);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(-6, -34, 5, 8); ctx.fillRect(3, -34, 5, 8);
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(-12, -4, 24, 4);
+      } else if (obs.type === "vehicle") {
+        if (obs.vKind === "taxi") {
+          ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.roundRect(-26, -24, 52, 16, 5); ctx.fill();
+          ctx.beginPath(); ctx.roundRect(-14, -36, 28, 13, 5); ctx.fill();
+          ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(-14, -5, 6, 0, Math.PI * 2); ctx.arc(14, -5, 6, 0, Math.PI * 2); ctx.fill();
+        } else if (obs.vKind === "bus") {
+          ctx.fillStyle = "#2563eb"; ctx.beginPath(); ctx.roundRect(-34, -40, 68, 32, 6); ctx.fill();
+          ctx.fillStyle = "#dbeafe"; ctx.fillRect(-26, -34, 16, 10); ctx.fillRect(-4, -34, 16, 10); ctx.fillRect(18, -34, 12, 10);
+          ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(-18, -5, 6.5, 0, Math.PI * 2); ctx.arc(18, -5, 6.5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.arc(-12, -7, 7, 0, Math.PI * 2); ctx.arc(12, -7, 7, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(-12, -7); ctx.lineTo(0, -18); ctx.lineTo(12, -7); ctx.stroke();
+        }
+        ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#fde047";
+        ctx.fillText("탑승 찬스!", 0, -48 + Math.sin(tNow * 0.01) * 3);
+      } else if (obs.type === "guard") {
+        // Security guard waving stop hand
+        ctx.fillStyle = "#1e3a8a"; ctx.fillRect(-10, -34, 20, 22);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(-8, -12, 6, 12); ctx.fillRect(2, -12, 6, 12);
+        ctx.fillStyle = "#fde68a"; ctx.beginPath(); ctx.arc(0, -42, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#1e3a8a"; ctx.fillRect(-10, -51, 20, 6);
+        // Stop sign hand
+        ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(-17, -28 + Math.sin(tNow * 0.012) * 3, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("STOP", -17, -28 + Math.sin(tNow * 0.012) * 3);
+      }
+      ctx.restore();
+    }
+
+    function drawCommuteScene(dt, tNow) {
+      if (!cCtx) resizeCommuteCanvas();
+      if (!cCtx) return;
+
+      const prog = Math.max(0, Math.min(1, state.myDist / GOAL_M));
+      const activeBoost = tNow < state.boostUntil ? state.boostPower : 0;
+      const curSpd = (tNow < state.stunUntil || state.finished) ? 0 : (state.mySpeed + activeBoost);
+      state.cameraDist += (state.myDist - state.cameraDist) * Math.min(1, dt * 8);
+      state.scrollPhase += curSpd * dt * 0.34;
+
+      // 1. Sky gradient (dawn -> golden morning -> bright arrival)
+      let topCol, midCol, botCol;
+      if (prog < 0.5) {
+        const k = prog * 2;
+        topCol = lerpColor([30, 27, 75], [3, 105, 161], k);
+        midCol = lerpColor([88, 28, 135], [56, 189, 248], k);
+        botCol = lerpColor([251, 146, 60], [253, 230, 138], k);
+      } else {
+        const k = (prog - 0.5) * 2;
+        topCol = lerpColor([3, 105, 161], [2, 132, 199], k);
+        midCol = lerpColor([56, 189, 248], [125, 211, 252], k);
+        botCol = lerpColor([253, 230, 138], [254, 249, 195], k);
+      }
+      const sky = cCtx.createLinearGradient(0, 0, 0, cH * 0.72);
+      sky.addColorStop(0, topCol); sky.addColorStop(0.55, midCol); sky.addColorStop(1, botCol);
+      cCtx.fillStyle = sky; cCtx.fillRect(0, 0, cW, cH);
+
+      // Sun rising across sky
+      const sunX = cW * (0.18 + prog * 0.65);
+      const sunY = cH * (0.48 - Math.sin(prog * Math.PI * 0.85) * 0.28);
+      cCtx.fillStyle = "rgba(254,240,138,0.28)";
+      cCtx.beginPath(); cCtx.arc(sunX, sunY, 44, 0, Math.PI * 2); cCtx.fill();
+      cCtx.fillStyle = "#fef08a";
+      cCtx.beginPath(); cCtx.arc(sunX, sunY, 22, 0, Math.PI * 2); cCtx.fill();
+
+      // Clouds
+      cCtx.fillStyle = "rgba(255,255,255,0.52)";
+      const clOff = (state.cameraDist * 0.4) % (cW + 140);
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 150 - clOff) % (cW + 160) + (cW + 160)) % (cW + 160) - 80;
+        const cy = 44 + (i % 2) * 26;
+        cCtx.beginPath(); cCtx.ellipse(cx, cy, 32, 11, 0, 0, Math.PI * 2); cCtx.fill();
+      }
+
+      const roadY = cH - 52;
+
+      // 2. Distant city skyline (0.14x parallax)
+      const farOff = (state.cameraDist * 1.1) % 240;
+      cCtx.fillStyle = lerpColor([49, 46, 129], [51, 65, 85], prog);
+      for (let x = -farOff - 240; x < cW + 240; x += 60) {
+        const idx = Math.abs(Math.round((x + farOff) / 60)) % 4;
+        const bh = [78, 112, 92, 64][idx];
+        cCtx.fillRect(x, roadY - 22 - bh, 50, bh + 22);
+      }
+
+      // 3. Midground buildings & trees & lamps (0.4x parallax)
+      const midOff = (state.cameraDist * 3.2) % 160;
+      for (let x = -midOff - 160; x < cW + 160; x += 160) {
+        // Building
+        cCtx.fillStyle = "#1e293b";
+        cCtx.fillRect(x + 10, roadY - 96, 62, 74);
+        cCtx.fillStyle = prog < 0.4 ? "rgba(254,240,138,0.65)" : "rgba(186,230,253,0.45)";
+        for (let wy = roadY - 86; wy < roadY - 34; wy += 16) {
+          cCtx.fillRect(x + 19, wy, 10, 9);
+          cCtx.fillRect(x + 35, wy, 10, 9);
+          cCtx.fillRect(x + 51, wy, 10, 9);
+        }
+        // Tree
+        cCtx.fillStyle = "#78350f"; cCtx.fillRect(x + 106, roadY - 40, 6, 20);
+        cCtx.fillStyle = "#15803d"; cCtx.beginPath(); ctx.arc(x + 109, roadY - 48, 16, 0, Math.PI * 2); ctx.fill();
+        // Streetlamp
+        cCtx.fillStyle = "#475569"; cCtx.fillRect(x + 140, roadY - 72, 4, 52);
+        cCtx.fillStyle = "#fef08a"; cCtx.beginPath(); ctx.arc(x + 142, roadY - 72, 5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 4. Sidewalk & Foreground Asphalt Road (1.0x parallax)
+      cCtx.fillStyle = "#64748b"; cCtx.fillRect(0, roadY - 22, cW, 22);
+      cCtx.fillStyle = "#1e293b"; cCtx.fillRect(0, roadY, cW, cH - roadY);
+      // Moving lane dashes
+      const dashOff = (state.cameraDist * 9) % 52;
+      cCtx.fillStyle = "rgba(248,250,252,0.72)";
+      for (let x = -dashOff - 52; x < cW + 52; x += 52) {
+        cCtx.fillRect(x, roadY + 22, 26, 4);
+      }
+
+      // Company Finish Gate approaching!
+      const pxPerM = 7.5;
+      const myScreenX = cW * 0.3;
+      const goalX = myScreenX + (GOAL_M - state.cameraDist) * pxPerM;
+      if (goalX < cW + 120 && goalX > -120) {
+        cCtx.fillStyle = "#0f172a"; cCtx.fillRect(goalX - 10, roadY - 120, 88, 120);
+        cCtx.fillStyle = "#38bdf8";
+        for (let wy = roadY - 108; wy < roadY - 26; wy += 18) {
+          cCtx.fillRect(goalX + 2, wy, 16, 11);
+          cCtx.fillRect(goalX + 26, wy, 16, 11);
+          cCtx.fillRect(goalX + 50, wy, 16, 11);
+        }
+        cCtx.fillStyle = "#facc15"; cCtx.font = "bold 13px sans-serif"; cCtx.textAlign = "center";
+        cCtx.fillText("🏢 회사 정문", goalX + 34, roadY - 126);
+        // Checkered finish line
+        for (let cy = 0; cy < 50; cy += 10) {
+          cCtx.fillStyle = (cy / 10) % 2 === 0 ? "#fff" : "#000";
+          cCtx.fillRect(goalX - 12, roadY + cy, 10, 10);
+        }
+      }
+
+      // Active approaching obstacle/vehicle artifact
+      if (state.worldObs && !state.finished) {
+        const elapsed = (tNow - state.worldObs.startAt) / 1000;
+        const obsX = Math.max(myScreenX + 26, cW + 40 - elapsed * 210);
+        drawObstacle(cCtx, state.worldObs, obsX, roadY + 14, tNow);
+      }
+
+      // Speed lines during boost/vehicle ride
+      if (activeBoost > 15 && !state.finished) {
+        cCtx.strokeStyle = "rgba(255,255,255,0.42)"; cCtx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const ly = roadY - 68 + i * 16;
+          const lx = ((tNow * 0.9 + i * 97) % (cW + 80));
+          cCtx.beginPath(); cCtx.moveTo(cW - lx, ly); cCtx.lineTo(cW - lx + 38, ly); cCtx.stroke();
+        }
+      }
+
+      // Depth-sorted runners (all players visible in the same world!)
+      const ordered = [...state.players].sort((a, b) => (a.id === myId ? 1 : b.id === myId ? -1 : 0));
+      ordered.forEach((p, idx) => {
+        const isMe = p.id === myId;
+        const rawX = myScreenX + ((p.dist || 0) - state.cameraDist) * pxPerM;
+        const sx = isMe ? myScreenX : Math.max(26, Math.min(cW - 26, rawX));
+        const laneOff = isMe ? 18 : 6 + (idx % 3) * 11;
+        drawRunner(cCtx, sx, roadY + laneOff, p, isMe, state.scrollPhase + idx * 1.1, tNow);
+      });
+
+      // Dust particles near player
+      state.particles = state.particles.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 120 * dt; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        cCtx.save();
+        cCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        cCtx.fillStyle = pt.color;
+        cCtx.beginPath(); cCtx.arc(myScreenX + pt.x, roadY + 18 + pt.y, pt.r, 0, Math.PI * 2); cCtx.fill();
+        cCtx.restore();
+        return true;
+      });
+
+      // Keep mini progress dots updated smoothly
+      renderMiniProgress();
+    }
+
+    function renderMiniProgress() {
+      const bar = document.getElementById("miniProgressBar");
+      if (!bar) return;
+      bar.innerHTML = state.players.map((p) => {
+        const pct = Math.max(2, Math.min(98, ((p.dist || 0) / GOAL_M) * 100));
+        const isMe = p.id === myId;
+        const inner = p.photo
+          ? `<img src="${p.photo}" alt="" />`
+          : (p.name || "?").slice(0, 1);
+        return `<div class="mini-dot${isMe ? " me" : ""}" style="left:${pct}%;">${inner}</div>`;
+      }).join("");
+    }
+
     function renderTrack() {
-      const area = document.getElementById("trackArea");
-      area.innerHTML = `<div class="track-header"><span>🏠 출발 (0m)</span><span>🏢 회사 정문 (${GOAL_M}m)</span></div>` +
-        state.players.map((p) => {
-          const pct = Math.max(0, Math.min(100, (p.dist / GOAL_M) * 100));
-          const pinIcon = (p.status || "").includes("택시") ? "🚕"
-            : (p.status || "").includes("버스") ? "🚌"
-            : (p.status || "").includes("자전거") ? "🚲"
-            : (p.status || "").includes("넘어짐") ? "😵"
-            : (p.status || "").includes("제지") ? "🛡️"
-            : (p.status || "").includes("도착") ? "🏆"
-            : (p.avatar || "🏃");
-          return `<div class="lane${p.id === myId ? " me" : ""}">
-            <div class="lane-top">
-              <span style="display:inline-flex;align-items:center;gap:5px;">${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:19px;height:19px;" alt=""/>` : ""}${p.name}${p.id === myId ? " (나)" : ""} · ${Math.round(p.dist)}m</span>
-              <span class="status-tag ${p.statusKind || ""}">${p.status || "달리는 중"}</span>
-            </div>
-            <div class="road">
-              <div class="road-fill" style="width:${pct}%;"></div>
-              <div class="runner-pin" style="left:${Math.max(4, Math.min(96, pct))}%;">${pinIcon}</div>
-            </div>
-          </div>`;
-        }).join("");
+      renderMiniProgress();
+      drawCommuteScene(0.016, Date.now());
     }
 
     function checkAllFinished() {

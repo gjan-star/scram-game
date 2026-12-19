@@ -1468,5 +1468,95 @@
     checkHubStatusOnLoad();
   })();
   </script>
+
+  <canvas id="memoryFxCanvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:240;"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById("memoryFxCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    let W = 0, H = 0, parts = [], rings = [];
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = W * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize); resize();
+    function pulse(x, y, col, count = 18) {
+      rings.push({ x, y, r: 16, maxR: Math.min(W, H) * 0.42, life: 0.48, maxLife: 0.48, col });
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+        const sp = 90 + Math.random() * 210;
+        parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2.5 + Math.random() * 4, life: 0.5 + Math.random() * 0.25, maxLife: 0.75, col, grav: 120, kind: "spark" });
+      }
+    }
+    function confetti() {
+      const cols = ["#fde047", "#38bdf8", "#f472b6", "#34d399", "#a78bfa", "#fff"];
+      for (let i = 0; i < 42; i++) {
+        parts.push({
+          x: W * 0.5 + (Math.random() - 0.5) * W * 0.65,
+          y: H * 0.14 + Math.random() * 30,
+          vx: (Math.random() - 0.5) * 180,
+          vy: -80 + Math.random() * 60,
+          r: 4 + Math.random() * 3.5, life: 1.8 + Math.random() * 0.9, maxLife: 2.7,
+          col: cols[i % cols.length], grav: 210, kind: "confetti"
+        });
+      }
+    }
+    window.addEventListener("pointerdown", (e) => {
+      const tile = e.target && e.target.closest ? e.target.closest("#singleTile, .tile-btn") : null;
+      if (!tile) return;
+      const col = getComputedStyle(tile).backgroundColor || "#38bdf8";
+      pulse(e.clientX || W / 2, e.clientY || H / 2, col, 16);
+    }, { passive: true });
+    // Observe tile watch-glow and winner overlay automatically
+    const tileEl = document.getElementById("singleTile");
+    if (tileEl && window.MutationObserver) {
+      let wasLit = false;
+      new MutationObserver(() => {
+        const isLit = tileEl.classList.contains("lit") || tileEl.classList.contains("active") || tileEl.classList.contains("flash");
+        if (isLit && !wasLit) {
+          const r = tileEl.getBoundingClientRect();
+          pulse(r.left + r.width / 2, r.top + r.height / 2, getComputedStyle(tileEl).backgroundColor || "#fde047", 20);
+        }
+        wasLit = isLit;
+      }).observe(tileEl, { attributes: true, attributeFilter: ["class"] });
+    }
+    const resEl = document.getElementById("resultOverlay");
+    if (resEl && window.MutationObserver) {
+      let wasShow = false;
+      new MutationObserver(() => {
+        const isShow = resEl.classList.contains("show");
+        if (isShow && !wasShow) confetti();
+        wasShow = isShow;
+      }).observe(resEl, { attributes: true, attributeFilter: ["class"] });
+    }
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      ctx.clearRect(0, 0, W, H);
+      rings = rings.filter((rg) => {
+        rg.life -= dt; if (rg.life <= 0) return false;
+        const p = 1 - rg.life / rg.maxLife;
+        ctx.strokeStyle = rg.col; ctx.globalAlpha = (1 - p) * 0.78;
+        ctx.lineWidth = 5 * (1 - p) + 1;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, rg.r + p * rg.maxR, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1; return true;
+      });
+      parts = parts.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += pt.grav * dt; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.col;
+        if (pt.kind === "confetti") ctx.fillRect(pt.x, pt.y, pt.r * 1.5, pt.r);
+        else { ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = 1; return true;
+      });
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
 </body>
 </html>

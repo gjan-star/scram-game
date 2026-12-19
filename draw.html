@@ -399,5 +399,86 @@
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
   })();
   </script>
+
+  <canvas id="drawStageFx" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:260;"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById("drawStageFx");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    let W = 0, H = 0, floaters = [], confetti = [];
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = W * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!floaters.length) {
+        const cols = ["#fde047", "#f472b6", "#38bdf8", "#a78bfa", "#34d399"];
+        for (let i = 0; i < 24; i++) {
+          floaters.push({ x: Math.random() * W, y: Math.random() * H, r: 1.5 + Math.random() * 2.5, vy: -0.35 - Math.random() * 0.4, col: cols[i % cols.length] });
+        }
+      }
+    }
+    window.addEventListener("resize", resize); resize();
+    function burstConfetti() {
+      const cols = ["#fde047", "#f472b6", "#38bdf8", "#34d399", "#a78bfa", "#ffffff"];
+      for (let i = 0; i < 55; i++) {
+        confetti.push({
+          x: W * 0.5 + (Math.random() - 0.5) * W * 0.72,
+          y: H * 0.12 + Math.random() * 40,
+          vx: (Math.random() - 0.5) * 220,
+          vy: -100 + Math.random() * 80,
+          r: 4 + Math.random() * 4, life: 2.0 + Math.random() * 1.1, maxLife: 3.1,
+          col: cols[i % cols.length], rot: Math.random() * Math.PI, vrot: (Math.random() - 0.5) * 6
+        });
+      }
+    }
+    // Watch for any visible result/winner overlay modal
+    if (window.MutationObserver) {
+      let wasModal = false;
+      new MutationObserver(() => {
+        const modal = document.querySelector(".overlay.show, .modal.show, #winnerOverlay.show, #winnerModal.show");
+        const isNow = !!modal;
+        if (isNow && !wasModal) burstConfetti();
+        wasModal = isNow;
+      }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "style"] });
+    }
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      ctx.clearRect(0, 0, W, H);
+      // Subtle stage spotlight beams from top corners
+      const ang1 = Math.sin(now * 0.0008) * 0.25;
+      const drawBeam = (ox, ang, col) => {
+        ctx.save(); ctx.translate(ox, -20); ctx.rotate(ang);
+        const g = ctx.createLinearGradient(0, 0, 0, H * 0.9);
+        g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.lineTo(140, H * 0.9); ctx.lineTo(-140, H * 0.9); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      };
+      drawBeam(W * 0.2, ang1 + 0.12, "rgba(250,204,21,0.06)");
+      drawBeam(W * 0.8, -ang1 - 0.12, "rgba(236,72,153,0.06)");
+
+      for (const f of floaters) {
+        f.y += f.vy; if (f.y < -10) { f.y = H + 10; f.x = Math.random() * W; }
+        ctx.globalAlpha = 0.28; ctx.fillStyle = f.col;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      confetti = confetti.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 240 * dt; pt.rot += pt.vrot * dt; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        ctx.save();
+        ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.col; ctx.fillRect(-pt.r * 0.75, -pt.r * 0.45, pt.r * 1.5, pt.r * 0.9);
+        ctx.restore(); return true;
+      });
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
 </body>
 </html>

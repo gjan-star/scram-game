@@ -406,7 +406,12 @@
 
         <a class="game-card commute" href="./commute.html">
           <div class="icon-box commute-icon" aria-hidden="true">
-            <span style="font-size:34px;line-height:1;">🏃</span>
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <circle cx="29" cy="11" r="4.5" fill="#fff"/>
+              <path d="M18 20l7-3 5 6-5 6 8 11" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M24 23l-7 8-7 2" stroke="#fde047" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 38h30" stroke="rgba(255,255,255,0.45)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 4"/>
+            </svg>
           </div>
           <div class="card-body">
             <div class="card-title-row">
@@ -423,7 +428,12 @@
 
         <a class="game-card tug" href="./tug.html">
           <div class="icon-box tug-icon" aria-hidden="true">
-            <span style="font-size:34px;line-height:1;">🪢</span>
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <path d="M5 24h38" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/>
+              <path d="M11 24l4-4M19 24l4-4M27 24l4-4M35 24l4-4" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+              <rect x="21" y="14" width="6" height="20" rx="2" fill="#ef4444" stroke="#fff" stroke-width="1.6"/>
+              <circle cx="11" cy="15" r="4" fill="#fbcfe8"/><circle cx="37" cy="15" r="4" fill="#a7f3d0"/>
+            </svg>
           </div>
           <div class="card-body">
             <div class="card-title-row">
@@ -439,7 +449,14 @@
         </a>
         <a class="game-card sled" href="./sled.html">
           <div class="icon-box sled-icon" aria-hidden="true">
-            <span style="font-size:34px;line-height:1;">🐧</span>
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <path d="M11 33c8 4 18 4 28-1" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+              <ellipse cx="24" cy="23" rx="9" ry="11" fill="#0f172a"/>
+              <ellipse cx="24" cy="25" rx="5.5" ry="7" fill="#f8fafc"/>
+              <circle cx="21.5" cy="18" r="1.4" fill="#fff"/><circle cx="26.5" cy="18" r="1.4" fill="#fff"/>
+              <polygon points="24,19.5 21,22 27,22" fill="#f59e0b"/>
+              <path d="M8 15l7 2M6 21l6 1" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </div>
           <div class="card-body">
             <div class="card-title-row">
@@ -456,7 +473,15 @@
 
         <a class="game-card draw" href="./draw.html">
           <div class="icon-box draw-icon" aria-hidden="true">
-            <span style="font-size:34px;line-height:1;">🎡</span>
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <circle cx="24" cy="24" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
+              <path d="M24 24L24 8A16 16 0 0 1 38 16Z" fill="#ec4899"/>
+              <path d="M24 24L38 16A16 16 0 0 1 38 32Z" fill="#38bdf8"/>
+              <path d="M24 24L38 32A16 16 0 0 1 10 32Z" fill="#f59e0b"/>
+              <path d="M24 24L10 32A16 16 0 0 1 24 8Z" fill="#8b5cf6"/>
+              <circle cx="24" cy="24" r="4" fill="#fff"/>
+              <polygon points="24,4 20,10 28,10" fill="#fff"/>
+            </svg>
           </div>
           <div class="card-body">
             <div class="card-title-row">
@@ -473,7 +498,12 @@
 
         <a class="game-card blow" href="./blow.html">
           <div class="icon-box blow-icon" aria-hidden="true">
-            <span style="font-size:34px;line-height:1;">🎤</span>
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <rect x="19" y="9" width="10" height="17" rx="5" fill="#fff"/>
+              <path d="M13 22a11 11 0 0 0 22 0" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+              <path d="M24 33v7M17 40h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+              <path d="M8 15c2-3 2-6 0-9M40 15c-2-3-2-6 0-9" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
           </div>
           <div class="card-body">
             <div class="card-title-row">
@@ -788,6 +818,59 @@
       renderHubAv();
       window.addEventListener("partyhub-avatar-changed", renderHubAv);
     }
+  })();
+  </script>
+
+  <canvas id="hubBgCanvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById("hubBgCanvas");
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    let W = 0, H = 0, pts = [];
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      c.width = W * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!pts.length) {
+        const colors = ["#38bdf8", "#f472b6", "#a78bfa", "#34d399", "#fde047"];
+        for (let i = 0; i < 28; i++) {
+          pts.push({
+            x: Math.random() * W, y: Math.random() * H,
+            vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
+            r: 1.6 + Math.random() * 2.6, col: colors[i % colors.length]
+          });
+        }
+      }
+    }
+    window.addEventListener("resize", resize); resize();
+    const shell = document.querySelector(".hub-shell");
+    if (shell) { shell.style.position = "relative"; shell.style.zIndex = "1"; }
+    function tick() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        for (let j = i + 1; j < pts.length; j++) {
+          const q = pts[j];
+          const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+          if (d < 115) {
+            ctx.strokeStyle = `rgba(148,163,184,${((1 - d / 115) * 0.16).toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = p.col;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
   })();
   </script>
 </body>
