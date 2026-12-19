@@ -4,19 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>파티 게임 허브 — 실시간 멀티플레이</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #070b14;
-      --bg-2: #0d1424;
-      --card: rgba(16, 24, 42, 0.88);
-      --border: rgba(148, 163, 184, 0.18);
+      --card: rgba(16, 24, 42, 0.9);
+      --border: rgba(148, 163, 184, 0.2);
       --text: #f1f5f9;
       --muted: #94a3b8;
       --green: #00e676;
       --cyan: #38bdf8;
       --red: #ff2a4b;
-      --orange: #ff8a00;
-      --violet: #a855f7;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -34,21 +33,26 @@
       padding: 28px 18px 36px;
       display: flex; flex-direction: column; justify-content: center;
     }
-    .hero { text-align: center; margin-bottom: 26px; }
+    .hero { text-align: center; margin-bottom: 24px; }
     .live-pill {
       display: inline-flex; align-items: center; gap: 7px;
       padding: 6px 13px; border-radius: 999px;
       background: rgba(0, 230, 118, 0.12);
       border: 1px solid rgba(0, 230, 118, 0.4);
       color: #69f0ae; font-size: 11.5px; font-weight: 800;
-      letter-spacing: 0.01em; margin-bottom: 14px;
+      margin-bottom: 14px;
+    }
+    .live-pill.locked {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
     }
     .live-dot {
       width: 8px; height: 8px; border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
+      background: var(--green); box-shadow: 0 0 10px var(--green);
       animation: pulseDot 1.6s infinite;
     }
+    .live-pill.locked .live-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
     @keyframes pulseDot {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.45; transform: scale(0.82); }
@@ -58,12 +62,73 @@
       background: linear-gradient(90deg, #fff 0%, #bae6fd 50%, #fda4af 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .subtitle {
-      margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.5;
+    .subtitle { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+
+    /* Gate Card */
+    .gate-card {
+      background: var(--card); border: 1.5px solid rgba(56, 189, 248, 0.35);
+      border-radius: 22px; padding: 22px 18px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
     }
-    .cards {
-      display: grid; grid-template-columns: 1fr; gap: 16px;
+    .gate-card h2 {
+      margin: 0 0 6px; font-size: 18px; font-weight: 900; color: #f8fafc;
     }
+    .gate-card p {
+      margin: 0 0 16px; font-size: 13px; color: #cbd5e1; line-height: 1.5;
+    }
+    .field-label { font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 6px; }
+    .text-input {
+      width: 100%; padding: 12px 14px; border-radius: 13px;
+      background: rgba(7, 11, 20, 0.88); border: 1.5px solid var(--border);
+      color: #fff; font-size: 15px; font-weight: 700; outline: none;
+    }
+    .text-input:focus { border-color: var(--cyan); }
+    .btn-primary {
+      width: 100%; margin-top: 12px; padding: 14px 16px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+      color: #fff; font-size: 15px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 10px 26px rgba(14, 165, 233, 0.35);
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-retry {
+      margin-top: 12px; padding: 9px 14px; border-radius: 11px;
+      background: rgba(148, 163, 184, 0.16); border: 1px solid var(--border);
+      color: #e2e8f0; font-size: 12.5px; font-weight: 800; cursor: pointer;
+    }
+    .waiting-box {
+      display: none; margin-top: 16px; padding: 16px 14px; border-radius: 14px; text-align: center;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a; font-size: 13px; font-weight: 800; line-height: 1.5;
+    }
+    .waiting-box.show { display: block; }
+    .spinner {
+      width: 28px; height: 28px; border-radius: 50%; margin: 0 auto 10px;
+      border: 3px solid rgba(253, 230, 138, 0.25); border-top-color: #fde047;
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-box {
+      display: none; margin-top: 12px; padding: 11px 12px; border-radius: 12px;
+      background: rgba(255, 42, 75, 0.16); border: 1px solid rgba(255, 42, 75, 0.5);
+      color: #fda4af; font-size: 12.5px; font-weight: 800; text-align: center;
+    }
+    .error-box.show { display: block; }
+
+    /* Approved Launcher */
+    .approved-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 13px; border-radius: 999px; margin-bottom: 16px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(0, 230, 118, 0.35);
+      font-size: 12px; color: #e2e8f0;
+    }
+    .logout-btn {
+      background: none; border: none; color: #94a3b8; font-size: 11px;
+      font-weight: 800; cursor: pointer; text-decoration: underline; padding: 0;
+    }
+    .logout-btn:hover { color: #fda4af; }
+
+    .cards { display: grid; grid-template-columns: 1fr; gap: 16px; }
     .game-card {
       position: relative; display: flex; align-items: center; gap: 16px;
       padding: 20px 18px; border-radius: 22px; text-decoration: none; color: inherit;
@@ -72,30 +137,17 @@
       transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
       overflow: hidden;
     }
-    .game-card::before {
-      content: ""; position: absolute; inset: 0; opacity: 0.12; pointer-events: none;
-    }
-    .game-card.mescla::before {
-      background: linear-gradient(125deg, #ff3b5c 0%, #ffb703 35%, #38bdf8 70%, #a855f7 100%);
-    }
-    .game-card.scram::before {
-      background: linear-gradient(125deg, #ff2a4b 0%, #0f172a 55%, #38bdf8 100%);
-    }
+    .game-card::before { content: ""; position: absolute; inset: 0; opacity: 0.12; pointer-events: none; }
+    .game-card.mescla::before { background: linear-gradient(125deg, #ff3b5c 0%, #ffb703 35%, #38bdf8 70%, #a855f7 100%); }
+    .game-card.scram::before { background: linear-gradient(125deg, #ff2a4b 0%, #0f172a 55%, #38bdf8 100%); }
     .game-card:hover { transform: translateY(-2px); }
     .game-card:active { transform: scale(0.985); }
-    .game-card.mescla:hover {
-      border-color: rgba(56, 189, 248, 0.72);
-      box-shadow: 0 18px 40px rgba(56, 189, 248, 0.18), 0 10px 26px rgba(0,0,0,.45);
-    }
-    .game-card.scram:hover {
-      border-color: rgba(255, 42, 75, 0.72);
-      box-shadow: 0 18px 40px rgba(255, 42, 75, 0.2), 0 10px 26px rgba(0,0,0,.45);
-    }
+    .game-card.mescla:hover { border-color: rgba(56, 189, 248, 0.72); box-shadow: 0 18px 40px rgba(56, 189, 248, 0.18), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.scram:hover { border-color: rgba(255, 42, 75, 0.72); box-shadow: 0 18px 40px rgba(255, 42, 75, 0.2), 0 10px 26px rgba(0,0,0,.45); }
     .icon-box {
       width: 68px; height: 68px; border-radius: 18px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
-      position: relative; overflow: hidden;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      position: relative; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
     }
     .icon-box.mescla-icon {
       background: linear-gradient(135deg, #ff3b5c 0%, #ff3b5c 49%, #0ea5e9 51%, #0ea5e9 100%);
@@ -106,102 +158,287 @@
       border: 1.5px solid rgba(255, 42, 75, 0.65);
     }
     .card-body { flex: 1; min-width: 0; position: relative; z-index: 1; }
-    .card-title-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 4px;
-    }
-    .card-title {
-      font-size: 21px; font-weight: 900; letter-spacing: 0.01em;
-    }
-    .mescla .card-title {
-      background: linear-gradient(90deg, #ff8a00, #fde047, #38bdf8);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .scram .card-title {
-      background: linear-gradient(90deg, #ff4d6d, #f8fafc, #38bdf8);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .go-arrow {
-      font-size: 18px; font-weight: 900; color: rgba(255,255,255,0.65);
-    }
-    .card-sub {
-      margin: 0 0 10px; font-size: 13px; color: #cbd5e1; line-height: 1.4;
-    }
+    .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .card-title { font-size: 21px; font-weight: 900; letter-spacing: 0.01em; }
+    .mescla .card-title { background: linear-gradient(90deg, #ff8a00, #fde047, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .scram .card-title { background: linear-gradient(90deg, #ff4d6d, #f8fafc, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .go-arrow { font-size: 18px; font-weight: 900; color: rgba(255,255,255,0.65); }
+    .card-sub { margin: 0 0 10px; font-size: 13px; color: #cbd5e1; line-height: 1.4; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag {
       padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.28);
-      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.28); color: #e2e8f0;
     }
     .mescla .tag.accent { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
     .scram .tag.accent { color: #fda4af; border-color: rgba(255, 42, 75, 0.45); }
 
     .hub-footer {
-      margin-top: 26px; text-align: center;
+      margin-top: 24px; text-align: center;
       font-size: 12px; color: var(--muted); line-height: 1.6;
     }
     .hub-footer strong { color: #cbd5e1; }
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 16px);
+      z-index: 260; opacity: 0; pointer-events: none;
+      padding: 10px 16px; border-radius: 999px;
+      background: rgba(0, 200, 83, 0.94); color: #052e16;
+      font-size: 13px; font-weight: 900; transition: all 0.22s ease;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
 <body>
   <main class="hub-shell">
     <header class="hero">
-      <div class="live-pill">
+      <div class="live-pill locked" id="statusPill">
         <span class="live-dot"></span>
-        <span>Supabase 실시간 연동 완료</span>
+        <span id="statusPillText">텔레그램 출입 승인 필요</span>
       </div>
       <h1>파티 게임 허브</h1>
       <p class="subtitle">친구들과 링크 하나로 즐기는 실시간 멀티플레이</p>
     </header>
 
-    <section class="cards" aria-label="게임 선택">
-      <a class="game-card mescla" href="./mescla.html">
-        <div class="icon-box mescla-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="44" height="44">
-            <path d="M16 14c3 0 4.5 2 4.5 2s1.5-2 4.5-2c3.2 0 5.5 2.8 5.5 6.4 0 4.8-5.5 8.8-10 12.1-4.5-3.3-10-7.3-10-12.1 0-3.6 2.3-6.4 5.5-6.4z" fill="rgba(255,255,255,0.92)" transform="translate(-5,2) scale(0.72)"/>
-            <path d="M24 8l10 12-10 12-10-12z" fill="rgba(255,255,255,0.94)" transform="translate(15,10) scale(0.72)"/>
-          </svg>
-        </div>
-        <div class="card-body">
-          <div class="card-title-row">
-            <span class="card-title">MESCLA!</span>
-            <span class="go-arrow">→</span>
-          </div>
-          <p class="card-sub">초고속 컬러·아이콘 반응 속도 게임</p>
-          <div class="tags">
-            <span class="tag accent">러시 · 홀드 · 페어</span>
-            <span class="tag">한 화면 / 인터넷 멀티</span>
-          </div>
-        </div>
-      </a>
+    <!-- 1. Telegram Entry Approval Gate (shown when NOT approved) -->
+    <section class="gate-card" id="gateSection" aria-label="출입 승인 게이트">
+      <h2>🔒 관리자 출입 승인 게이트</h2>
+      <p>허브에 입장하려면 닉네임을 입력하고 <strong>텔레그램 입장 승인</strong>을 요청하세요. 한 번 승인되면 이후 게임 내부의 방 생성·승인·강퇴는 모두 <strong>방장 개인 권한</strong>으로 자유롭게 진행됩니다.</p>
 
-      <a class="game-card scram" href="./scram.html">
-        <div class="icon-box scram-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="46" height="46" fill="none">
-            <circle cx="24" cy="24" r="18" stroke="#ff2a4b" stroke-width="2.2" stroke-opacity="0.75"/>
-            <circle cx="24" cy="24" r="11" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="4 4" stroke-opacity="0.8"/>
-            <circle cx="24" cy="24" r="4.5" fill="#38bdf8"/>
-            <circle cx="33" cy="17" r="3" fill="#ff2a4b"/>
-          </svg>
-        </div>
-        <div class="card-body">
-          <div class="card-title-row">
-            <span class="card-title">SCRAM</span>
-            <span class="go-arrow">→</span>
-          </div>
-          <p class="card-sub">야외 GPS 술래잡기 &amp; 자동 축소 자기장</p>
-          <div class="tags">
-            <span class="tag accent">실제 지도 · Ping!</span>
-            <span class="tag">교차검증 검거</span>
-          </div>
-        </div>
-      </a>
+      <div id="gateForm">
+        <div class="field-label">닉네임 / 이름</div>
+        <input class="text-input" id="inpHubNick" maxlength="12" placeholder="예: 민수" autocomplete="nickname" />
+        <button class="btn-primary" id="btnRequestApproval">📨 텔레그램으로 입장 승인 요청</button>
+      </div>
+
+      <div class="waiting-box" id="waitingBox">
+        <div class="spinner"></div>
+        <div><strong>관리자(텔레그램) 승인 대기 중...</strong></div>
+        <div style="font-size:11.5px;color:#fcd34d;margin-top:4px;" id="waitingMeta">요청이 전송되었습니다. 승인 시 자동으로 열립니다.</div>
+        <button type="button" class="btn-retry" id="btnResendApproval">재요청</button>
+      </div>
+
+      <div class="error-box" id="errorBox"></div>
     </section>
 
-    <footer class="hub-footer">
-      카드를 눌러 바로 입장하세요. 각 게임 안에서 <strong>← 게임 선택</strong> 버튼으로 언제든 돌아올 수 있습니다.<br />
-      SCRAM은 야외 GPS 사용을 위해 <strong>https://</strong> 환경(GitHub Pages)을 권장합니다.
-    </footer>
+    <!-- 2. Approved Game Launcher (shown ONLY after Telegram approval) -->
+    <section id="launcherSection" style="display:none;" aria-label="게임 선택">
+      <div class="approved-bar">
+        <span>✅ 승인됨: <strong id="approvedNickLabel">-</strong></span>
+        <button type="button" class="logout-btn" id="btnResetAuth">로그아웃/권한 초기화</button>
+      </div>
+
+      <div class="cards">
+        <a class="game-card mescla" href="./mescla.html">
+          <div class="icon-box mescla-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44">
+              <path d="M16 14c3 0 4.5 2 4.5 2s1.5-2 4.5-2c3.2 0 5.5 2.8 5.5 6.4 0 4.8-5.5 8.8-10 12.1-4.5-3.3-10-7.3-10-12.1 0-3.6 2.3-6.4 5.5-6.4z" fill="rgba(255,255,255,0.92)" transform="translate(-5,2) scale(0.72)"/>
+              <path d="M24 8l10 12-10 12-10-12z" fill="rgba(255,255,255,0.94)" transform="translate(15,10) scale(0.72)"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">MESCLA!</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">초고속 컬러·아이콘 반응 속도 게임</p>
+            <div class="tags">
+              <span class="tag accent">러시 · 홀드 · 페어</span>
+              <span class="tag">2칸 대형 실시간 멀티</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card scram" href="./scram.html">
+          <div class="icon-box scram-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="46" height="46" fill="none">
+              <circle cx="24" cy="24" r="18" stroke="#ff2a4b" stroke-width="2.2" stroke-opacity="0.75"/>
+              <circle cx="24" cy="24" r="11" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="4 4" stroke-opacity="0.8"/>
+              <circle cx="24" cy="24" r="4.5" fill="#38bdf8"/>
+              <circle cx="33" cy="17" r="3" fill="#ff2a4b"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">SCRAM</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">야외 GPS 술래잡기 &amp; 자동 축소 자기장</p>
+            <div class="tags">
+              <span class="tag accent">실제 지도 · Ping!</span>
+              <span class="tag">교차검증 검거</span>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <footer class="hub-footer">
+        카드를 눌러 바로 입장하세요. 게임 내부의 모든 방 관리·승인·강퇴는 <strong>방장 개인 권한</strong>으로 동작합니다.<br />
+        SCRAM은 야외 GPS 사용을 위해 <strong>https://</strong> 환경(GitHub Pages)을 권장합니다.
+      </footer>
+    </section>
   </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const APPROVAL_WEBHOOK_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const GATE_CHANNEL = "hub-room-GATE";
+
+    const KEY_APPROVED = "partyHubApproved";
+    const KEY_NICK = "partyHubNickname";
+    const KEY_PID = "partyHubPlayerId";
+
+    let playerId = localStorage.getItem(KEY_PID);
+    if (!playerId) {
+      playerId = "u-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+      localStorage.setItem(KEY_PID, playerId);
+    }
+
+    let sbClient = null;
+    let gateChannel = null;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function playApproveChime() {
+      try {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return;
+        const ctx = new C();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(523.25, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14);
+        g.gain.setValueAtTime(0.14, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.28);
+      } catch (_) {}
+    }
+
+    function showApprovedView(nick) {
+      document.getElementById("gateSection").style.display = "none";
+      document.getElementById("launcherSection").style.display = "block";
+      document.getElementById("approvedNickLabel").textContent = nick || "승인 사용자";
+      const pill = document.getElementById("statusPill");
+      pill.classList.remove("locked");
+      document.getElementById("statusPillText").textContent = "Supabase 실시간 연동 완료";
+    }
+
+    function showGateView() {
+      document.getElementById("launcherSection").style.display = "none";
+      document.getElementById("gateSection").style.display = "block";
+      const pill = document.getElementById("statusPill");
+      pill.classList.add("locked");
+      document.getElementById("statusPillText").textContent = "텔레그램 출입 승인 필요";
+      const savedNick = localStorage.getItem(KEY_NICK) || "";
+      if (savedNick) document.getElementById("inpHubNick").value = savedNick;
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+      box.textContent = msg;
+      box.classList.add("show");
+    }
+
+    function clearError() {
+      document.getElementById("errorBox").classList.remove("show");
+    }
+
+    function ensureGateChannel() {
+      if (gateChannel) return;
+      if (!window.supabase || !window.supabase.createClient) {
+        showError("Supabase 실시간 라이브러리를 불러오지 못했습니다. 새로고침 해주세요.");
+        return;
+      }
+      if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      gateChannel = sbClient.channel(GATE_CHANNEL, {
+        config: { broadcast: { self: false } }
+      });
+
+      gateChannel.on("broadcast", { event: "admin_decision" }, ({ payload }) => {
+        if (!payload || payload.playerId !== playerId) return;
+        const waitBox = document.getElementById("waitingBox");
+        waitBox.classList.remove("show");
+
+        if (payload.decision === "approved") {
+          const nick = localStorage.getItem(KEY_NICK) || document.getElementById("inpHubNick").value.trim() || "플레이어";
+          localStorage.setItem(KEY_APPROVED, "true");
+          localStorage.setItem(KEY_NICK, nick);
+          playApproveChime();
+          showToast("✅ 입장 승인 완료!");
+          showApprovedView(nick);
+        } else if (payload.decision === "rejected") {
+          localStorage.removeItem(KEY_APPROVED);
+          document.getElementById("btnRequestApproval").disabled = false;
+          showError("관리자가 입장을 거절했습니다. 잠시 후 다시 시도하세요.");
+        }
+      });
+
+      gateChannel.subscribe();
+    }
+
+    async function sendApprovalRequest() {
+      clearError();
+      const nick = document.getElementById("inpHubNick").value.trim();
+      if (!nick) {
+        showError("닉네임 또는 이름을 먼저 입력해 주세요.");
+        document.getElementById("inpHubNick").focus();
+        return;
+      }
+      localStorage.setItem(KEY_NICK, nick);
+      ensureGateChannel();
+
+      document.getElementById("btnRequestApproval").disabled = true;
+      document.getElementById("waitingBox").classList.add("show");
+      document.getElementById("waitingMeta").textContent = `${nick}님의 요청이 전송되었습니다. 텔레그램에서 승인하면 자동으로 열립니다.`;
+
+      try {
+        fetch(APPROVAL_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            game: "hub",
+            roomCode: "GATE",
+            playerId,
+            nickname: nick
+          })
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
+    document.getElementById("btnRequestApproval").addEventListener("click", sendApprovalRequest);
+    document.getElementById("btnResendApproval").addEventListener("click", sendApprovalRequest);
+    document.getElementById("inpHubNick").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendApprovalRequest();
+    });
+
+    document.getElementById("btnResetAuth").addEventListener("click", () => {
+      localStorage.removeItem(KEY_APPROVED);
+      document.getElementById("waitingBox").classList.remove("show");
+      document.getElementById("btnRequestApproval").disabled = false;
+      clearError();
+      showGateView();
+    });
+
+    // Boot check
+    if (localStorage.getItem(KEY_APPROVED) === "true") {
+      showApprovedView(localStorage.getItem(KEY_NICK) || "승인 사용자");
+    } else {
+      showGateView();
+    }
+  })();
+  </script>
 </body>
 </html>
