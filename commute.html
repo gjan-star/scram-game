@@ -262,7 +262,7 @@
   <section class="view active" id="viewSetup">
     <header class="top-bar">
       <a class="back-link" href="./index.html">← 게임 선택</a>
-      <div class="brand"><h1>출근길 레이스</h1></div>
+      <div class="brand"><h1>출근길 레이스 <small style="font-size:10px;opacity:.75;color:#7dd3fc;">v2.1</small></h1></div>
       <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
     </header>
 
@@ -337,7 +337,7 @@
     <div class="race-hud">
       <div style="display:flex;align-items:center;gap:6px;">
         <span class="hud-chip" id="hudDist">0m / 1000m</span>
-        <span class="hud-chip" id="hudRank">1위</span>
+        <span class="hud-chip" id="hudRank">1위</span><span class="hud-chip" style="font-size:10px;opacity:.72;color:#7dd3fc;">v2.1</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <span class="hud-chip" id="hudSpeed">1.0x</span>
@@ -763,7 +763,7 @@
 
     function raceLoop(now) {
       if (!state.running) return;
-      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - state.lastFrame) / 1000));
       state.lastFrame = now;
       const t = Date.now();
 
@@ -1200,6 +1200,10 @@
     function drawCommuteScene(dt, tNow) {
       if (!cCtx) resizeCommuteCanvas();
       if (!cCtx) return;
+      const _pr = cCanvas && cCanvas.parentElement ? cCanvas.parentElement.getBoundingClientRect() : null;
+      if (_pr && _pr.width > 10 && _pr.height > 10 && (Math.abs(_pr.width - cW) > 4 || Math.abs(_pr.height - cH) > 4)) {
+        resizeCommuteCanvas();
+      }
 
       const prog = Math.max(0, Math.min(1, state.myDist / GOAL_M));
       const activeBoost = tNow < state.boostUntil ? state.boostPower : 0;
