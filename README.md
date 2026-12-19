@@ -1,78 +1,37 @@
-# SCRAM — 야외 GPS 술래잡기 (GitHub Pages 배포 & 보안 가이드)
+# SCRAM — 야외 GPS 술래잡기 (Supabase Realtime 연결 완료!)
 
-별도의 `git` 명령어나 개발 도구 없이 **웹 브라우저에서 드래그 앤 드롭만으로** 공개 링크를 만들고 카카오톡으로 공유할 수 있는 패키지입니다.
+**Supabase Realtime(Broadcast + Presence)** 실시간 멀티플레이어 동기화가 `index.html` 안에 **이미 연결되어 있습니다.**
+별도의 SQL 테이블 생성이나 DB 마이그레이션, 복잡한 서버 설정 없이 **GitHub Pages에 올리기만 하면 바로 여러 대의 휴대폰으로 플레이할 수 있습니다.**
 
 ## 포함된 파일
-- `index.html` — SCRAM 모바일 웹 앱 본체 (방장 제어판·입장 제한 포함, 외부 라이브러리 의존성 없음)
+- `index.html` — SCRAM 실시간 웹 앱 본체 (Supabase Realtime 연동 완료)
 - `.nojekyll` — GitHub Pages가 파일을 그대로 서빙하도록 돕는 빈 파일
-- `README.md` — 배포 및 보안 설정 가이드 문서
+- `README.md` — 배포 및 플레이 가이드
 
 ---
 
-## 1. 방장(관리자) 모드 & 입장 제한 기능
-앱을 실행하면 **입장 화면(Room Gate)** 이 먼저 나타납니다.
-
-- **방장으로 방 만들기 (Host):** 4자리 **방 코드**가 자동 생성되며, 원하는 4자리 **관리자 PIN**(기본값 `1234`)을 설정합니다.
-- **참가자로 입장하기 (Player):** 일치하는 **4자리 방 코드**와 닉네임을 입력해야 입장할 수 있습니다. 코드가 틀리거나 방장이 **입장 마감(잠금)**을 켠 상태면 입장이 차단됩니다.
-- **혼자 체험 (데모):** 테스트할 때는 버튼 한 번으로 방장 데모 모드에 바로 진입할 수 있습니다.
-- **방장 전용 제어판:**
-  - 입장 열기 / 마감(잠금) 토글
-  - 참가자 탭에서 **대기 요청 승인 / 거절** 및 기존 참가자 **강퇴**
-  - 역할 배정 & 매치 시작/일시정지/강제 종료, 안전 구역 축소, **강제 Ping! 발송**
-  - 참가자 모드에서는 상단의 `🙋 참가자` 배지 또는 `🔑 PIN 해제` 버튼으로 관리자 PIN을 입력해 권한을 해제할 수 있습니다.
-
----
-
-## 2. GitHub Pages 배포 방법 (3분 완성)
-
-### ① 새 저장소(Repository) 만들기
+## 1. GitHub Pages로 3분 만에 공개 링크 만들기
 1. [GitHub](https://github.com/) 로그인 → 오른쪽 상단 **`+`** → **`New repository`** 클릭
-2. **Repository name** 입력 (예: `scram-game`) 후 **`Public`** 선택
-3. **`Create repository`** 클릭
-
-### ② 브라우저에서 파일 업로드하기
-1. **`Add file`** → **`Upload files`** 클릭
-2. 압축을 푼 **`index.html`** 과 **`.nojekyll`** 파일을 브라우저로 끌어다 놓기
+2. **Repository name** 입력 (예: `scram-game`) → **`Public`** 선택 → **`Create repository`**
+3. **`Add file`** → **`Upload files`** 클릭 후 **`index.html`** 과 **`.nojekyll`** 을 끌어다 놓고 **`Commit changes`**
    - 숨김 파일(`.nojekyll`)이 안 보이면 macOS는 `Cmd + Shift + .`, Windows 탐색기는 `보기 → 표시 → 숨긴 항목`을 켜세요.
-3. **`Commit changes`** 클릭
-
-### ③ GitHub Pages 켜기
-1. 저장소 상단 **`Settings`** → 왼쪽 메뉴 **`Pages`**
-2. **Source**: `Deploy from a branch`
-3. **Branch**: `main` / `/ (root)` 선택 → **`Save`** 클릭
-4. 1~2분 후 나타나는 **`https://<본인아이디>.github.io/<저장소이름>/`** 주소를 카카오톡에 공유하세요.
+4. 저장소 **`Settings`** → 왼쪽 **`Pages`** → **Source** `Deploy from a branch` → **Branch** `main` / `/ (root)` → **`Save`**
+5. 1~2분 뒤 표시되는 **`https://<본인아이디>.github.io/<저장소이름>/`** 주소를 복사해 카카오톡에 공유하세요!
 
 ---
 
-## 3. 실전 보안 & 다중 휴대폰 연동 안내
-- **HTTPS 필수:** 스마트폰 브라우저는 **`https://`** 주소에서만 GPS 위치 권한(`navigator.geolocation`)을 허용합니다.
-- **프론트엔드 한계 안내:** 현재 버전의 방 코드·입장 잠금·관리자 PIN은 각 브라우저의 로컬 메모리(`localStorage`)에서 동작하는 데모입니다. GitHub Pages 같은 정적 호스팅에서는 클라이언트 코드만으로는 실제 다른 사람의 휴대폰 접근을 완전히 막을 수 없습니다.
-- **실제 야외 멀티플레이어 보안 권장:** 여러 대의 휴대폰을 안전하게 연결하려면 **Firebase Anonymous Auth(익명 로그인) + Realtime Database 보안 규칙**을 함께 연동해 서버에서 방장 권한(`hostUid`)을 검증하는 것을 권장합니다.
+## 2. 여러 대의 휴대폰으로 실시간 플레이하기
+1. **방장 휴대폰:** **`👑 방장으로 만들기`** 선택 → 생성된 **4자리 방 코드**와 **관리자 PIN**(기본값 `1234`) 확인 → **`방 만들고 실시간 연결`**
+2. **친구들 휴대폰:** 같은 링크를 열고 **`🙋 참가자로 입장`** 선택 → 방장에게 받은 **4자리 방 코드** + 닉네임 입력 → **`방 코드로 입장 요청`**
+3. **방장 승인:** 방장 휴대폰의 **`참가자`** 탭에서 대기 요청을 **승인/거절**하거나 필요 시 **강퇴**할 수 있습니다.
+4. **게임 시작 & 실시간 동기화:**
+   - 방장이 **`역할 랜덤 배정 & 실시간 시작`** 을 누르면 모든 휴대폰에서 동시에 **`?` → `RUN` / `SEEK`** 카드가 뒤집히고 동일한 카운트다운이 시작됩니다.
+   - **`GPS 연동`** 을 켜면 실제 위치(`navigator.geolocation`)가 약 2.5초마다 공유됩니다. (실내에서는 지도 탭/드래그로 이동 테스트 가능)
+   - **`Ping! 보내기`**, 생존/잡힘 상태 변경, 구역 축소, 일시정지/종료가 실시간으로 전파됩니다.
+5. **혼자 테스트:** 네트워크가 없거나 혼자 미리 볼 때는 **`⚡ 혼자 체험 (방장 데모 모드)`** 를 누르세요.
 
-### Firebase Realtime Database 보안 규칙 예시
-```json
-{
-  "rules": {
-    "rooms": {
-      "$roomCode": {
-        ".read": "auth != null",
-        "settings": {
-          ".write": "auth != null && (!data.exists() || data.parent().child('hostUid').val() === auth.uid)"
-        },
-        "locked": {
-          ".write": "auth != null && data.parent().child('hostUid').val() === auth.uid"
-        },
-        "ping": {
-          ".write": "auth != null && data.parent().child('hostUid').val() === auth.uid"
-        },
-        "players": {
-          "$uid": {
-            ".write": "auth != null && ($uid === auth.uid || data.parent().parent().child('hostUid').val() === auth.uid)"
-          }
-        }
-      }
-    }
-  }
-}
-```
-위 규칙을 적용하면 방장(`hostUid`)만 입장 잠금, 매치 설정, 강제 `Ping!`, 타인 강퇴를 수행할 수 있으며 각 참가자는 본인 위치(`players/$uid`)만 갱신할 수 있습니다.
+---
+
+## 참고 안내
+- **보안 키 안내:** `index.html`에 들어있는 `sb_publishable_...` 키는 브라우저 클라이언트용 공개 키입니다.
+- **HTTPS 필수:** 스마트폰 브라우저는 **`https://`** 주소(GitHub Pages 기본 제공)에서만 실제 GPS 권한을 허용합니다.
