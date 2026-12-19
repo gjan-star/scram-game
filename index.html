@@ -386,6 +386,11 @@
         }
       });
 
+      gateChannel.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+        if (!payload || payload.playerId !== playerId) return;
+        performForceLogout("관리자에 의해 로그아웃되었습니다.");
+      });
+
       gateChannel.subscribe();
     }
 
@@ -432,9 +437,40 @@
       showGateView();
     });
 
+    function performForceLogout(message) {
+      localStorage.removeItem(KEY_APPROVED);
+      document.getElementById("waitingBox").classList.remove("show");
+      document.getElementById("btnRequestApproval").disabled = false;
+      showGateView();
+      showToast("🔒 " + message);
+      showError(message);
+    }
+
+    async function checkApprovalStatusOnBoot() {
+      if (localStorage.getItem(KEY_APPROVED) !== "true" || !playerId) return;
+      try {
+        const res = await fetch(APPROVAL_WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_status", playerId })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && (data.status === "revoked" || data.status === "rejected")) {
+          performForceLogout(
+            data.status === "revoked"
+              ? "관리자에 의해 로그아웃되었습니다."
+              : "입장 승인이 취소되었습니다."
+          );
+        }
+      } catch (_) {}
+    }
+
     // Boot check
     if (localStorage.getItem(KEY_APPROVED) === "true") {
       showApprovedView(localStorage.getItem(KEY_NICK) || "승인 사용자");
+      ensureGateChannel();
+      checkApprovalStatusOnBoot();
     } else {
       showGateView();
     }

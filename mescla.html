@@ -1392,5 +1392,70 @@
     renderLobbyMembers();
   })();
   </script>
+
+  <script>
+  (() => {
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const HUB_SB_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const HUB_SB_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+
+    function hubForceLogout(msg) {
+      localStorage.removeItem("partyHubApproved");
+      if (typeof toast === "function") {
+        try { toast(msg); } catch (_) {}
+      }
+      try { alert(msg); } catch (_) {}
+      window.location.replace("./index.html");
+    }
+
+    // 1. Real-time force_logout listener on hub-room-GATE
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return;
+      if (!window.supabase || !window.supabase.createClient) {
+        setTimeout(attachGateLogoutWatcher, 600);
+        return;
+      }
+      try {
+        const gateClient = window.supabase.createClient(HUB_SB_URL, HUB_SB_KEY);
+        const gateCh = gateClient.channel("hub-room-GATE", {
+          config: { broadcast: { self: false } }
+        });
+        gateCh.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+          if (payload && payload.playerId === hubPlayerId) {
+            hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+          }
+        });
+        gateCh.subscribe();
+      } catch (_) {}
+    }
+
+    // 2. Non-blocking startup check_status call
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try {
+        const res = await fetch(HUB_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_status", playerId: hubPlayerId })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && (data.status === "revoked" || data.status === "rejected")) {
+          hubForceLogout(
+            data.status === "revoked"
+              ? "관리자에 의해 로그아웃되었습니다."
+              : "입장 승인이 취소되었습니다."
+          );
+        }
+      } catch (_) {}
+    }
+
+    if (localStorage.getItem("partyHubApproved") === "true" && hubPlayerId) {
+      attachGateLogoutWatcher();
+      checkHubStatusOnLoad();
+    }
+  })();
+  </script>
 </body>
 </html>
