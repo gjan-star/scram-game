@@ -1,37 +1,38 @@
-# SCRAM — 야외 GPS 술래잡기 (Supabase Realtime 연결 완료!)
+# SCRAM — 야외 GPS 술래잡기 (실전 멀티플레이)
 
-**Supabase Realtime(Broadcast + Presence)** 실시간 멀티플레이어 동기화가 `index.html` 안에 **이미 연결되어 있습니다.**
-별도의 SQL 테이블 생성이나 DB 마이그레이션, 복잡한 서버 설정 없이 **GitHub Pages에 올리기만 하면 바로 여러 대의 휴대폰으로 플레이할 수 있습니다.**
+실제 스마트폰 GPS 위치와 **Supabase Realtime**을 연동해 여러 명이 동시에 플레이할 수 있는 다크모드 야외 술래잡기 웹 앱입니다. 데모 모드, 가상 봇, 가짜 이동 시뮬레이션이 모두 제거된 **실전 배포 전용** 버전입니다.
 
-## 포함된 파일
-- `index.html` — SCRAM 실시간 웹 앱 본체 (Supabase Realtime 연동 완료)
-- `.nojekyll` — GitHub Pages가 파일을 그대로 서빙하도록 돕는 빈 파일
-- `README.md` — 배포 및 플레이 가이드
+## 주요 기능
 
----
+- **실제 지도 (Leaflet + OpenStreetMap / CARTO Dark Matter)**
+  - API 키 없이 작동하는 CartoDB Dark Matter 다크모드 지도를 기본으로 사용합니다.
+  - 상단 **🌙 다크맵 / ☀️ 라이트맵** 버튼으로 야외 주간 가독성을 높일 수 있습니다.
+  - 방장은 지도를 직접 탭해 **플레이 존 중심 좌표**를 이동하거나 반경(`100m`~`2000m`)을 조정·축소할 수 있습니다.
+- **실시간 멀티플레이 (Supabase Realtime Broadcast + Presence)**
+  - 별도 SQL 테이블이나 DB 마이그레이션 없이 `scram-room-<방코드>` 채널로 방 상태, 참가 요청/승인/거절, 강퇴, 역할 배정, 타이머, 실시간 GPS 좌표, 생존/잡힘 상태, 강제/자동 `Ping!` 알림이 동기화됩니다.
+  - 헤더에 실제 연결 상태(`실시간 연결됨` / `연결 중...` / `연결 실패 — 재연결`)만 표시됩니다.
+- **방장(관리자) 모드 & 입장 제어**
+  - **방장으로 방 만들기**: 4자리 방 코드 + 4자리 관리자 PIN 생성.
+  - **참가자로 입장하기**: 방 코드 + 닉네임 입력 후 방장의 **승인/거절**을 거쳐 입장하며, 방이 잠겨 있으면(**입장 마감**) 차단됩니다.
+  - **방장 제어판**: 입장 잠금/열기, 대기 승인/거절, 참가자 강퇴, 역할 랜덤 배정 & 경기 시작, 일시정지/재개/종료, 구역 반경 설정/축소, 강제 `Ping!` 발송.
+- **실제 GPS 위치 추적 & 이탈 경고**
+  - `navigator.geolocation.watchPosition`을 사용해 실제 좌표가 플레이 존 반경 밖으로 벗어나면 붉은 이탈 경고 오버레이가 표시됩니다.
+  - **HTTPS 필수**: 모바일 브라우저에서 GPS 권한을 받으려면 반드시 `https://` 주소(GitHub Pages 등)로 접속해야 합니다.
 
-## 1. GitHub Pages로 3분 만에 공개 링크 만들기
-1. [GitHub](https://github.com/) 로그인 → 오른쪽 상단 **`+`** → **`New repository`** 클릭
-2. **Repository name** 입력 (예: `scram-game`) → **`Public`** 선택 → **`Create repository`**
-3. **`Add file`** → **`Upload files`** 클릭 후 **`index.html`** 과 **`.nojekyll`** 을 끌어다 놓고 **`Commit changes`**
-   - 숨김 파일(`.nojekyll`)이 안 보이면 macOS는 `Cmd + Shift + .`, Windows 탐색기는 `보기 → 표시 → 숨긴 항목`을 켜세요.
-4. 저장소 **`Settings`** → 왼쪽 **`Pages`** → **Source** `Deploy from a branch` → **Branch** `main` / `/ (root)` → **`Save`**
-5. 1~2분 뒤 표시되는 **`https://<본인아이디>.github.io/<저장소이름>/`** 주소를 복사해 카카오톡에 공유하세요!
+## GitHub Pages로 무료 배포하기 (초보자용)
 
----
+Git 명령어 없이 브라우저만으로 2분 만에 배포할 수 있습니다.
 
-## 2. 여러 대의 휴대폰으로 실시간 플레이하기
-1. **방장 휴대폰:** **`👑 방장으로 만들기`** 선택 → 생성된 **4자리 방 코드**와 **관리자 PIN**(기본값 `1234`) 확인 → **`방 만들고 실시간 연결`**
-2. **친구들 휴대폰:** 같은 링크를 열고 **`🙋 참가자로 입장`** 선택 → 방장에게 받은 **4자리 방 코드** + 닉네임 입력 → **`방 코드로 입장 요청`**
-3. **방장 승인:** 방장 휴대폰의 **`참가자`** 탭에서 대기 요청을 **승인/거절**하거나 필요 시 **강퇴**할 수 있습니다.
-4. **게임 시작 & 실시간 동기화:**
-   - 방장이 **`역할 랜덤 배정 & 실시간 시작`** 을 누르면 모든 휴대폰에서 동시에 **`?` → `RUN` / `SEEK`** 카드가 뒤집히고 동일한 카운트다운이 시작됩니다.
-   - **`GPS 연동`** 을 켜면 실제 위치(`navigator.geolocation`)가 약 2.5초마다 공유됩니다. (실내에서는 지도 탭/드래그로 이동 테스트 가능)
-   - **`Ping! 보내기`**, 생존/잡힘 상태 변경, 구역 축소, 일시정지/종료가 실시간으로 전파됩니다.
-5. **혼자 테스트:** 네트워크가 없거나 혼자 미리 볼 때는 **`⚡ 혼자 체험 (방장 데모 모드)`** 를 누르세요.
+1. [GitHub](https://github.com/)에 로그인한 뒤 오른쪽 위 `+` → **New repository**를 클릭합니다.
+2. Repository name에 `scram-game` 등 원하는 이름을 입력하고 **Public**을 선택한 뒤 **Create repository**를 누릅니다.
+3. 생성된 저장소에서 **Add file** → **Upload files**를 클릭합니다.
+4. 이 압축 파일에 들어 있는 `index.html`과 `.nojekyll` 파일을 브라우저로 드래그 앤 드롭한 뒤 **Commit changes**를 누릅니다.
+5. 저장소 상단 **Settings** → 왼쪽 메뉴 **Pages**로 이동합니다.
+6. **Build and deployment** 아래 Source를 **Deploy from a branch**로 두고, Branch에서 `main`과 `/ (root)`를 선택한 뒤 **Save**를 누릅니다.
+7. 1~2분 후 같은 화면 상단에 표시되는 `https://<본인아이디>.github.io/<저장소이름>/` 주소를 카카오톡 등으로 친구들에게 공유하면 됩니다.
 
----
+## 참고 사항
 
-## 참고 안내
-- **보안 키 안내:** `index.html`에 들어있는 `sb_publishable_...` 키는 브라우저 클라이언트용 공개 키입니다.
-- **HTTPS 필수:** 스마트폰 브라우저는 **`https://`** 주소(GitHub Pages 기본 제공)에서만 실제 GPS 권한을 허용합니다.
+- 최초 실행 시 브라우저의 **위치 권한(GPS)**을 허용해 주세요.
+- 본 패키지에는 이미 연결된 Supabase Realtime 프로젝트 설정이 포함되어 있습니다. 다른 Supabase 프로젝트를 사용하려면 `index.html` 내부의 `SUPABASE_URL`, `SUPABASE_KEY` 값을 교체하면 됩니다.
+- `Ping!` 알림음(Web Audio API)과 진동(`navigator.vibrate`)은 모바일 정책상 화면을 한 번 이상 터치한 뒤부터 정상 동작합니다.

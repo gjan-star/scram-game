@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SCRAM — 야외 GPS 술래잡기 (실시간 멀티플레이어)</title>
+  <title>SCRAM — 야외 GPS 술래잡기</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -19,19 +21,14 @@
       --text-muted: #5d6b87;
 
       --blue: #1e90ff;
-      --blue-glow: rgba(30, 144, 255, 0.45);
       --orange: #ff9f1a;
       --yellow: #ffd13b;
-      --orange-glow: rgba(255, 159, 26, 0.45);
       --red: #ff2a4b;
       --red-deep: #b80c2c;
       --red-glow: rgba(255, 42, 75, 0.5);
       --green: #00e676;
-      --green-glow: rgba(0, 230, 118, 0.35);
 
       --radius-lg: 20px;
-      --radius-md: 14px;
-      --radius-sm: 10px;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-top: env(safe-area-inset-top, 0px);
     }
@@ -95,198 +92,87 @@
 
     /* Header */
     .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between;
       padding: calc(10px + var(--safe-top)) 12px 9px;
       background: rgba(8, 11, 18, 0.94);
       border-bottom: 1px solid var(--border);
-      z-index: 20;
-      flex-shrink: 0;
-      gap: 6px;
+      z-index: 20; flex-shrink: 0; gap: 6px;
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand-mark {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
+      width: 32px; height: 32px; border-radius: 10px;
       background: linear-gradient(135deg, var(--red) 0%, #ff6b1a 100%);
-      display: grid;
-      place-items: center;
-      font-weight: 900;
-      font-size: 15px;
-      letter-spacing: -0.04em;
-      box-shadow: 0 0 16px var(--red-glow);
-      flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 900; font-size: 15px;
+      box-shadow: 0 0 16px var(--red-glow); flex-shrink: 0;
     }
-
-    .brand-text {
-      display: flex;
-      flex-direction: column;
-      line-height: 1.05;
-      min-width: 0;
-    }
-
-    .brand-title {
-      font-weight: 900;
-      font-size: 15.5px;
-      letter-spacing: 0.05em;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-
+    .brand-text { display: flex; flex-direction: column; line-height: 1.05; min-width: 0; }
+    .brand-title { font-weight: 900; font-size: 15.5px; letter-spacing: 0.05em; display: flex; align-items: center; gap: 5px; }
     .room-code-mini {
-      font-size: 10px;
-      font-weight: 800;
-      color: #8cc9ff;
-      background: rgba(30, 144, 255, 0.16);
-      border: 1px solid rgba(30, 144, 255, 0.35);
-      padding: 1px 5px;
-      border-radius: 5px;
-      letter-spacing: 0.06em;
-      font-variant-numeric: tabular-nums;
+      font-size: 10px; font-weight: 800; color: #8cc9ff;
+      background: rgba(30, 144, 255, 0.16); border: 1px solid rgba(30, 144, 255, 0.35);
+      padding: 1px 5px; border-radius: 5px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums;
     }
-
     .brand-sub {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--text-dim);
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 10px; font-weight: 700; color: var(--text-dim);
+      display: flex; align-items: center; gap: 4px; margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--blue);
-      box-shadow: 0 0 8px var(--blue);
-      flex-shrink: 0;
-    }
-    .live-dot.connected {
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-      animation: pulseDot 1.6s infinite;
-    }
-    .live-dot.connecting {
-      background: var(--yellow);
-      box-shadow: 0 0 8px var(--yellow);
-      animation: pulseDot 0.7s infinite;
-    }
-    .live-dot.demo {
-      background: var(--blue);
-      box-shadow: 0 0 8px var(--blue);
-    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--red); }
+    .live-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulseDot 1.6s infinite; }
+    .live-dot.connecting { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); animation: pulseDot 0.7s infinite; }
+    .live-dot.error { background: var(--red); box-shadow: 0 0 8px var(--red); }
 
     @keyframes pulseDot {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.4; transform: scale(0.8); }
     }
 
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
+    .conn-btn {
+      background: transparent; border: none; padding: 0; margin: 0;
+      color: inherit; font: inherit; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
     }
 
+    .topbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
     .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-panel);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      font-size: 15px;
-      cursor: pointer;
-      transition: transform 0.12s;
+      width: 34px; height: 34px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-panel);
+      color: var(--text); display: grid; place-items: center; font-size: 15px; cursor: pointer;
     }
-    .icon-btn:active { transform: scale(0.92); }
     .icon-btn.muted { color: var(--text-muted); border-color: rgba(255, 42, 75, 0.35); }
 
     .perm-badge {
-      padding: 5px 8px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 900;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text-dim);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      white-space: nowrap;
+      padding: 5px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 900;
+      border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-dim);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
     }
     .perm-badge.host {
       background: linear-gradient(135deg, rgba(255, 209, 59, 0.24), rgba(255, 159, 26, 0.18));
-      border-color: rgba(255, 209, 59, 0.65);
-      color: var(--yellow);
+      border-color: rgba(255, 209, 59, 0.65); color: var(--yellow);
     }
     .perm-badge.player {
-      background: rgba(30, 144, 255, 0.14);
-      border-color: rgba(30, 144, 255, 0.45);
-      color: #8cc9ff;
+      background: rgba(30, 144, 255, 0.14); border-color: rgba(30, 144, 255, 0.45); color: #8cc9ff;
     }
 
-    /* Main Scroll / View Area */
-    .views {
-      position: relative;
-      flex: 1;
-      overflow: hidden;
-      min-height: 0;
-    }
-
+    /* Main Views */
+    .views { position: relative; flex: 1; overflow: hidden; min-height: 0; }
     .view {
-      position: absolute;
-      inset: 0;
-      overflow-y: auto;
-      overflow-x: hidden;
-      padding: 13px 13px 18px;
-      display: none;
-      -webkit-overflow-scrolling: touch;
+      position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+      padding: 13px 13px 18px; display: none; -webkit-overflow-scrolling: touch;
     }
     .view.active { display: block; }
-
-    .view.map-view {
-      padding: 0;
-      overflow: hidden;
-      display: none;
-      flex-direction: column;
-    }
+    .view.map-view { padding: 0; overflow: hidden; display: none; flex-direction: column; }
     .view.map-view.active { display: flex; }
 
-    /* Host Status Strip */
+    /* Host Bar */
     .host-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
-      border-radius: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: 14px;
       background: linear-gradient(135deg, rgba(255, 209, 59, 0.12), rgba(255, 159, 26, 0.06));
-      border: 1px solid rgba(255, 209, 59, 0.35);
-      margin-bottom: 11px;
+      border: 1px solid rgba(255, 209, 59, 0.35); margin-bottom: 11px;
     }
-    .host-bar.locked-view {
-      background: rgba(19, 27, 44, 0.9);
-      border-color: var(--border);
-    }
+    .host-bar.locked-view { background: rgba(19, 27, 44, 0.9); border-color: var(--border); }
     .host-bar-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .host-bar-title { font-size: 12px; font-weight: 900; color: var(--yellow); }
     .host-bar.locked-view .host-bar-title { color: var(--text-dim); }
@@ -294,335 +180,229 @@
     .host-bar-actions { display: flex; gap: 5px; flex-shrink: 0; }
 
     .mini-action-btn {
-      padding: 6px 9px;
-      border-radius: 9px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text);
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-      white-space: nowrap;
+      padding: 6px 9px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--bg-card);
+      color: var(--text); font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
-    .mini-action-btn.lock-on {
-      background: rgba(255, 42, 75, 0.18);
-      border-color: rgba(255, 42, 75, 0.55);
-      color: #ff7e92;
-    }
-    .mini-action-btn.lock-off {
-      background: rgba(0, 230, 118, 0.14);
-      border-color: rgba(0, 230, 118, 0.45);
-      color: var(--green);
-    }
-    .mini-action-btn.pin-btn {
-      background: rgba(255, 209, 59, 0.16);
-      border-color: rgba(255, 209, 59, 0.5);
-      color: var(--yellow);
-    }
+    .mini-action-btn.lock-on { background: rgba(255, 42, 75, 0.18); border-color: rgba(255, 42, 75, 0.55); color: #ff7e92; }
+    .mini-action-btn.lock-off { background: rgba(0, 230, 118, 0.14); border-color: rgba(0, 230, 118, 0.45); color: var(--green); }
+    .mini-action-btn.pin-btn { background: rgba(255, 209, 59, 0.16); border-color: rgba(255, 209, 59, 0.5); color: var(--yellow); }
 
-    /* Lobby / Config Cards */
+    /* Cards & Controls */
     .hero-banner {
-      border-radius: var(--radius-lg);
-      padding: 16px 15px;
+      border-radius: var(--radius-lg); padding: 16px 15px;
       background:
         radial-gradient(circle at 88% 20%, rgba(255, 42, 75, 0.28), transparent 46%),
         radial-gradient(circle at 12% 85%, rgba(30, 144, 255, 0.26), transparent 50%),
         linear-gradient(160deg, #121a2d 0%, #0b101b 100%);
-      border: 1px solid var(--border-strong);
-      margin-bottom: 12px;
+      border: 1px solid var(--border-strong); margin-bottom: 12px;
     }
-
-    .hero-kicker {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: var(--green);
-      letter-spacing: 0.06em;
-      margin-bottom: 6px;
-    }
+    .hero-kicker { font-size: 10.5px; font-weight: 800; color: var(--green); letter-spacing: 0.06em; margin-bottom: 6px; }
     .hero-title { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.14; }
     .hero-title .accent-run { color: var(--yellow); }
     .hero-title .accent-seek { color: var(--red); }
     .hero-desc { margin: 7px 0 0; font-size: 12px; line-height: 1.48; color: var(--text-dim); }
-
-    .card {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .card-title {
-      margin: 0 0 11px;
-      font-size: 13px;
-      font-weight: 900;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .card-title span.tag {
-      font-size: 10px;
-      font-weight: 800;
-      color: var(--text-dim);
-      background: var(--bg-card-2);
-      padding: 3px 7px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-    }
-    .card-title span.tag.host-tag {
-      color: var(--yellow);
-      border-color: rgba(255, 209, 59, 0.45);
-      background: rgba(255, 209, 59, 0.1);
-    }
-
-    .control-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      gap: 10px;
-    }
-    .control-row:last-child { border-bottom: none; padding-bottom: 2px; }
-    .control-label { display: flex; flex-direction: column; gap: 2px; }
-    .control-label strong { font-size: 13px; font-weight: 800; }
-    .control-label small { font-size: 11px; color: var(--text-dim); }
-
-    .stepper {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 3px;
-    }
-    .step-btn {
-      width: 30px;
-      height: 30px;
-      border: none;
-      border-radius: 9px;
-      background: var(--bg-card-2);
-      color: var(--text);
-      font-size: 17px;
-      font-weight: 900;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-    }
-    .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .step-val { min-width: 32px; text-align: center; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
-
-    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .chip {
-      flex: 1 1 auto;
-      min-width: 58px;
-      padding: 8px 10px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-dim);
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      text-align: center;
-    }
-    .chip:disabled { opacity: 0.42; cursor: not-allowed; }
-    .chip.active { background: rgba(30, 144, 255, 0.2); border-color: var(--blue); color: #fff; }
-    .chip.active-red { background: rgba(255, 42, 75, 0.2); border-color: var(--red); color: #fff; }
-
-    .btn-primary {
-      width: 100%;
-      padding: 14px 16px;
-      border: none;
-      border-radius: 15px;
-      background: linear-gradient(135deg, #1e90ff 0%, #0066ff 100%);
-      color: #fff;
-      font-size: 15.5px;
-      font-weight: 900;
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(30, 144, 255, 0.35);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .btn-primary:active { transform: scale(0.97); }
-    .btn-primary:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
-
-    .btn-danger {
-      width: 100%;
-      padding: 11px 14px;
-      border: 1px solid rgba(255, 42, 75, 0.55);
-      border-radius: 13px;
-      background: rgba(255, 42, 75, 0.14);
-      color: #ff7e92;
-      font-size: 13px;
-      font-weight: 900;
-      cursor: pointer;
-    }
-
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
-    .btn-demo {
-      padding: 11px 10px;
-      border-radius: 13px;
-      font-size: 12px;
-      font-weight: 900;
-      cursor: pointer;
-      border: 1px solid transparent;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-    }
-    .btn-demo.run { background: rgba(255, 159, 26, 0.14); border-color: rgba(255, 159, 26, 0.5); color: var(--yellow); }
-    .btn-demo.seek { background: rgba(255, 42, 75, 0.14); border-color: rgba(255, 42, 75, 0.55); color: #ff6b81; }
 
     .summary-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
     .summary-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 9px 7px; text-align: center; }
     .summary-box .num { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
     .summary-box .lbl { font-size: 10px; font-weight: 700; color: var(--text-dim); margin-top: 3px; }
 
+    .card {
+      background: var(--bg-panel); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 14px; margin-bottom: 12px;
+    }
+    .card-title {
+      margin: 0 0 11px; font-size: 13px; font-weight: 900; color: var(--text);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-title span.tag {
+      font-size: 10px; font-weight: 800; color: var(--text-dim);
+      background: var(--bg-card-2); padding: 3px 7px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .card-title span.tag.host-tag { color: var(--yellow); border-color: rgba(255, 209, 59, 0.45); background: rgba(255, 209, 59, 0.1); }
+
+    .control-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); gap: 10px;
+    }
+    .control-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .control-label { display: flex; flex-direction: column; gap: 2px; }
+    .control-label strong { font-size: 13px; font-weight: 800; }
+    .control-label small { font-size: 11px; color: var(--text-dim); }
+
+    .stepper { display: flex; align-items: center; gap: 6px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 3px; }
+    .step-btn { width: 30px; height: 30px; border: none; border-radius: 9px; background: var(--bg-card-2); color: var(--text); font-size: 17px; font-weight: 900; cursor: pointer; display: grid; place-items: center; }
+    .step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .step-val { min-width: 32px; text-align: center; font-weight: 900; font-size: 15px; font-variant-numeric: tabular-nums; }
+
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip { flex: 1 1 auto; min-width: 58px; padding: 8px 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-dim); font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; }
+    .chip:disabled { opacity: 0.42; cursor: not-allowed; }
+    .chip.active { background: rgba(30, 144, 255, 0.2); border-color: var(--blue); color: #fff; }
+    .chip.active-red { background: rgba(255, 42, 75, 0.2); border-color: var(--red); color: #fff; }
+
+    .btn-primary {
+      width: 100%; padding: 14px 16px; border: none; border-radius: 15px;
+      background: linear-gradient(135deg, #1e90ff 0%, #0066ff 100%);
+      color: #fff; font-size: 15.5px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(30, 144, 255, 0.35);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+    .btn-danger { width: 100%; padding: 11px 14px; border: 1px solid rgba(255, 42, 75, 0.55); border-radius: 13px; background: rgba(255, 42, 75, 0.14); color: #ff7e92; font-size: 13px; font-weight: 900; cursor: pointer; }
+    .btn-sec { padding: 11px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .btn-sec:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+
     .readonly-notice {
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px dashed rgba(147, 160, 186, 0.35);
-      background: rgba(15, 21, 34, 0.65);
-      color: var(--text-dim);
-      font-size: 11.5px;
-      line-height: 1.45;
-      margin-bottom: 11px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(147, 160, 186, 0.35);
+      background: rgba(15, 21, 34, 0.65); color: var(--text-dim); font-size: 11.5px;
+      line-height: 1.45; margin-bottom: 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
 
-    /* Map View */
-    .map-stage { position: relative; flex: 1; width: 100%; min-height: 290px; background: #060910; overflow: hidden; }
-    #tacticalCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+    /* Real Leaflet Map View */
+    .map-stage { position: relative; flex: 1; width: 100%; min-height: 300px; background: #0a0e16; overflow: hidden; }
+    #leafletMap { width: 100%; height: 100%; z-index: 1; background: #0a0e16; }
 
-    .map-hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; pointer-events: none; z-index: 6; }
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(8, 12, 20, 0.72) !important;
+      color: rgba(200, 212, 235, 0.75) !important;
+    }
+    .leaflet-control-attribution a { color: #8cc9ff !important; }
+    .leaflet-control-zoom a {
+      background: rgba(10, 14, 24, 0.9) !important;
+      color: #fff !important;
+      border-color: rgba(255, 255, 255, 0.16) !important;
+    }
+
+    /* Custom Leaflet Player Markers */
+    .scram-marker {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -50%);
+    }
+    .scram-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
+    }
+    .scram-dot.me { background: var(--blue); box-shadow: 0 0 16px rgba(30, 144, 255, 0.95); }
+    .scram-dot.run { background: var(--orange); box-shadow: 0 0 14px rgba(255, 159, 26, 0.9); }
+    .scram-dot.seek { background: var(--red); box-shadow: 0 0 16px rgba(255, 42, 75, 0.95); }
+    .scram-dot.caught { background: #5d6b87; border-color: #93a0ba; opacity: 0.75; }
+    .scram-dot.ping-pulse {
+      background: var(--red);
+      box-shadow: 0 0 22px rgba(255, 42, 75, 1);
+      animation: markerPing 0.7s ease-out infinite;
+    }
+    @keyframes markerPing {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 42, 75, 0.85); }
+      70% { transform: scale(1.25); box-shadow: 0 0 0 18px rgba(255, 42, 75, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 42, 75, 0); }
+    }
+    .scram-label {
+      margin-top: 2px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(8, 12, 20, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .map-hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; pointer-events: none; z-index: 450; }
     .hud-timer-box {
-      flex: 1;
-      background: rgba(8, 12, 20, 0.86);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      padding: 8px 11px;
-      pointer-events: auto;
+      flex: 1; background: rgba(8, 12, 20, 0.88);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-strong); border-radius: 14px; padding: 8px 11px; pointer-events: auto;
     }
     .hud-timer-box.ping-box { border-color: rgba(255, 42, 75, 0.55); box-shadow: 0 0 16px rgba(255, 42, 75, 0.16); }
     .hud-label { font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--text-dim); display: flex; align-items: center; justify-content: space-between; }
-    .hud-time { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
+    .hud-time { font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 2px; }
     .hud-time.danger { color: var(--red); text-shadow: 0 0 12px var(--red-glow); }
 
-    .map-status-chips { position: absolute; top: 72px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; z-index: 6; }
+    .map-status-chips { position: absolute; top: 70px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; z-index: 450; }
     .mini-badge {
-      pointer-events: auto;
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: rgba(8, 12, 20, 0.84);
-      border: 1px solid var(--border);
-      font-size: 10.5px;
-      font-weight: 800;
-      color: var(--text-dim);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      pointer-events: auto; padding: 5px 8px; border-radius: 999px;
+      background: rgba(8, 12, 20, 0.88); border: 1px solid var(--border-strong);
+      font-size: 10.5px; font-weight: 800; color: var(--text-dim);
+      display: inline-flex; align-items: center; gap: 4px;
     }
-    .mini-badge.on { border-color: var(--green); color: var(--green); background: rgba(0, 230, 118, 0.12); }
-    .mini-badge.warn { border-color: var(--red); color: #ff6b81; background: rgba(255, 42, 75, 0.16); }
+    .mini-badge.on { border-color: var(--green); color: var(--green); background: rgba(0, 230, 118, 0.14); }
+    .mini-badge.warn { border-color: var(--red); color: #ff6b81; background: rgba(255, 42, 75, 0.18); }
     .mini-badge.blue { border-color: var(--blue); color: #6bc1ff; background: rgba(30, 144, 255, 0.16); }
+    .mini-badge.theme-btn { cursor: pointer; color: #fff; }
+
+    .gps-notice {
+      position: absolute; left: 10px; right: 10px; bottom: 22px;
+      background: rgba(12, 18, 30, 0.94); border: 1px solid rgba(255, 209, 59, 0.55);
+      border-radius: 14px; padding: 9px 11px; z-index: 460;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: #ffe799; line-height: 1.4;
+    }
+    .gps-notice.hidden { display: none; }
 
     .oob-overlay {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      border: 5px solid var(--red);
-      box-shadow: inset 0 0 70px rgba(255, 42, 75, 0.65);
+      position: absolute; inset: 0; pointer-events: none;
+      border: 5px solid var(--red); box-shadow: inset 0 0 70px rgba(255, 42, 75, 0.65);
       background: rgba(255, 20, 50, 0.14);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 8;
-      animation: oobPulse 0.7s infinite alternate;
+      display: none; align-items: center; justify-content: center;
+      z-index: 470; animation: oobPulse 0.7s infinite alternate;
     }
     .oob-overlay.show { display: flex; }
     @keyframes oobPulse { from { opacity: 0.78; } to { opacity: 1; } }
-
     .oob-card {
-      background: rgba(20, 4, 10, 0.94);
-      border: 2px solid var(--red);
-      border-radius: 18px;
-      padding: 14px 20px;
-      text-align: center;
+      background: rgba(20, 4, 10, 0.94); border: 2px solid var(--red);
+      border-radius: 18px; padding: 14px 20px; text-align: center;
       box-shadow: 0 0 36px rgba(255, 42, 75, 0.65);
-      pointer-events: auto;
     }
     .oob-card h3 { margin: 0; font-size: 20px; font-weight: 900; color: var(--red); }
-    .oob-card p { margin: 5px 0 10px; font-size: 12px; color: #ffd5dc; }
-    .oob-return-btn { padding: 8px 14px; border-radius: 10px; border: none; background: var(--red); color: #fff; font-weight: 900; font-size: 12px; cursor: pointer; }
+    .oob-card p { margin: 5px 0 0; font-size: 12px; color: #ffd5dc; line-height: 1.4; }
 
     .map-controls {
-      background: rgba(10, 14, 24, 0.98);
-      border-top: 1px solid var(--border);
-      padding: 10px 12px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      flex-shrink: 0;
-      z-index: 7;
+      background: rgba(10, 14, 24, 0.98); border-top: 1px solid var(--border);
+      padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px;
+      flex-shrink: 0; z-index: 10;
     }
-    .map-action-bar { display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px; }
+    .map-action-bar { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
     .btn-ping {
-      padding: 13px 12px;
-      border: none;
-      border-radius: 14px;
+      padding: 12px 10px; border: none; border-radius: 14px;
       background: linear-gradient(135deg, #ff2a4b 0%, #c80828 100%);
-      color: #fff;
-      font-size: 14.5px;
-      font-weight: 900;
-      cursor: pointer;
+      color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
       box-shadow: 0 6px 20px rgba(255, 42, 75, 0.42);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-ping:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
     .btn-gps {
-      padding: 13px 8px;
-      border-radius: 14px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
+      padding: 12px 8px; border-radius: 14px;
+      border: 1px solid var(--border-strong); background: var(--bg-card);
+      color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 5px;
     }
     .btn-gps.active { border-color: var(--green); color: var(--green); background: rgba(0, 230, 118, 0.12); }
 
-    .map-subcontrols { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .toggle-cluster { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
-    .ctrl-pill { padding: 7px 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-dim); font-size: 11px; font-weight: 800; cursor: pointer; }
+    .radius-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: var(--text-dim); font-weight: 800;
+    }
+    .radius-row input[type="range"] { flex: 1; accent-color: var(--red); }
+
+    .map-subcontrols { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .ctrl-pill {
+      padding: 6px 9px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-dim); font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
     .ctrl-pill:disabled { opacity: 0.42; cursor: not-allowed; }
     .ctrl-pill.on { border-color: var(--blue); color: #8cc9ff; background: rgba(30, 144, 255, 0.16); }
-    .ctrl-pill.warn { border-color: rgba(255, 42, 75, 0.55); color: #ff7e92; background: rgba(255, 42, 75, 0.12); }
-
-    .dpad { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 28px); gap: 3px; flex-shrink: 0; }
-    .dpad button { border: 1px solid var(--border); border-radius: 7px; background: var(--bg-card-2); color: var(--text); font-size: 12px; font-weight: 900; cursor: pointer; padding: 0; display: grid; place-items: center; }
-    .dpad .up { grid-column: 2; grid-row: 1; }
-    .dpad .left { grid-column: 1; grid-row: 2; }
-    .dpad .down { grid-column: 2; grid-row: 2; }
-    .dpad .right { grid-column: 3; grid-row: 2; }
 
     /* Roster View */
     .roster-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
@@ -666,8 +446,6 @@
     .p-action.locked { background: transparent; border-color: var(--border); color: var(--text-muted); cursor: default; }
 
     .match-ctrl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .btn-sec { padding: 11px 10px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); font-size: 12.5px; font-weight: 800; cursor: pointer; }
-    .btn-sec:disabled { opacity: 0.42; cursor: not-allowed; }
 
     /* Guide View */
     .guide-step { display: flex; gap: 11px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
@@ -676,50 +454,38 @@
     .guide-step h4 { margin: 0 0 3px; font-size: 13px; font-weight: 900; }
     .guide-step p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 
-    .arch-flow { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 10px 0 4px; }
-    .arch-box { flex: 1; background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 12px; padding: 9px 6px; text-align: center; font-size: 10.5px; font-weight: 800; line-height: 1.3; }
-    .arch-box span { display: block; font-size: 16px; margin-bottom: 3px; }
-    .arch-arrow { color: var(--green); font-weight: 900; font-size: 14px; flex-shrink: 0; }
-
     /* Bottom Navigation */
     .bottom-nav {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       padding: 6px 8px calc(8px + var(--safe-bottom));
-      background: rgba(8, 11, 18, 0.96);
-      border-top: 1px solid var(--border);
-      z-index: 20;
-      flex-shrink: 0;
+      background: rgba(8, 11, 18, 0.96); border-top: 1px solid var(--border);
+      z-index: 20; flex-shrink: 0;
     }
-    .nav-btn { background: transparent; border: none; color: var(--text-muted); padding: 6px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+    .nav-btn {
+      background: transparent; border: none; color: var(--text-muted);
+      padding: 6px 4px; border-radius: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
     .nav-btn .ico { font-size: 19px; line-height: 1; }
     .nav-btn.active { color: #fff; background: rgba(30, 144, 255, 0.14); }
 
     /* Overlays */
     .overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 50;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px 18px;
-      background: rgba(3, 6, 12, 0.96);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      overflow-y: auto;
+      position: absolute; inset: 0; z-index: 1000;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px 18px; background: rgba(3, 6, 12, 0.96);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow-y: auto;
     }
     .overlay.show { display: flex; }
 
     .gate-overlay {
-      z-index: 65;
+      z-index: 1100;
       background:
         radial-gradient(circle at 80% 12%, rgba(255, 42, 75, 0.22), transparent 44%),
         radial-gradient(circle at 18% 85%, rgba(0, 230, 118, 0.16), transparent 46%),
         rgba(4, 7, 13, 0.99);
-      justify-content: flex-start;
-      padding-top: calc(22px + var(--safe-top));
+      justify-content: flex-start; padding-top: calc(24px + var(--safe-top));
     }
     .gate-inner { width: 100%; max-width: 380px; margin: auto 0; }
     .gate-logo { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
@@ -727,22 +493,11 @@
     .gate-logo h1 { margin: 0; font-size: 32px; font-weight: 900; letter-spacing: 0.08em; }
     .gate-sub { text-align: center; font-size: 12px; color: var(--text-dim); margin: 0 0 14px; line-height: 1.45; }
 
-    .rt-pill-center {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 14px;
-    }
+    .rt-pill-center { display: flex; justify-content: center; margin-bottom: 14px; }
     .rt-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      background: rgba(15, 21, 34, 0.9);
-      border: 1px solid var(--border-strong);
-      color: var(--text-dim);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(15, 21, 34, 0.9); border: 1px solid var(--border-strong); color: var(--text-dim);
     }
 
     .gate-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--bg-panel); border: 1px solid var(--border); padding: 5px; border-radius: 14px; margin-bottom: 13px; }
@@ -755,19 +510,18 @@
     .field:last-child { margin-bottom: 0; }
     .field label { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; color: var(--text-dim); margin-bottom: 6px; }
     .input-box { width: 100%; padding: 12px 13px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-app); color: var(--text); font-size: 15px; font-weight: 800; outline: none; }
-    .input-box:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.18); }
     .input-box.code-input { text-align: center; font-size: 26px; letter-spacing: 0.35em; font-variant-numeric: tabular-nums; padding-left: 20px; }
 
     .code-gen-row { display: flex; align-items: center; gap: 8px; }
     .code-display { flex: 1; text-align: center; padding: 12px 10px; border-radius: 12px; background: rgba(30, 144, 255, 0.12); border: 1px solid rgba(30, 144, 255, 0.45); font-size: 28px; font-weight: 900; letter-spacing: 0.28em; color: #8cc9ff; font-variant-numeric: tabular-nums; }
     .btn-regen { width: 48px; height: 54px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); font-size: 20px; cursor: pointer; flex-shrink: 0; }
 
-    .gate-error { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 42, 75, 0.16); border: 1px solid rgba(255, 42, 75, 0.55); color: #ff8c9e; font-size: 12px; font-weight: 800; display: none; text-align: center; }
+    .gate-error { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: rgba(255, 42, 75, 0.16); border: 1px solid rgba(255, 42, 75, 0.55); color: #ff8c9e; font-size: 12px; font-weight: 800; display: none; text-align: center; line-height: 1.4; }
     .gate-error.show { display: block; animation: errShake 0.3s ease-in-out; }
     .gate-wait { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(30, 144, 255, 0.14); border: 1px solid rgba(30, 144, 255, 0.45); color: #9ed4ff; font-size: 12px; font-weight: 800; display: none; text-align: center; line-height: 1.4; }
     .gate-wait.show { display: block; }
     @keyframes errShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-    .gate-note { font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.45; margin-top: 10px; }
+    .gate-note { font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.48; margin-top: 10px; }
 
     .pin-modal-box { width: 100%; max-width: 310px; background: var(--bg-panel); border: 1px solid rgba(255, 209, 59, 0.45); border-radius: 22px; padding: 20px 18px; text-align: center; }
 
@@ -777,25 +531,23 @@
     .flip-card.flipped { transform: rotateY(180deg); }
     .flip-card.shake { animation: cardShake 0.45s ease-in-out infinite; }
     @keyframes cardShake { 0%, 100% { transform: rotateZ(0deg) scale(1); } 25% { transform: rotateZ(-2.5deg) scale(1.02); } 75% { transform: rotateZ(2.5deg) scale(1.02); } }
-
     .card-face { position: absolute; inset: 0; border-radius: 28px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 18px; text-align: center; border: 3px solid rgba(255, 255, 255, 0.2); }
-    .card-front { background: radial-gradient(circle at 50% 35%, rgba(80, 185, 255, 0.45), transparent 62%), linear-gradient(160deg, #0c4ea3 0%, #07204d 55%, #040d21 100%); border-color: #36a4ff; box-shadow: 0 0 50px rgba(30, 144, 255, 0.55); }
-    .q-mark { font-size: 132px; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 0 35px rgba(100, 200, 255, 0.95); }
+    .card-front { background: radial-gradient(circle at 50% 35%, rgba(80, 185, 255, 0.45), transparent 62%), linear-gradient(160deg, #0c4ea3 0%, #07204d 55%, #040d21 100%); border-color: #36a4ff; }
+    .q-mark { font-size: 132px; font-weight: 900; color: #fff; line-height: 1; }
     .card-back { transform: rotateY(180deg); }
-    .card-back.run { background: radial-gradient(circle at 50% 30%, rgba(255, 232, 102, 0.5), transparent 58%), linear-gradient(160deg, #ff9f1a 0%, #e06100 58%, #6e2600 100%); border-color: #ffe066; }
-    .card-back.seek { background: radial-gradient(circle at 50% 30%, rgba(255, 102, 128, 0.45), transparent 58%), linear-gradient(160deg, #ff2a4b 0%, #a80625 58%, #470010 100%); border-color: #ff6b81; }
+    .card-back.run { background: linear-gradient(160deg, #ff9f1a 0%, #e06100 58%, #6e2600 100%); border-color: #ffe066; }
+    .card-back.seek { background: linear-gradient(160deg, #ff2a4b 0%, #a80625 58%, #470010 100%); border-color: #ff6b81; }
     .role-big-en { font-size: 62px; font-weight: 900; line-height: 1; margin: 10px 0 4px; }
     .role-big-ko { font-size: 24px; font-weight: 900; margin-bottom: 14px; }
     .role-emoji { font-size: 56px; line-height: 1; }
     .role-mission { font-size: 13px; line-height: 1.48; font-weight: 700; color: rgba(255, 255, 255, 0.94); background: rgba(0, 0, 0, 0.26); padding: 10px 12px; border-radius: 14px; }
     .reveal-hint { font-size: 13px; font-weight: 800; color: var(--text-dim); margin-bottom: 14px; text-align: center; }
-    .countdown-giant { font-size: 76px; font-weight: 900; line-height: 1; color: var(--yellow); text-shadow: 0 0 35px rgba(255, 209, 59, 0.75); display: none; margin: 6px 0 12px; }
-    .countdown-giant.show { display: block; animation: popCount 0.55s ease-out; }
-    @keyframes popCount { 0% { transform: scale(1.65); opacity: 0.2; } 100% { transform: scale(1); opacity: 1; } }
+    .countdown-giant { font-size: 76px; font-weight: 900; line-height: 1; color: var(--yellow); display: none; margin: 6px 0 12px; }
+    .countdown-giant.show { display: block; }
     .reveal-actions { display: flex; gap: 10px; width: 100%; max-width: 280px; }
 
     /* Ping Flash */
-    .ping-flash-overlay { position: absolute; inset: 0; z-index: 60; pointer-events: none; display: none; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, rgba(255, 30, 60, 0.88) 0%, rgba(160, 0, 26, 0.85) 60%, rgba(25, 0, 6, 0.9) 100%); }
+    .ping-flash-overlay { position: absolute; inset: 0; z-index: 1050; pointer-events: none; display: none; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, rgba(255, 30, 60, 0.88) 0%, rgba(160, 0, 26, 0.85) 60%, rgba(25, 0, 6, 0.9) 100%); }
     .ping-flash-overlay.show { display: flex; animation: pingFlash 0.42s ease-in-out 4; }
     @keyframes pingFlash { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0.15; } }
     .ping-word { font-size: 86px; font-weight: 900; color: #fff; text-shadow: 0 0 40px rgba(255, 255, 255, 0.9), 0 0 80px rgba(255, 0, 40, 1); }
@@ -808,22 +560,12 @@
     .winner-desc { margin: 0 0 18px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
 
     .toast {
-      position: absolute;
-      left: 50%;
-      bottom: 76px;
+      position: absolute; left: 50%; bottom: 76px;
       transform: translateX(-50%) translateY(16px);
-      background: rgba(15, 22, 36, 0.96);
-      border: 1px solid var(--border-strong);
-      color: #fff;
-      padding: 9px 15px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      white-space: nowrap;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      z-index: 80;
+      background: rgba(15, 22, 36, 0.96); border: 1px solid var(--border-strong);
+      color: #fff; padding: 9px 15px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; white-space: nowrap;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 1200;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
@@ -837,31 +579,33 @@
         <div class="brand-text">
           <div class="brand-title">
             <span>SCRAM</span>
-            <span class="room-code-mini" id="headerRoomCode">4829</span>
+            <span class="room-code-mini" id="headerRoomCode">----</span>
           </div>
           <div class="brand-sub">
-            <span class="live-dot demo" id="rtDot"></span>
-            <span id="rtStatusText">데모 모드</span>
+            <button class="conn-btn" id="btnReconnect" title="연결 상태 / 재연결">
+              <span class="live-dot error" id="rtDot"></span>
+              <span id="rtStatusText">연결 대기</span>
+            </button>
             <span>·</span>
-            <span id="headerRoleText">도망자 RUN</span>
+            <span id="headerRoleText">대기 중</span>
           </div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="perm-badge host" id="btnPermBadge" title="권한 상태 / 관리자 PIN 입력">👑 방장</button>
+        <button class="perm-badge player" id="btnPermBadge" title="권한 상태 / 관리자 PIN 입력">🙋 참가자</button>
         <button class="icon-btn" id="btnMute" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
-        <button class="icon-btn" id="btnLeaveRoom" title="입장 화면으로" aria-label="방 나가기">🚪</button>
+        <button class="icon-btn" id="btnLeaveRoom" title="방 나가기" aria-label="방 나가기">🚪</button>
       </div>
     </header>
 
     <!-- Views -->
     <main class="views">
-      <!-- 1. Lobby / Role Setup -->
+      <!-- 1. Lobby / Match Settings -->
       <section class="view active" id="view-lobby">
         <div class="host-bar" id="lobbyHostBar">
           <div class="host-bar-left">
-            <div class="host-bar-title" id="lobbyHostTitle">👑 방장 제어판 활성화</div>
-            <div class="host-bar-sub" id="lobbyHostSub">방 코드 4829 · PIN 1234 · 입장 열림</div>
+            <div class="host-bar-title" id="lobbyHostTitle">👑 방장 제어판</div>
+            <div class="host-bar-sub" id="lobbyHostSub">방 코드 ---- · 입장 열림</div>
           </div>
           <div class="host-bar-actions">
             <button class="mini-action-btn lock-off" id="btnLockRoomQuick">🔓 열림</button>
@@ -870,25 +614,25 @@
         </div>
 
         <div class="hero-banner">
-          <div class="hero-kicker" id="heroKicker">● SUPABASE REALTIME SYNC READY</div>
+          <div class="hero-kicker">● SUPABASE REALTIME + OPENSTREETMAP LIVE</div>
           <h2 class="hero-title">
             야외 술래잡기<br />
             <span class="accent-run">RUN</span> vs <span class="accent-seek">SEEK</span>
           </h2>
           <p class="hero-desc">
-            같은 방 코드로 여러 대의 휴대폰이 실시간 연결됩니다. 역할 배정, GPS 좌표, Ping! 경보, 생존 상태가 즉시 동기화됩니다.
+            같은 방 코드로 접속한 실제 휴대폰과 실제 지도 위 GPS 위치만 실시간으로 표시됩니다.
           </p>
           <div class="summary-strip">
             <div class="summary-box">
-              <div class="num" id="sumTotal">6명</div>
-              <div class="lbl">총 참가자</div>
+              <div class="num" id="sumTotal">0명</div>
+              <div class="lbl">접속 참가자</div>
             </div>
             <div class="summary-box">
-              <div class="num" style="color: var(--yellow);" id="sumRunners">5명</div>
+              <div class="num" style="color: var(--yellow);" id="sumRunners">0명</div>
               <div class="lbl">도망자 (RUN)</div>
             </div>
             <div class="summary-box">
-              <div class="num" style="color: var(--red);" id="sumSeekers">1명</div>
+              <div class="num" style="color: var(--red);" id="sumSeekers">0명</div>
               <div class="lbl">술래 (SEEK)</div>
             </div>
           </div>
@@ -907,20 +651,8 @@
 
           <div class="control-row">
             <div class="control-label">
-              <strong>총 인원 (데모 봇 포함)</strong>
-              <small>실제 참가자 접속 시 자동으로 늘어납니다</small>
-            </div>
-            <div class="stepper">
-              <button class="step-btn host-only" id="btnTotalMinus" aria-label="총 인원 감소">−</button>
-              <span class="step-val" id="valTotal">6</span>
-              <button class="step-btn host-only" id="btnTotalPlus" aria-label="총 인원 증가">+</button>
-            </div>
-          </div>
-
-          <div class="control-row">
-            <div class="control-label">
               <strong>술래 인원</strong>
-              <small>도망자보다 적게 배정</small>
+              <small>접속한 실제 인원보다 적게 배정됩니다</small>
             </div>
             <div class="stepper">
               <button class="step-btn host-only" id="btnSeekerMinus" aria-label="술래 인원 감소">−</button>
@@ -932,11 +664,11 @@
           <div class="control-row" style="flex-direction: column; align-items: stretch;">
             <div class="control-label">
               <strong>라운드 제한 시간</strong>
-              <small>빠른 테스트는 2분 데모를 권장합니다</small>
+              <small>매치 시작 시 전원 동일한 타이머로 동기화</small>
             </div>
             <div class="chip-group" id="durationChips">
-              <button class="chip active host-only" data-sec="120">2분 데모</button>
-              <button class="chip host-only" data-sec="900">15분</button>
+              <button class="chip host-only" data-sec="120">2분</button>
+              <button class="chip active host-only" data-sec="900">15분</button>
               <button class="chip host-only" data-sec="1800">30분</button>
               <button class="chip host-only" data-sec="3600">60분</button>
             </div>
@@ -945,11 +677,11 @@
           <div class="control-row" style="flex-direction: column; align-items: stretch;">
             <div class="control-label">
               <strong>자동 Ping! 알림 주기</strong>
-              <small>전원 휴대폰에 동시에 빨간 경고 발동</small>
+              <small>전원 휴대폰에 동시에 빨간 경보 발동</small>
             </div>
             <div class="chip-group" id="pingChips">
-              <button class="chip active-red host-only" data-sec="30">30초</button>
-              <button class="chip host-only" data-sec="120">2분</button>
+              <button class="chip host-only" data-sec="30">30초</button>
+              <button class="chip active-red host-only" data-sec="120">2분</button>
               <button class="chip host-only" data-sec="300">5분</button>
             </div>
           </div>
@@ -960,50 +692,50 @@
           <span>역할 랜덤 배정 & 실시간 시작</span>
         </button>
 
-        <div class="btn-row">
-          <button class="btn-demo run" id="btnDemoRun">🏃 도망자(RUN) 미리보기</button>
-          <button class="btn-demo seek" id="btnDemoSeek">👁️ 술래(SEEK) 미리보기</button>
-        </div>
-
         <div style="margin-top: 10px;" id="hostEndMatchWrap">
           <button class="btn-danger host-only" id="btnForceEndMatch">⛔ 진행 중인 매치 강제 종료</button>
         </div>
       </section>
 
-      <!-- 2. Live Map / Zone View -->
+      <!-- 2. Real Leaflet Map View -->
       <section class="view map-view" id="view-map">
         <div class="map-stage">
-          <canvas id="tacticalCanvas"></canvas>
+          <div id="leafletMap"></div>
 
           <div class="map-hud-top">
             <div class="hud-timer-box">
               <div class="hud-label">
                 <span>ROUND TIMER</span>
-                <span id="hudMatchState">진행 중</span>
+                <span id="hudMatchState">대기</span>
               </div>
-              <div class="hud-time" id="hudRoundTime">02:00</div>
+              <div class="hud-time" id="hudRoundTime">15:00</div>
             </div>
             <div class="hud-timer-box ping-box">
               <div class="hud-label">
                 <span style="color: #ff6b81;">NEXT PING!</span>
                 <span id="hudPingActiveTag">대기</span>
               </div>
-              <div class="hud-time danger" id="hudPingTime">00:30</div>
+              <div class="hud-time danger" id="hudPingTime">02:00</div>
             </div>
           </div>
 
           <div class="map-status-chips">
-            <span class="mini-badge blue" id="badgeAliveCount">생존 5 / 5</span>
-            <span class="mini-badge" id="badgeShrinkState">안전 구역 100%</span>
-            <span class="mini-badge on" id="badgePresence">접속 1명</span>
+            <span class="mini-badge blue" id="badgeAliveCount">생존 0 / 0</span>
+            <span class="mini-badge" id="badgeRadius">존 300m</span>
+            <span class="mini-badge on" id="badgePresence">접속 0명</span>
+            <button class="mini-badge theme-btn" id="btnTileTheme" title="다크/라이트 지도 전환">🌙 다크맵</button>
             <span class="mini-badge warn" id="badgeRoomLock" style="display:none;">🔒 입장 마감</span>
+          </div>
+
+          <div class="gps-notice" id="gpsNotice">
+            <span id="gpsNoticeText">📍 실제 위치를 표시하려면 <strong>GPS 켜기</strong>를 눌러 위치 권한을 허용하세요. (HTTPS 필수)</span>
+            <button class="mini-action-btn lock-off" id="btnNoticeStartGps">GPS 켜기</button>
           </div>
 
           <div class="oob-overlay" id="oobOverlay">
             <div class="oob-card">
               <h3>⚠️ 플레이 존 이탈!</h3>
-              <p>붉은 경계선 밖으로 나갔습니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
-              <button class="oob-return-btn" id="btnReturnZone">존 안으로 복귀</button>
+              <p>실제 GPS 위치가 붉은 원 밖입니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
             </div>
           </div>
         </div>
@@ -1016,31 +748,31 @@
             </button>
             <button class="btn-gps" id="btnToggleGps">
               <span>📍</span>
-              <span id="gpsBtnText">GPS 연동</span>
+              <span id="gpsBtnText">GPS 켜기</span>
             </button>
           </div>
 
+          <div class="radius-row">
+            <span>플레이 존 반경</span>
+            <input type="range" id="zoneRadiusSlider" class="host-only" min="100" max="2000" step="50" value="300" />
+            <span id="zoneRadiusText" style="color: #fff; font-variant-numeric: tabular-nums;">300m</span>
+          </div>
+
           <div class="map-subcontrols">
-            <div class="toggle-cluster">
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <button class="ctrl-pill host-only" id="btnToggleShrink">구역 축소 OFF</button>
-              <button class="ctrl-pill on" id="btnToggleAutoMove">자동 이동 ON</button>
-              <button class="ctrl-pill warn" id="btnTestOob">이탈 테스트</button>
+              <button class="ctrl-pill" id="btnCenterMe">내 위치</button>
             </div>
-            <div class="dpad" aria-label="방향 이동 버튼">
-              <button class="up" data-dir="up" aria-label="위로 이동">▲</button>
-              <button class="left" data-dir="left" aria-label="왼쪽으로 이동">◀</button>
-              <button class="down" data-dir="down" aria-label="아래로 이동">▼</button>
-              <button class="right" data-dir="right" aria-label="오른쪽으로 이동">▶</button>
-            </div>
+            <span style="font-size: 10.5px; color: var(--text-muted);" id="gpsCoordHint">GPS 꺼짐</span>
           </div>
         </div>
       </section>
 
-      <!-- 3. Roster / Catch Status & Host Approval -->
+      <!-- 3. Roster View -->
       <section class="view" id="view-roster">
         <div class="roster-kpis">
           <div class="kpi-card alive">
-            <div class="k-num" id="kpiAlive">5</div>
+            <div class="k-num" id="kpiAlive">0</div>
             <div class="k-lbl">생존 (ALIVE)</div>
           </div>
           <div class="kpi-card caught">
@@ -1048,7 +780,7 @@
             <div class="k-lbl">잡힘 (CAUGHT)</div>
           </div>
           <div class="kpi-card seeker">
-            <div class="k-num" id="kpiSeeker">1</div>
+            <div class="k-num" id="kpiSeeker">0</div>
             <div class="k-lbl">술래 (SEEK)</div>
           </div>
         </div>
@@ -1056,60 +788,44 @@
         <div class="pending-card" id="pendingSection">
           <div class="card-title" style="margin-bottom: 6px;">
             <span style="color: var(--yellow);">입장 대기 요청 (<span id="pendingCount">0</span>)</span>
-            <button class="mini-action-btn host-only" id="btnSimJoinRequest">+ 가상 요청</button>
           </div>
           <div id="pendingList"></div>
         </div>
 
         <div class="match-ctrl-row">
           <button class="btn-sec host-only" id="btnPauseMatch">⏸️ 일시정지</button>
-          <button class="btn-sec host-only" id="btnResetMatch">🔄 라운드 초기화</button>
+          <button class="btn-sec host-only" id="btnResetMatch">🔄 다시 배정</button>
         </div>
 
         <div class="roster-list" id="rosterList"></div>
       </section>
 
-      <!-- 4. Sync Guide -->
+      <!-- 4. Live Guide -->
       <section class="view" id="view-guide">
         <div class="card">
           <div class="card-title">
-            Supabase Realtime 연결 완료
+            실전 지도 & 실시간 멀티플레이어 안내
             <span class="tag" style="color: var(--green); border-color: rgba(0,230,118,0.45);">LIVE</span>
-          </div>
-          <p style="margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-dim);">
-            이 앱에는 <strong>Supabase Realtime (Broadcast + Presence)</strong> 채널이 이미 연동되어 있습니다.
-            별도의 SQL 테이블 생성이나 DB 마이그레이션 없이, <strong>같은 4자리 방 코드</strong>로 접속한 모든 휴대폰이 실시간으로 연결됩니다.
-          </p>
-        </div>
-
-        <div class="card">
-          <div class="card-title">실시간 동기화 구조</div>
-          <div class="arch-flow">
-            <div class="arch-box"><span>📱</span>방장 휴대폰<br />권한·타이머</div>
-            <div class="arch-arrow">⇄</div>
-            <div class="arch-box"><span>⚡</span>Supabase<br />Realtime 채널</div>
-            <div class="arch-arrow">⇄</div>
-            <div class="arch-box"><span>🏃</span>참가자 폰<br />GPS·Ping!</div>
           </div>
           <div class="guide-step">
             <div class="guide-num">1</div>
             <div>
-              <h4>Broadcast 이벤트</h4>
-              <p>입장 승인/거절, 강퇴, 역할 배정(<code>match_start</code>), <code>Ping!</code> 경보, GPS 위치(<code>loc_update</code>), 생존/잡힘 상태를 즉시 전파합니다.</p>
+              <h4>실제 OpenStreetMap + CartoDB 지도</h4>
+              <p>API 키 없이 어두운 <strong>Dark Matter</strong> 지도를 기본 제공하며, 야외 낮 시간에는 지도 위 <strong>🌙 다크맵 / ☀️ 라이트맵</strong> 버튼으로 전환할 수 있습니다.</p>
             </div>
           </div>
           <div class="guide-step">
             <div class="guide-num">2</div>
             <div>
-              <h4>Presence 실시간 접속 감지</h4>
-              <p>현재 채널에 접속 중인 실제 휴대폰 인원수를 헤더/지도 배지로 표시합니다.</p>
+              <h4>플레이 존 지정 & 이탈 감지</h4>
+              <p>방장이 <strong>GPS 켜기</strong>를 누르거나 지도의 원하는 위치를 탭하면 그곳이 붉은 <strong>플레이 존 원</strong>의 중심이 됩니다. 반경(100m~2000m)을 조절하거나 자동 축소를 켤 수 있습니다.</p>
             </div>
           </div>
           <div class="guide-step">
             <div class="guide-num">3</div>
             <div>
-              <h4>혼자 체험(데모) 안전장치</h4>
-              <p>오프라인이거나 네트워크가 막힌 환경에서도 <strong>혼자 체험</strong> 버튼으로 로컬 시뮬레이션을 즉시 테스트할 수 있습니다.</p>
+              <h4>실제 GPS 권한 & HTTPS 필수</h4>
+              <p>모바일 브라우저는 <strong>https://</strong> 주소(GitHub Pages 기본 제공)에서만 실제 GPS 위치 공유를 허용합니다.</p>
             </div>
           </div>
         </div>
@@ -1118,25 +834,13 @@
 
     <!-- Bottom Navigation -->
     <nav class="bottom-nav" aria-label="하단 메뉴">
-      <button class="nav-btn active" data-view="lobby">
-        <span class="ico">👑</span>
-        <span>방/설정</span>
-      </button>
-      <button class="nav-btn" data-view="map">
-        <span class="ico">🗺️</span>
-        <span>작전 지도</span>
-      </button>
-      <button class="nav-btn" data-view="roster">
-        <span class="ico">👥</span>
-        <span>참가자</span>
-      </button>
-      <button class="nav-btn" data-view="guide">
-        <span class="ico">⚡</span>
-        <span>연동 안내</span>
-      </button>
+      <button class="nav-btn active" data-view="lobby"><span class="ico">👑</span><span>방/설정</span></button>
+      <button class="nav-btn" data-view="map"><span class="ico">🗺️</span><span>작전 지도</span></button>
+      <button class="nav-btn" data-view="roster"><span class="ico">👥</span><span>참가자</span></button>
+      <button class="nav-btn" data-view="guide"><span class="ico">⚡</span><span>안내</span></button>
     </nav>
 
-    <!-- 1. Room Gate Overlay -->
+    <!-- 1. Real-only Room Gate -->
     <div class="overlay gate-overlay show" id="roomGateOverlay" role="dialog" aria-modal="true" aria-label="입장 화면">
       <div class="gate-inner">
         <div class="gate-logo">
@@ -1146,67 +850,55 @@
         <p class="gate-sub">야외 GPS 술래잡기 · 실시간 멀티플레이어</p>
         <div class="rt-pill-center">
           <div class="rt-pill">
-            <span class="live-dot demo" id="gateRtDot"></span>
-            <span id="gateRtText">Supabase Realtime 준비됨</span>
+            <span class="live-dot connecting" id="gateRtDot"></span>
+            <span id="gateRtText">Supabase Realtime 연결 대기</span>
           </div>
         </div>
 
         <div class="gate-tabs">
-          <button class="gate-tab active host" id="tabGateHost">👑 방장으로 만들기</button>
-          <button class="gate-tab player" id="tabGatePlayer">🙋 참가자로 입장</button>
+          <button class="gate-tab active host" id="tabGateHost">👑 방장으로 방 만들기</button>
+          <button class="gate-tab player" id="tabGatePlayer">🙋 참가자로 입장하기</button>
         </div>
 
         <div class="gate-card" id="gateHostForm">
           <div class="field">
-            <label>
-              <span>생성된 4자리 방 코드</span>
-              <span style="color: #8cc9ff;">친구에게 공유</span>
-            </label>
+            <label><span>생성된 4자리 방 코드</span><span style="color: #8cc9ff;">친구에게 공유</span></label>
             <div class="code-gen-row">
-              <div class="code-display" id="hostGenCode">4829</div>
-              <button class="btn-regen" id="btnRegenCode" title="방 코드 다시 생성" aria-label="방 코드 재생성">↻</button>
+              <div class="code-display" id="hostGenCode">----</div>
+              <button class="btn-regen" id="btnRegenCode" title="방 코드 다시 생성">↻</button>
             </div>
           </div>
           <div class="field">
-            <label>
-              <span>관리자 PIN (4자리)</span>
-              <span>기본값 1234</span>
-            </label>
+            <label><span>관리자 PIN (4자리)</span><span>기본값 1234</span></label>
             <input class="input-box code-input" id="hostPinInput" type="tel" maxlength="4" value="1234" inputmode="numeric" placeholder="1234" />
           </div>
           <div class="field">
             <label><span>방장 닉네임</span></label>
-            <input class="input-box" id="hostNickInput" type="text" maxlength="10" value="방장" placeholder="닉네임 입력" />
+            <input class="input-box" id="hostNickInput" type="text" maxlength="10" placeholder="닉네임 입력 (예: 방장)" />
           </div>
           <button class="btn-primary" id="btnCreateRoom" style="background: linear-gradient(135deg, #ff9f1a 0%, #e06100 100%); box-shadow: 0 8px 24px rgba(255,159,26,0.32);">
             👑 방 만들고 실시간 연결
           </button>
+          <div class="gate-error" id="gateHostError"></div>
         </div>
 
         <div class="gate-card" id="gatePlayerForm" style="display: none;">
           <div class="field">
-            <label>
-              <span>참가할 4자리 방 코드</span>
-              <span style="color: var(--text-muted);">방장에게 받은 번호</span>
-            </label>
+            <label><span>참가할 4자리 방 코드</span><span style="color: var(--text-muted);">방장에게 받은 번호</span></label>
             <input class="input-box code-input" id="playerCodeInput" type="tel" maxlength="4" inputmode="numeric" placeholder="0000" />
           </div>
           <div class="field">
             <label><span>내 닉네임</span></label>
-            <input class="input-box" id="playerNickInput" type="text" maxlength="10" value="도전자" placeholder="닉네임 입력" />
+            <input class="input-box" id="playerNickInput" type="text" maxlength="10" placeholder="닉네임 입력" />
           </div>
           <button class="btn-primary" id="btnJoinRoom">🙋 방 코드로 입장 요청</button>
           <div class="gate-wait" id="gateWait"></div>
           <div class="gate-error" id="gateError"></div>
         </div>
 
-        <button class="btn-sec" id="btnSoloDemo" style="width: 100%; border-color: rgba(30, 144, 255, 0.45); color: #9ed4ff;">
-          ⚡ 혼자 체험 (방장 데모 모드)
-        </button>
-
         <p class="gate-note">
-          GitHub Pages 등에 올려서 친구 두 명 이상이 같은 <strong>방 코드</strong>로 접속하면<br />
-          역할, GPS 좌표, <code>Ping!</code> 알림이 실시간으로 동기화됩니다.
+          실제 <strong>Leaflet + OpenStreetMap</strong> 지도와 <strong>Supabase Realtime</strong>으로 동작합니다.<br />
+          가상 봇이나 데모 모드는 포함되지 않은 실전 배포 버전입니다.
         </p>
       </div>
     </div>
@@ -1216,9 +908,7 @@
       <div class="pin-modal-box">
         <div style="font-size: 38px; line-height: 1; margin-bottom: 8px;">🔐</div>
         <h3 style="margin: 0 0 6px; font-size: 19px; font-weight: 900;">관리자 PIN 입력</h3>
-        <p style="margin: 0 0 14px; font-size: 12px; color: var(--text-dim);">
-          4자리 PIN을 입력하면 방장 권한이 해제됩니다.
-        </p>
+        <p style="margin: 0 0 14px; font-size: 12px; color: var(--text-dim);">4자리 PIN을 입력하면 방장 권한이 해제됩니다.</p>
         <input class="input-box code-input" id="pinUnlockInput" type="tel" maxlength="4" inputmode="numeric" placeholder="••••" />
         <div class="gate-error" id="pinError"></div>
         <div class="btn-row" style="margin-top: 14px;">
@@ -1266,8 +956,8 @@
       <div class="winner-box" id="winnerBox">
         <div class="winner-emoji" id="winnerEmoji">🏆</div>
         <h2 class="winner-title" id="winnerTitle">도망자 승리!</h2>
-        <p class="winner-desc" id="winnerDesc">제한 시간 동안 생존자가 플레이 존에서 끝까지 버텼습니다.</p>
-        <button class="btn-primary host-only" id="btnPlayAgain">새 매치 시작하기</button>
+        <p class="winner-desc" id="winnerDesc">제한 시간 동안 생존자가 끝까지 버텼습니다.</p>
+        <button class="btn-primary host-only" id="btnPlayAgain">로비로 돌아가기</button>
         <button class="btn-sec" id="btnCloseWinner" style="width: 100%; margin-top: 8px;">지도 계속 보기</button>
       </div>
     </div>
@@ -1286,6 +976,9 @@
       const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
       const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
 
+      const DEFAULT_LAT = 35.5384;
+      const DEFAULT_LNG = 129.3114;
+
       let sbClient = null;
       let rtChannel = null;
       let lastLocBroadcastTs = 0;
@@ -1297,9 +990,7 @@
           try {
             sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
             return sbClient;
-          } catch (e) {
-            return null;
-          }
+          } catch (e) { return null; }
         }
         return null;
       }
@@ -1318,13 +1009,10 @@
           return this.ctx;
         }
         tone(freq, dur, type = "sine", vol = 0.14, delay = 0, slideTo = null) {
-          const ctx = this.ensure();
-          if (!ctx) return;
+          const ctx = this.ensure(); if (!ctx) return;
           const t = ctx.currentTime + delay;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, t);
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, t);
           if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
           gain.gain.setValueAtTime(0.0001, t);
           gain.gain.linearRampToValueAtTime(vol, t + 0.015);
@@ -1350,52 +1038,44 @@
       }
       const sound = new SoundEngine();
 
-      /* -----------------------------
-       * Helpers & State
-       * ----------------------------- */
       function randomFourDigits() { return String(Math.floor(1000 + Math.random() * 9000)); }
       function makeClientId() { return "u_" + Math.random().toString(36).slice(2, 9) + "_" + Date.now().toString(36).slice(-4); }
 
-      const STORAGE_KEY = "scram_rt_meta_v3";
-      function saveRoomMeta() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ roomCode: state.roomCode, adminPin: state.adminPin, roomLocked: state.roomLocked })); } catch (e) {}
+      function haversineMeters(lat1, lng1, lat2, lng2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
       }
-      function loadRoomMeta() {
-        try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+
+      function fmtTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
       }
 
-      const BOT_NAMES = ["민준", "서연", "지호", "하은", "도윤", "수빈", "예준", "지우", "시우", "채원", "현우"];
-      const EXTRA_CANDIDATES = ["태양", "유나", "성민", "다은", "준서", "소율", "우진", "나연"];
-
-      const BASE_ZONE = [
-        { x: 185, y: 205 }, { x: 525, y: 120 }, { x: 830, y: 235 },
-        { x: 880, y: 585 }, { x: 690, y: 830 }, { x: 300, y: 815 }, { x: 125, y: 560 }
-      ];
-      const ZONE_CENTER = { x: 505, y: 495 };
-
-      const savedMeta = loadRoomMeta();
       const state = {
         myId: makeClientId(),
-        roomCode: (savedMeta && /^\d{4}$/.test(savedMeta.roomCode)) ? savedMeta.roomCode : randomFourDigits(),
-        adminPin: (savedMeta && /^\d{4}$/.test(savedMeta.adminPin)) ? savedMeta.adminPin : "1234",
+        roomCode: randomFourDigits(),
+        adminPin: "1234",
         roomLocked: false,
-        isHost: true,
-        myNickname: "방장",
-        isDemoMode: true,
-        rtStatus: "demo", // demo | connecting | connected
-        presenceCount: 1,
+        isHost: false,
+        inRoom: false,
+        myNickname: "",
+        rtStatus: "error",
+        presenceCount: 0,
         awaitingApproval: false,
 
         pendingRequests: [],
         view: "lobby",
-        totalPlayers: 6,
         seekerCount: 1,
-        roundDurationSec: 120,
-        pingIntervalSec: 30,
+        roundDurationSec: 900,
+        pingIntervalSec: 120,
 
         roundEndAt: null,
-        roundRemaining: 120,
-        pingRemaining: 30,
+        roundRemaining: 900,
+        pingRemaining: 120,
         pingRevealTimer: 0,
         running: false,
         paused: false,
@@ -1404,43 +1084,168 @@
         myRole: "RUN",
         roleAssigned: false,
 
+        zoneAnchor: null, // { lat, lng }
+        zoneRadiusM: 300,
         shrinkEnabled: false,
-        shrinkFactor: 1.0,
-        autoMove: true,
+        darkTiles: true,
+
         gpsActive: false,
         gpsWatchId: null,
-        zoneAnchor: null, // { lat, lng }
-
-        players: [],
-        rippleEffects: [],
-        myTrail: [],
         lastOobSound: 0,
-        radarAngle: 0,
-        cityBlocks: [],
-        parks: []
+
+        players: [] // ONLY real players
       };
 
-      function initMapGeometry() {
-        state.cityBlocks = [
-          { x: 60, y: 70, w: 120, h: 95 }, { x: 210, y: 60, w: 150, h: 75 },
-          { x: 390, y: 55, w: 110, h: 85 }, { x: 540, y: 70, w: 145, h: 90 },
-          { x: 720, y: 65, w: 170, h: 105 }, { x: 80, y: 205, w: 95, h: 140 },
-          { x: 210, y: 175, w: 130, h: 110 }, { x: 375, y: 170, w: 125, h: 125 },
-          { x: 535, y: 195, w: 135, h: 95 }, { x: 705, y: 205, w: 145, h: 120 },
-          { x: 875, y: 210, w: 90, h: 165 }, { x: 75, y: 380, w: 110, h: 155 },
-          { x: 215, y: 325, w: 120, h: 130 }, { x: 545, y: 325, w: 115, h: 140 },
-          { x: 705, y: 360, w: 135, h: 150 }, { x: 875, y: 410, w: 90, h: 165 },
-          { x: 90, y: 575, w: 125, h: 145 }, { x: 245, y: 635, w: 135, h: 110 },
-          { x: 410, y: 650, w: 165, h: 125 }, { x: 615, y: 640, w: 135, h: 125 },
-          { x: 785, y: 610, w: 125, h: 140 }, { x: 110, y: 760, w: 160, h: 130 },
-          { x: 310, y: 805, w: 150, h: 115 }, { x: 505, y: 820, w: 145, h: 110 },
-          { x: 690, y: 795, w: 165, h: 125 }
-        ];
-        state.parks = [
-          { x: 365, y: 335, w: 155, h: 270 },
-          { x: 215, y: 485, w: 120, h: 120 },
-          { x: 550, y: 495, w: 125, h: 115 }
-        ];
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg; el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      function getMe() { return state.players.find((p) => p.id === state.myId) || null; }
+
+      /* -----------------------------
+       * Leaflet + OpenStreetMap (CartoDB Dark Matter / Light)
+       * ----------------------------- */
+      let map = null;
+      let darkLayer = null;
+      let lightLayer = null;
+      let zoneCircle = null;
+      const markerMap = new Map();
+
+      function initLeafletMap() {
+        if (map || typeof window.L === "undefined") return;
+        map = L.map("leafletMap", {
+          center: [DEFAULT_LAT, DEFAULT_LNG],
+          zoom: 14,
+          zoomControl: true,
+          attributionControl: true
+        });
+
+        darkLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          subdomains: "abcd",
+          maxZoom: 20
+        });
+        lightLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          subdomains: "abcd",
+          maxZoom: 20
+        });
+
+        darkLayer.addTo(map);
+
+        // Host can tap the map to relocate the real Play Zone center
+        map.on("click", (e) => {
+          if (!state.isHost) return;
+          state.zoneAnchor = { lat: e.latlng.lat, lng: e.latlng.lng };
+          renderZoneOnMap();
+          sendBroadcast("zone_update", {
+            zoneAnchor: state.zoneAnchor,
+            zoneRadiusM: state.zoneRadiusM,
+            shrinking: state.shrinkEnabled
+          });
+          showToast("플레이 존 중심이 이동되었습니다.");
+        });
+      }
+
+      function toggleTileTheme() {
+        if (!map) return;
+        state.darkTiles = !state.darkTiles;
+        const btn = document.getElementById("btnTileTheme");
+        if (state.darkTiles) {
+          map.removeLayer(lightLayer);
+          darkLayer.addTo(map);
+          btn.textContent = "🌙 다크맵";
+        } else {
+          map.removeLayer(darkLayer);
+          lightLayer.addTo(map);
+          btn.textContent = "☀️ 라이트맵";
+        }
+      }
+
+      function renderZoneOnMap() {
+        if (!map) return;
+        if (!state.zoneAnchor) {
+          if (zoneCircle) { map.removeLayer(zoneCircle); zoneCircle = null; }
+          return;
+        }
+        const latLng = [state.zoneAnchor.lat, state.zoneAnchor.lng];
+        if (!zoneCircle) {
+          zoneCircle = L.circle(latLng, {
+            radius: state.zoneRadiusM,
+            color: "#ff2a4b",
+            weight: 3,
+            fillColor: "#ff2a4b",
+            fillOpacity: 0.14
+          }).addTo(map);
+        } else {
+          zoneCircle.setLatLng(latLng);
+          zoneCircle.setRadius(state.zoneRadiusM);
+        }
+      }
+
+      function renderPlayerMarkersOnMap() {
+        if (!map) return;
+        const activeIds = new Set();
+        const pingActive = state.pingRevealTimer > 0;
+
+        state.players.forEach((p) => {
+          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return;
+          const isMe = p.id === state.myId;
+          const showRunner = isMe || !state.roleAssigned || state.myRole === "RUN" || pingActive || p.status === "CAUGHT";
+          if (!isMe && p.role === "RUN" && !showRunner) return;
+
+          activeIds.add(p.id);
+          let dotClass = "run";
+          if (p.status === "CAUGHT") dotClass = "caught";
+          else if (pingActive && p.role === "RUN" && p.status === "ALIVE") dotClass = "ping-pulse";
+          else if (isMe) dotClass = "me";
+          else if (p.role === "SEEK") dotClass = "seek";
+
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="scram-marker"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${p.name}</div></div>`,
+            iconSize: [0, 0]
+          });
+
+          if (markerMap.has(p.id)) {
+            const mk = markerMap.get(p.id);
+            mk.setLatLng([p.lat, p.lng]);
+            mk.setIcon(icon);
+          } else {
+            const mk = L.marker([p.lat, p.lng], { icon }).addTo(map);
+            markerMap.set(p.id, mk);
+          }
+        });
+
+        for (const [id, mk] of markerMap.entries()) {
+          if (!activeIds.has(id)) {
+            map.removeLayer(mk);
+            markerMap.delete(id);
+          }
+        }
+      }
+
+      function checkRealOutOfBounds() {
+        const me = getMe();
+        const overlay = document.getElementById("oobOverlay");
+        if (!me || !me.hasGps || !state.zoneAnchor || !state.running) {
+          overlay.classList.remove("show");
+          return;
+        }
+        const dist = haversineMeters(me.lat, me.lng, state.zoneAnchor.lat, state.zoneAnchor.lng);
+        if (dist > state.zoneRadiusM) {
+          overlay.classList.add("show");
+          if (Date.now() - state.lastOobSound > 2400) {
+            sound.playOob();
+            state.lastOobSound = Date.now();
+          }
+        } else {
+          overlay.classList.remove("show");
+        }
       }
 
       /* -----------------------------
@@ -1460,10 +1265,10 @@
           gTxt.textContent = "실시간 연결됨 (Supabase)";
         } else if (status === "connecting") {
           txt.textContent = "연결 중...";
-          gTxt.textContent = "실시간 채널 연결 중...";
+          gTxt.textContent = "Supabase 연결 중...";
         } else {
-          txt.textContent = "데모 모드";
-          gTxt.textContent = "로컬 데모 모드 (즉시 테스트)";
+          txt.textContent = "연결 실패 — 재연결";
+          gTxt.textContent = "연결 실패 — 네트워크 확인 후 재시도";
         }
       }
 
@@ -1473,12 +1278,12 @@
           try { sbClient.removeChannel(rtChannel); } catch (e) {}
         }
         rtChannel = null;
-        state.presenceCount = 1;
+        state.presenceCount = 0;
         updatePresenceBadge();
       }
 
       function sendBroadcast(event, payload = {}) {
-        if (!rtChannel || state.isDemoMode || state.rtStatus !== "connected") return;
+        if (!rtChannel || state.rtStatus !== "connected") return;
         rtChannel.send({
           type: "broadcast",
           event,
@@ -1488,7 +1293,7 @@
 
       function updatePresenceBadge() {
         const el = document.getElementById("badgePresence");
-        if (el) el.textContent = state.isDemoMode ? "데모 로컬" : `접속 ${state.presenceCount}명`;
+        if (el) el.textContent = `접속 ${state.presenceCount}명`;
       }
 
       function broadcastStateSync() {
@@ -1503,37 +1308,27 @@
           paused: state.paused,
           running: state.running,
           ended: state.ended,
-          shrinkEnabled: state.shrinkEnabled,
-          shrinkFactor: state.shrinkFactor,
           zoneAnchor: state.zoneAnchor,
+          zoneRadiusM: state.zoneRadiusM,
+          shrinkEnabled: state.shrinkEnabled,
           players: state.players,
           pendingRequests: state.pendingRequests
         });
       }
 
-      function connectRoomChannel(roomCode, onSubscribed) {
+      function connectRoomChannel(roomCode, onResult) {
         disconnectRealtime();
         const client = getSupabaseClient();
-        if (!client) {
-          setRtStatus("demo");
-          showToast("실시간 라이브러리를 불러오지 못해 데모 모드로 진행합니다.");
-          if (onSubscribed) onSubscribed(false);
-          return;
-        }
+        if (!client) { setRtStatus("error"); if (onResult) onResult(false); return; }
 
         setRtStatus("connecting");
-        const chName = "scram-room-" + roomCode;
-        const ch = client.channel(chName, {
-          config: {
-            broadcast: { self: true },
-            presence: { key: state.myId }
-          }
+        const ch = client.channel("scram-room-" + roomCode, {
+          config: { broadcast: { self: true }, presence: { key: state.myId } }
         });
         rtChannel = ch;
 
         ch.on("presence", { event: "sync" }, () => {
-          const pState = ch.presenceState();
-          state.presenceCount = Math.max(1, Object.keys(pState || {}).length);
+          state.presenceCount = Object.keys(ch.presenceState() || {}).length;
           updatePresenceBadge();
         });
 
@@ -1558,7 +1353,7 @@
             state.pendingRequests.push({ id: payload.id, name: payload.name, time: "방금 전" });
             renderPendingList();
             broadcastStateSync();
-            showToast(`📩 ${payload.name}님이 입장을 요청했습니다!`);
+            showToast(`📩 ${payload.name}님의 입장 요청이 도착했습니다.`);
           }
         });
 
@@ -1566,11 +1361,11 @@
           if (!payload || payload.targetId !== state.myId) return;
           clearTimeout(waitingTimer);
           state.awaitingApproval = false;
+          state.inRoom = true;
           document.getElementById("gateWait").classList.remove("show");
           document.getElementById("roomGateOverlay").classList.remove("show");
-          if (payload.player) {
-            const exists = state.players.find((p) => p.id === state.myId);
-            if (!exists) state.players.push(payload.player);
+          if (payload.player && !state.players.some((p) => p.id === state.myId)) {
+            state.players.push(payload.player);
           }
           syncPermissionUI();
           switchView("lobby");
@@ -1582,15 +1377,15 @@
           clearTimeout(waitingTimer);
           state.awaitingApproval = false;
           document.getElementById("gateWait").classList.remove("show");
-          showGateError(payload.reason === "locked"
-            ? "⛔ 방장이 입장을 마감(잠금)했습니다."
-            : "⛔ 방장이 입장 요청을 거절했습니다.");
+          showGateError(payload.reason === "locked" ? "⛔ 방장이 입장을 마감했습니다." : "⛔ 방장이 입장 요청을 거절했습니다.");
           disconnectRealtime();
         });
 
         ch.on("broadcast", { event: "kick" }, ({ payload }) => {
           if (!payload || payload.targetId !== state.myId) return;
+          stopGps();
           disconnectRealtime();
+          state.inRoom = false;
           document.getElementById("roomGateOverlay").classList.add("show");
           showGateError("⛔ 방장에 의해 방에서 강퇴되었습니다.");
           sound.playError();
@@ -1603,13 +1398,14 @@
           state.roundEndAt = payload.roundEndAt;
           state.roundRemaining = Math.max(0, (payload.roundEndAt - Date.now()) / 1000);
           state.pingRemaining = state.pingIntervalSec;
-          state.shrinkFactor = payload.shrinkFactor || 1.0;
+          if (payload.zoneAnchor) state.zoneAnchor = payload.zoneAnchor;
+          if (typeof payload.zoneRadiusM === "number") state.zoneRadiusM = payload.zoneRadiusM;
           if (Array.isArray(payload.players)) state.players = payload.players;
-          const myRole = (payload.roles && payload.roles[state.myId]) || "RUN";
-          state.myRole = myRole;
+          state.myRole = (payload.roles && payload.roles[state.myId]) || "RUN";
           state.roleAssigned = true;
           updateHeaderRole();
-          openRoleRevealOverlay(myRole);
+          renderZoneOnMap();
+          openRoleRevealOverlay(state.myRole);
         });
 
         ch.on("broadcast", { event: "match_pause" }, ({ payload }) => {
@@ -1633,12 +1429,19 @@
 
         ch.on("broadcast", { event: "zone_update" }, ({ payload }) => {
           if (!payload || payload.senderId === state.myId) return;
-          state.shrinkEnabled = Boolean(payload.shrinking);
-          if (typeof payload.shrinkFactor === "number") state.shrinkFactor = payload.shrinkFactor;
           if (payload.zoneAnchor) state.zoneAnchor = payload.zoneAnchor;
-          const b = document.getElementById("btnToggleShrink");
-          b.textContent = state.shrinkEnabled ? "구역 축소 ON" : "구역 축소 OFF";
-          b.classList.toggle("on", state.shrinkEnabled);
+          if (typeof payload.zoneRadiusM === "number") {
+            state.zoneRadiusM = payload.zoneRadiusM;
+            document.getElementById("zoneRadiusSlider").value = state.zoneRadiusM;
+            document.getElementById("zoneRadiusText").textContent = `${Math.round(state.zoneRadiusM)}m`;
+          }
+          if (typeof payload.shrinking === "boolean") {
+            state.shrinkEnabled = payload.shrinking;
+            const b = document.getElementById("btnToggleShrink");
+            b.textContent = state.shrinkEnabled ? "구역 축소 ON" : "구역 축소 OFF";
+            b.classList.toggle("on", state.shrinkEnabled);
+          }
+          renderZoneOnMap();
           updateHud();
         });
 
@@ -1646,16 +1449,10 @@
           if (!payload || payload.senderId === state.myId) return;
           const target = state.players.find((p) => p.id === payload.id);
           if (!target) return;
-          if (payload.isRealGps && state.zoneAnchor && typeof payload.lat === "number") {
-            const dy = (state.zoneAnchor.lat - payload.lat) * 111320;
-            const dx = (payload.lng - state.zoneAnchor.lng) * 111320 * Math.cos(state.zoneAnchor.lat * Math.PI / 180);
-            target.x = Math.max(20, Math.min(980, ZONE_CENTER.x + dx * 2.2));
-            target.y = Math.max(20, Math.min(980, ZONE_CENTER.y + dy * 2.2));
-          } else if (typeof payload.x === "number" && typeof payload.y === "number") {
-            target.x = payload.x;
-            target.y = payload.y;
-          }
-          if (typeof payload.heading === "number") target.heading = payload.heading;
+          target.lat = payload.lat;
+          target.lng = payload.lng;
+          target.hasGps = true;
+          renderPlayerMarkersOnMap();
         });
 
         ch.on("broadcast", { event: "status_update" }, ({ payload }) => {
@@ -1664,32 +1461,26 @@
           if (target) {
             target.status = payload.status;
             renderRoster();
+            renderPlayerMarkersOnMap();
             updateHud();
             if (state.isHost) checkWinConditions();
           }
         });
 
-        let subscribedOnce = false;
+        let done = false;
         const timeoutId = setTimeout(() => {
-          if (!subscribedOnce) {
-            setRtStatus("demo");
-            if (onSubscribed) onSubscribed(false);
-          }
-        }, 7000);
+          if (!done) { done = true; setRtStatus("error"); if (onResult) onResult(false); }
+        }, 8000);
 
         ch.subscribe(async (status) => {
-          if (status === "SUBSCRIBED" && !subscribedOnce) {
-            subscribedOnce = true;
-            clearTimeout(timeoutId);
-            setRtStatus("connected");
+          if (status === "SUBSCRIBED" && !done) {
+            done = true; clearTimeout(timeoutId); setRtStatus("connected");
             await ch.track({ id: state.myId, name: state.myNickname, isHost: state.isHost, joinedAt: Date.now() });
-            if (onSubscribed) onSubscribed(true);
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            clearTimeout(timeoutId);
-            if (!subscribedOnce) {
-              setRtStatus("demo");
-              if (onSubscribed) onSubscribed(false);
-            }
+            if (onResult) onResult(true);
+          } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !done) {
+            done = true; clearTimeout(timeoutId); setRtStatus("error"); if (onResult) onResult(false);
+          } else if (status === "CLOSED") {
+            setRtStatus("error");
           }
         });
       }
@@ -1703,21 +1494,25 @@
         if (typeof p.running === "boolean") state.running = p.running;
         if (typeof p.ended === "boolean") state.ended = p.ended;
         if (p.roundEndAt) state.roundEndAt = p.roundEndAt;
-        if (typeof p.shrinkEnabled === "boolean") state.shrinkEnabled = p.shrinkEnabled;
-        if (typeof p.shrinkFactor === "number") state.shrinkFactor = p.shrinkFactor;
         if (p.zoneAnchor) state.zoneAnchor = p.zoneAnchor;
+        if (typeof p.zoneRadiusM === "number") {
+          state.zoneRadiusM = p.zoneRadiusM;
+          document.getElementById("zoneRadiusSlider").value = state.zoneRadiusM;
+          document.getElementById("zoneRadiusText").textContent = `${Math.round(state.zoneRadiusM)}m`;
+        }
+        if (typeof p.shrinkEnabled === "boolean") state.shrinkEnabled = p.shrinkEnabled;
         if (Array.isArray(p.pendingRequests)) state.pendingRequests = p.pendingRequests;
         if (Array.isArray(p.players)) {
           const oldMe = state.players.find((x) => x.id === state.myId);
           state.players = p.players;
           const meInSync = state.players.find((x) => x.id === state.myId);
-          if (meInSync && oldMe) {
-            meInSync.x = oldMe.x;
-            meInSync.y = oldMe.y;
+          if (meInSync && oldMe && oldMe.hasGps) {
+            meInSync.lat = oldMe.lat; meInSync.lng = oldMe.lng; meInSync.hasGps = true;
           }
           if (meInSync) state.myRole = meInSync.role;
-          state.totalPlayers = Math.max(4, state.players.length);
         }
+        renderZoneOnMap();
+        renderPlayerMarkersOnMap();
         syncLobbySummary();
         syncPermissionUI();
         updateHeaderRole();
@@ -1725,66 +1520,26 @@
       }
 
       /* -----------------------------
-       * Geometry Helpers
-       * ----------------------------- */
-      function getActiveZone() {
-        const f = state.shrinkFactor;
-        return BASE_ZONE.map((pt) => ({
-          x: ZONE_CENTER.x + (pt.x - ZONE_CENTER.x) * f,
-          y: ZONE_CENTER.y + (pt.y - ZONE_CENTER.y) * f
-        }));
-      }
-
-      function pointInPolygon(x, y, poly) {
-        let inside = false;
-        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-          const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
-          const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 0.0001) + xi);
-          if (intersect) inside = !inside;
-        }
-        return inside;
-      }
-
-      function randomPointInZone(poly) {
-        for (let i = 0; i < 60; i++) {
-          const x = 180 + Math.random() * 640, y = 180 + Math.random() * 600;
-          if (pointInPolygon(x, y, poly)) return { x, y };
-        }
-        return { x: ZONE_CENTER.x, y: ZONE_CENTER.y };
-      }
-
-      function fmtTime(sec) {
-        const s = Math.max(0, Math.ceil(sec));
-        return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-      }
-
-      function distMeters(a, b) {
-        return Math.round(Math.hypot(a.x - b.x, a.y - b.y) * 0.45);
-      }
-
-      let toastTimer = null;
-      function showToast(msg) {
-        const el = document.getElementById("toast");
-        el.textContent = msg;
-        el.classList.add("show");
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
-      }
-
-      function getMe() {
-        return state.players.find((p) => p.id === state.myId) || state.players[0] || null;
-      }
-
-      /* -----------------------------
-       * Permission / UI Sync
+       * UI Sync & Roster
        * ----------------------------- */
       function syncRoomCodeHints() {
         document.getElementById("hostGenCode").textContent = state.roomCode;
-        document.getElementById("headerRoomCode").textContent = state.roomCode;
+        document.getElementById("headerRoomCode").textContent = state.inRoom ? state.roomCode : "----";
+      }
+
+      function syncLobbySummary() {
+        const total = state.players.length;
+        const seekers = state.players.filter((p) => p.role === "SEEK").length;
+        const runners = state.players.filter((p) => p.role === "RUN").length;
+        document.getElementById("valSeeker").textContent = state.seekerCount;
+        document.getElementById("sumTotal").textContent = total + "명";
+        document.getElementById("sumRunners").textContent = (state.roleAssigned ? runners : Math.max(0, total - state.seekerCount)) + "명";
+        document.getElementById("sumSeekers").textContent = (state.roleAssigned ? seekers : Math.min(state.seekerCount, Math.max(0, total - 1))) + "명";
       }
 
       function syncPermissionUI() {
         syncRoomCodeHints();
+        syncLobbySummary();
         const isHost = state.isHost;
         const permBtn = document.getElementById("btnPermBadge");
         permBtn.className = "perm-badge " + (isHost ? "host" : "player");
@@ -1827,71 +1582,147 @@
         document.getElementById("pinModal").classList.add("show");
       }
 
-      /* -----------------------------
-       * Player Generation & Roster
-       * ----------------------------- */
-      function shuffle(arr) {
-        for (let i = arr.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [arr[i], arr[j]] = [arr[j], arr[i]];
-        }
+      function updateHeaderRole() {
+        const el = document.getElementById("headerRoleText");
+        if (!state.roleAssigned) { el.textContent = "대기 중"; el.style.color = "var(--text-dim)"; return; }
+        if (state.myRole === "RUN") { el.textContent = "도망자 RUN"; el.style.color = "var(--yellow)"; }
+        else { el.textContent = "술래 SEEK"; el.style.color = "#ff6b81"; }
       }
 
-      function buildInitialPlayers(includeBots = true) {
-        const me = {
-          id: state.myId,
-          name: state.myNickname,
-          isReal: true,
-          isHostPlayer: state.isHost,
-          role: "RUN",
-          status: "ALIVE",
-          x: ZONE_CENTER.x,
-          y: ZONE_CENTER.y + 40,
-          vx: 30, vy: 12, heading: 0
-        };
-        state.players = [me];
-
-        if (includeBots) {
-          for (let i = 1; i < state.totalPlayers; i++) {
-            const p = randomPointInZone(BASE_ZONE);
-            const ang = Math.random() * Math.PI * 2;
-            state.players.push({
-              id: "bot_" + i,
-              name: BOT_NAMES[i - 1] || ("봇 " + i),
-              isReal: false,
-              isHostPlayer: false,
-              role: i === 1 ? "SEEK" : "RUN",
-              status: i === 1 ? "SEEKER" : "ALIVE",
-              x: p.x, y: p.y,
-              vx: Math.cos(ang) * 32, vy: Math.sin(ang) * 32, heading: ang
+      function renderPendingList() {
+        const section = document.getElementById("pendingSection");
+        document.getElementById("pendingCount").textContent = String(state.pendingRequests.length);
+        section.style.display = (state.isHost || state.pendingRequests.length > 0) ? "block" : "none";
+        const list = document.getElementById("pendingList");
+        list.innerHTML = "";
+        if (state.pendingRequests.length === 0) {
+          list.innerHTML = '<div style="font-size:11.5px; color:var(--text-muted); padding:4px 0;">대기 중인 실제 참가 요청이 없습니다.</div>';
+          return;
+        }
+        state.pendingRequests.forEach((req) => {
+          const row = document.createElement("div");
+          row.className = "pending-row";
+          row.innerHTML = `<div><strong style="font-size:13px;">${req.name}</strong> <span style="font-size:11px; color:var(--text-dim);">· ${req.time}</span></div>`;
+          const btns = document.createElement("div");
+          btns.className = "p-btns";
+          if (state.isHost) {
+            const ok = document.createElement("button");
+            ok.className = "p-action rescue"; ok.textContent = "승인";
+            ok.addEventListener("click", () => {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
+              const newP = { id: req.id, name: req.name, isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false };
+              state.players.push(newP);
+              sendBroadcast("join_approved", { targetId: req.id, player: newP });
+              broadcastStateSync();
+              syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
+              showToast(`${req.name}님 입장 승인 완료`);
             });
+            const no = document.createElement("button");
+            no.className = "p-action catch"; no.textContent = "거절";
+            no.addEventListener("click", () => {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
+              sendBroadcast("join_denied", { targetId: req.id, reason: "rejected" });
+              broadcastStateSync(); renderPendingList();
+              showToast(`${req.name}님 입장 요청 거절됨`);
+            });
+            btns.appendChild(ok); btns.appendChild(no);
+          } else {
+            const t = document.createElement("span"); t.className = "status-chip caught"; t.textContent = "승인 대기"; btns.appendChild(t);
           }
-        }
-        state.myTrail = [{ x: me.x, y: me.y }];
-        updateHeaderRole();
-        renderRoster();
+          row.appendChild(btns); list.appendChild(row);
+        });
       }
 
-      function assignRolesAndStart(forcedMyRole = null) {
-        // Keep real players + fill with bots up to totalPlayers if needed
-        if (state.players.length < state.totalPlayers && state.isDemoMode) {
-          buildInitialPlayers(true);
+      function renderRoster() {
+        document.getElementById("kpiAlive").textContent = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+        document.getElementById("kpiCaught").textContent = state.players.filter((p) => p.role === "RUN" && p.status === "CAUGHT").length;
+        document.getElementById("kpiSeeker").textContent = state.players.filter((p) => p.role === "SEEK").length;
+
+        const me = getMe();
+        const list = document.getElementById("rosterList");
+        list.innerHTML = "";
+        if (state.players.length === 0) {
+          list.innerHTML = '<div style="text-align:center; padding:26px 12px; font-size:12.5px; color:var(--text-muted);">아직 입장한 참가자가 없습니다.</div>';
+          return;
+        }
+        state.players.forEach((p) => {
+          const isMe = p.id === state.myId;
+          const row = document.createElement("div");
+          row.className = "player-row" + (isMe ? " is-me" : "") + (p.status === "CAUGHT" ? " caught" : "");
+
+          const av = document.createElement("div");
+          av.className = "avatar " + (p.status === "CAUGHT" ? "caught" : (p.role === "SEEK" ? "seek" : "run"));
+          av.textContent = p.status === "CAUGHT" ? "✕" : (state.roleAssigned ? (p.role === "SEEK" ? "술" : "도") : "●");
+
+          let distText = "GPS 대기";
+          if (p.hasGps) {
+            if (isMe) distText = "GPS 수신 중";
+            else if (me && me.hasGps) distText = `${haversineMeters(me.lat, me.lng, p.lat, p.lng)}m`;
+            else distText = "GPS 공유 중";
+          }
+
+          const chipClass = p.status === "ALIVE" ? "alive" : (p.status === "CAUGHT" ? "caught" : "seeker");
+          const chipLabel = state.roleAssigned ? (p.status === "ALIVE" ? "생존" : (p.status === "CAUGHT" ? "잡힘" : "술래")) : "대기 중";
+
+          const info = document.createElement("div");
+          info.className = "p-info";
+          info.innerHTML = `
+            <div class="p-name"><span>${p.name}</span>${isMe ? '<span class="p-me-tag">ME</span>' : ""}${p.isHostPlayer ? '<span class="p-host-tag">방장</span>' : ""}</div>
+            <div class="p-meta"><span class="status-chip ${chipClass}">${chipLabel}</span><span>📍 ${distText}</span></div>
+          `;
+
+          const btns = document.createElement("div");
+          btns.className = "p-btns";
+          if (state.roleAssigned && p.role === "SEEK") {
+            const s = document.createElement("span"); s.className = "p-action locked"; s.textContent = "추격 중"; btns.appendChild(s);
+          } else if (state.roleAssigned && p.status === "ALIVE") {
+            const c = document.createElement("button"); c.className = "p-action catch"; c.textContent = "잡힘";
+            c.addEventListener("click", () => {
+              p.status = "CAUGHT"; sound.playCatch();
+              sendBroadcast("status_update", { id: p.id, status: "CAUGHT" });
+              renderRoster(); renderPlayerMarkersOnMap(); updateHud(); checkWinConditions();
+            });
+            btns.appendChild(c);
+          } else if (state.roleAssigned && p.status === "CAUGHT") {
+            const r = document.createElement("button"); r.className = "p-action rescue"; r.textContent = "구출";
+            r.addEventListener("click", () => {
+              p.status = "ALIVE"; sound.playRole(false);
+              sendBroadcast("status_update", { id: p.id, status: "ALIVE" });
+              renderRoster(); renderPlayerMarkersOnMap(); updateHud();
+            });
+            btns.appendChild(r);
+          }
+          if (state.isHost && !isMe) {
+            const k = document.createElement("button"); k.className = "p-action kick"; k.textContent = "강퇴";
+            k.addEventListener("click", () => {
+              state.players = state.players.filter((x) => x.id !== p.id);
+              sendBroadcast("kick", { targetId: p.id });
+              broadcastStateSync(); sound.playError();
+              renderRoster(); renderPlayerMarkersOnMap(); updateHud(); checkWinConditions();
+              showToast(`${p.name}님이 강퇴되었습니다.`);
+            });
+            btns.appendChild(k);
+          }
+          row.appendChild(av); row.appendChild(info); row.appendChild(btns);
+          list.appendChild(row);
+        });
+      }
+
+      /* -----------------------------
+       * Match Flow & Ping!
+       * ----------------------------- */
+      function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } }
+
+      function assignRolesAndStart() {
+        if (state.players.length < 2) {
+          showToast("최소 2명 이상의 실제 참가자가 입장해야 시작할 수 있습니다.");
+          sound.playError(); return;
         }
         const total = state.players.length;
-        const seekerCount = Math.min(state.seekerCount, Math.max(1, total - 1));
+        const seekerCount = Math.min(state.seekerCount, total - 1);
         const roles = Array(total).fill("RUN");
-
-        if (forcedMyRole) {
-          const myIdx = Math.max(0, state.players.findIndex((p) => p.id === state.myId));
-          roles[myIdx] = forcedMyRole;
-          const others = roles.map((_, i) => i).filter((i) => i !== myIdx);
-          shuffle(others);
-          const needed = forcedMyRole === "SEEK" ? seekerCount - 1 : seekerCount;
-          for (let k = 0; k < needed && k < others.length; k++) roles[others[k]] = "SEEK";
-        } else {
-          for (let k = 0; k < seekerCount; k++) roles[k] = "SEEK";
-          shuffle(roles);
-        }
+        for (let k = 0; k < seekerCount; k++) roles[k] = "SEEK";
+        shuffle(roles);
 
         const rolesMap = {};
         state.players.forEach((p, idx) => {
@@ -1906,207 +1737,29 @@
         state.roundRemaining = state.roundDurationSec;
         state.pingRemaining = state.pingIntervalSec;
         state.pingRevealTimer = 0;
-        state.shrinkFactor = 1.0;
         state.ended = false;
         state.paused = false;
 
-        updateHeaderRole();
-        renderRoster();
+        updateHeaderRole(); syncLobbySummary(); renderRoster(); renderPlayerMarkersOnMap();
 
-        if (!forcedMyRole && !state.isDemoMode) {
-          sendBroadcast("match_start", {
-            roles: rolesMap,
-            roundEndAt: state.roundEndAt,
-            roundDurationSec: state.roundDurationSec,
-            pingIntervalSec: state.pingIntervalSec,
-            shrinkFactor: state.shrinkFactor,
-            players: state.players
-          });
-        }
+        sendBroadcast("match_start", {
+          roles: rolesMap,
+          roundEndAt: state.roundEndAt,
+          roundDurationSec: state.roundDurationSec,
+          pingIntervalSec: state.pingIntervalSec,
+          zoneAnchor: state.zoneAnchor,
+          zoneRadiusM: state.zoneRadiusM,
+          players: state.players
+        });
 
         openRoleRevealOverlay(state.myRole);
       }
 
-      function updateHeaderRole() {
-        const el = document.getElementById("headerRoleText");
-        if (!state.roleAssigned) { el.textContent = "대기 중"; el.style.color = "var(--text-dim)"; return; }
-        if (state.myRole === "RUN") { el.textContent = "도망자 RUN"; el.style.color = "var(--yellow)"; }
-        else { el.textContent = "술래 SEEK"; el.style.color = "#ff6b81"; }
-      }
-
-      function renderPendingList() {
-        const section = document.getElementById("pendingSection");
-        const countEl = document.getElementById("pendingCount");
-        const list = document.getElementById("pendingList");
-        countEl.textContent = String(state.pendingRequests.length);
-        section.style.display = (state.isHost || state.pendingRequests.length > 0) ? "block" : "none";
-        list.innerHTML = "";
-
-        if (state.pendingRequests.length === 0) {
-          const empty = document.createElement("div");
-          empty.style.cssText = "font-size:11.5px; color:var(--text-muted); padding:4px 0;";
-          empty.textContent = "대기 중인 입장 요청이 없습니다.";
-          list.appendChild(empty);
-          return;
-        }
-
-        state.pendingRequests.forEach((req) => {
-          const row = document.createElement("div");
-          row.className = "pending-row";
-          row.innerHTML = `<div><strong style="font-size:13px;">${req.name}</strong> <span style="font-size:11px; color:var(--text-dim);">· ${req.time}</span></div>`;
-          const btns = document.createElement("div");
-          btns.className = "p-btns";
-
-          if (state.isHost) {
-            const approveBtn = document.createElement("button");
-            approveBtn.className = "p-action rescue";
-            approveBtn.textContent = "승인";
-            approveBtn.addEventListener("click", () => {
-              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
-              const pt = randomPointInZone(getActiveZone());
-              const ang = Math.random() * Math.PI * 2;
-              const newP = {
-                id: req.id, name: req.name, isReal: !req.isSim, isHostPlayer: false,
-                role: "RUN", status: "ALIVE", x: pt.x, y: pt.y,
-                vx: Math.cos(ang) * 30, vy: Math.sin(ang) * 30, heading: ang
-              };
-              state.players.push(newP);
-              state.totalPlayers = Math.max(state.totalPlayers, state.players.length);
-              sendBroadcast("join_approved", { targetId: req.id, player: newP });
-              broadcastStateSync();
-              syncLobbySummary();
-              renderPendingList();
-              renderRoster();
-              updateHud();
-              showToast(`${req.name}님 입장 승인 완료`);
-            });
-
-            const rejectBtn = document.createElement("button");
-            rejectBtn.className = "p-action catch";
-            rejectBtn.textContent = "거절";
-            rejectBtn.addEventListener("click", () => {
-              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
-              sendBroadcast("join_denied", { targetId: req.id, reason: "rejected" });
-              broadcastStateSync();
-              renderPendingList();
-              showToast(`${req.name}님 입장 요청 거절됨`);
-            });
-            btns.appendChild(approveBtn);
-            btns.appendChild(rejectBtn);
-          } else {
-            const t = document.createElement("span");
-            t.className = "status-chip caught";
-            t.textContent = "승인 대기";
-            btns.appendChild(t);
-          }
-          row.appendChild(btns);
-          list.appendChild(row);
-        });
-      }
-
-      function renderRoster() {
-        const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
-        const caught = state.players.filter((p) => p.role === "RUN" && p.status === "CAUGHT").length;
-        const seekers = state.players.filter((p) => p.role === "SEEK").length;
-
-        document.getElementById("kpiAlive").textContent = alive;
-        document.getElementById("kpiCaught").textContent = caught;
-        document.getElementById("kpiSeeker").textContent = seekers;
-
-        const me = getMe();
-        const list = document.getElementById("rosterList");
-        list.innerHTML = "";
-
-        state.players.forEach((p) => {
-          const isMe = p.id === state.myId;
-          const row = document.createElement("div");
-          row.className = "player-row" + (isMe ? " is-me" : "") + (p.status === "CAUGHT" ? " caught" : "");
-
-          const av = document.createElement("div");
-          av.className = "avatar " + (p.status === "CAUGHT" ? "caught" : (p.role === "SEEK" ? "seek" : "run"));
-          av.textContent = p.status === "CAUGHT" ? "✕" : (p.role === "SEEK" ? "술" : "도");
-
-          const info = document.createElement("div");
-          info.className = "p-info";
-          const dist = me && !isMe ? `${distMeters(me, p)}m` : "내 위치";
-          const chipClass = p.status === "ALIVE" ? "alive" : (p.status === "CAUGHT" ? "caught" : "seeker");
-          const chipLabel = p.status === "ALIVE" ? "생존" : (p.status === "CAUGHT" ? "잡힘" : "술래");
-
-          info.innerHTML = `
-            <div class="p-name">
-              <span>${p.name}</span>
-              ${isMe ? '<span class="p-me-tag">ME</span>' : ""}
-              ${p.isHostPlayer ? '<span class="p-host-tag">방장</span>' : ""}
-            </div>
-            <div class="p-meta">
-              <span class="status-chip ${chipClass}">${chipLabel}</span>
-              <span>📍 ${dist}</span>
-            </div>
-          `;
-
-          const btns = document.createElement("div");
-          btns.className = "p-btns";
-          if (p.role === "SEEK") {
-            const sBtn = document.createElement("span");
-            sBtn.className = "p-action locked";
-            sBtn.textContent = "추격 중";
-            btns.appendChild(sBtn);
-          } else if (p.status === "ALIVE") {
-            const catchBtn = document.createElement("button");
-            catchBtn.className = "p-action catch";
-            catchBtn.textContent = "잡힘";
-            catchBtn.addEventListener("click", () => {
-              p.status = "CAUGHT";
-              sound.playCatch();
-              sendBroadcast("status_update", { id: p.id, status: "CAUGHT" });
-              renderRoster(); updateHud(); checkWinConditions();
-              showToast(`${p.name} 잡힘 처리됨`);
-            });
-            btns.appendChild(catchBtn);
-          } else {
-            const rescueBtn = document.createElement("button");
-            rescueBtn.className = "p-action rescue";
-            rescueBtn.textContent = "구출";
-            rescueBtn.addEventListener("click", () => {
-              p.status = "ALIVE";
-              sound.playRole(false);
-              sendBroadcast("status_update", { id: p.id, status: "ALIVE" });
-              renderRoster(); updateHud();
-              showToast(`${p.name} 생존 복구됨`);
-            });
-            btns.appendChild(rescueBtn);
-          }
-
-          if (state.isHost && !isMe) {
-            const kickBtn = document.createElement("button");
-            kickBtn.className = "p-action kick";
-            kickBtn.textContent = "강퇴";
-            kickBtn.addEventListener("click", () => {
-              state.players = state.players.filter((x) => x.id !== p.id);
-              sendBroadcast("kick", { targetId: p.id });
-              broadcastStateSync();
-              sound.playError();
-              renderRoster(); updateHud(); checkWinConditions();
-              showToast(`${p.name}님이 강퇴되었습니다.`);
-            });
-            btns.appendChild(kickBtn);
-          }
-
-          row.appendChild(av); row.appendChild(info); row.appendChild(btns);
-          list.appendChild(row);
-        });
-      }
-
-      /* -----------------------------
-       * Role Reveal Overlay
-       * ----------------------------- */
       let revealTimers = [];
       function clearRevealTimers() { revealTimers.forEach((id) => clearTimeout(id)); revealTimers = []; }
 
       function openRoleRevealOverlay(role) {
-        sound.ensure();
-        clearRevealTimers();
-
+        sound.ensure(); clearRevealTimers();
         const overlay = document.getElementById("roleOverlay");
         const flipCard = document.getElementById("flipCard");
         const back = document.getElementById("cardBack");
@@ -2122,86 +1775,60 @@
           ? "제한 시간 안에 모든 도망자를 찾아 잡으세요.<br />Ping! 알림으로 위치를 추적할 수 있습니다."
           : "플레이 존 안에서 끝까지 살아남으세요.<br />Ping! 알림이 울리면 위치가 잠시 노출됩니다.";
 
-        flipCard.classList.remove("flipped", "shake");
-        cdEl.classList.remove("show");
+        flipCard.classList.remove("flipped", "shake"); cdEl.classList.remove("show");
         hintEl.textContent = "역할을 무작위 추첨하는 중...";
-        overlay.classList.add("show");
-        flipCard.classList.add("shake");
+        overlay.classList.add("show"); flipCard.classList.add("shake");
 
         const doFlip = () => {
           clearRevealTimers();
-          flipCard.classList.remove("shake");
-          flipCard.classList.add("flipped");
+          flipCard.classList.remove("shake"); flipCard.classList.add("flipped");
           sound.playFlip();
           revealTimers.push(setTimeout(() => sound.playRole(isSeek), 220));
           hintEl.textContent = isSeek ? "당신은 술래입니다! 추격을 준비하세요." : "당신은 도망자입니다! 숨거나 달리세요.";
-
           let count = 3;
           const runCd = () => {
             if (!overlay.classList.contains("show")) return;
             cdEl.textContent = count > 0 ? String(count) : "START!";
-            cdEl.classList.remove("show");
-            void cdEl.offsetWidth;
-            cdEl.classList.add("show");
+            cdEl.classList.remove("show"); void cdEl.offsetWidth; cdEl.classList.add("show");
             sound.playTick(count === 0);
             if (count === 0) {
               revealTimers.push(setTimeout(() => {
                 overlay.classList.remove("show");
-                state.running = true;
-                state.paused = false;
-                state.ended = false;
-                switchView("map");
-                updateHud();
+                state.running = true; state.paused = false; state.ended = false;
+                switchView("map"); updateHud();
               }, 680));
-            } else {
-              count -= 1;
-              revealTimers.push(setTimeout(runCd, 760));
-            }
+            } else { count -= 1; revealTimers.push(setTimeout(runCd, 760)); }
           };
           revealTimers.push(setTimeout(runCd, 850));
         };
-
         flipCard.onclick = () => { if (!flipCard.classList.contains("flipped")) doFlip(); };
         revealTimers.push(setTimeout(doFlip, 1100));
       }
 
-      /* -----------------------------
-       * Ping! & Match Lifecycle
-       * ----------------------------- */
       function executeLocalPing(manual = false, revealSec = 6) {
         state.pingRemaining = state.pingIntervalSec;
         state.pingRevealTimer = revealSec;
         sound.playPing();
         try { if (navigator.vibrate) navigator.vibrate([180, 70, 220]); } catch (e) {}
-
-        state.players.forEach((p) => {
-          if (p.role === "RUN" && p.status === "ALIVE") {
-            state.rippleEffects.push({ x: p.x, y: p.y, r: 8, maxR: 130, alpha: 1, color: "#ff2a4b" });
-          }
-        });
+        renderPlayerMarkersOnMap();
 
         const flash = document.getElementById("pingFlashOverlay");
         document.getElementById("pingFlashSub").textContent = manual
           ? `방장 강제 Ping! 발동 — ${revealSec}초간 위치 노출`
           : `정기 Ping! 발동 — ${revealSec}초간 도망자 위치 노출`;
-        flash.classList.remove("show");
-        void flash.offsetWidth;
-        flash.classList.add("show");
+        flash.classList.remove("show"); void flash.offsetWidth; flash.classList.add("show");
         setTimeout(() => flash.classList.remove("show"), 1750);
         updateHud();
       }
 
       function triggerHostPing(manual = false) {
         executeLocalPing(manual, 6);
-        if (!state.isDemoMode) {
-          sendBroadcast("ping_alert", { manual, revealSec: 6 });
-        }
+        sendBroadcast("ping_alert", { manual, revealSec: 6 });
       }
 
       function finishMatch(winner, fromRemote = false) {
         if (state.ended) return;
-        state.ended = true;
-        state.running = false;
+        state.ended = true; state.running = false;
         const box = document.getElementById("winnerBox");
         if (winner === "SEEK") {
           box.classList.add("seek-win");
@@ -2220,38 +1847,104 @@
           const aliveCount = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
           document.getElementById("winnerEmoji").textContent = "🏆";
           document.getElementById("winnerTitle").textContent = "도망자(RUN) 승리!";
-          document.getElementById("winnerDesc").textContent = `제한 시간 종료! 생존자 ${aliveCount}명이 살아남았습니다.`;
+          document.getElementById("winnerDesc").textContent = `제한 시간 종료! 생존자 ${aliveCount}명이 끝까지 살아남았습니다.`;
           sound.playRole(false);
         }
         document.getElementById("winnerOverlay").classList.add("show");
         updateHud();
-        if (!fromRemote && state.isHost && !state.isDemoMode) {
-          sendBroadcast("match_end", { winner });
-        }
+        if (!fromRemote && state.isHost) sendBroadcast("match_end", { winner });
       }
 
       function checkWinConditions() {
-        if (!state.roleAssigned || state.ended) return;
+        if (!state.roleAssigned || state.ended || state.players.length < 2) return;
         const aliveRunners = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
         if (aliveRunners === 0) finishMatch("SEEK");
         else if (state.roundRemaining <= 0) finishMatch("RUN");
       }
 
-      function syncLobbySummary() {
-        if (state.seekerCount >= state.totalPlayers) state.seekerCount = Math.max(1, state.totalPlayers - 1);
-        document.getElementById("valTotal").textContent = state.totalPlayers;
-        document.getElementById("valSeeker").textContent = state.seekerCount;
-        document.getElementById("sumTotal").textContent = state.totalPlayers + "명";
-        document.getElementById("sumRunners").textContent = Math.max(0, state.totalPlayers - state.seekerCount) + "명";
-        document.getElementById("sumSeekers").textContent = state.seekerCount + "명";
+      /* -----------------------------
+       * Real GPS WatchPosition
+       * ----------------------------- */
+      function stopGps() {
+        if (state.gpsWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(state.gpsWatchId);
+        }
+        state.gpsWatchId = null; state.gpsActive = false;
+        document.getElementById("btnToggleGps").classList.remove("active");
+        document.getElementById("gpsBtnText").textContent = "GPS 켜기";
+        document.getElementById("gpsNotice").classList.remove("hidden");
+        document.getElementById("gpsCoordHint").textContent = "GPS 꺼짐";
       }
 
+      function startGps() {
+        if (!navigator.geolocation) {
+          document.getElementById("gpsNoticeText").innerHTML = "⚠️ 이 브라우저는 GPS를 지원하지 않습니다. <strong>HTTPS 모바일 브라우저</strong>에서 여세요.";
+          return;
+        }
+        document.getElementById("gpsBtnText").textContent = "수신 중...";
+        state.gpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            const me = getMe();
+            const firstLock = !state.gpsActive;
+            state.gpsActive = true;
+            document.getElementById("btnToggleGps").classList.add("active");
+            document.getElementById("gpsBtnText").textContent = "GPS ON";
+            document.getElementById("gpsNotice").classList.add("hidden");
+            document.getElementById("gpsCoordHint").textContent = `오차 ±${Math.round(accuracy)}m`;
+
+            if (me) { me.lat = latitude; me.lng = longitude; me.hasGps = true; }
+
+            if (firstLock) {
+              if (state.isHost && !state.zoneAnchor) {
+                state.zoneAnchor = { lat: latitude, lng: longitude };
+                sendBroadcast("zone_update", {
+                  zoneAnchor: state.zoneAnchor,
+                  zoneRadiusM: state.zoneRadiusM,
+                  shrinking: state.shrinkEnabled
+                });
+              }
+              if (map) map.setView([latitude, longitude], 16);
+              showToast("실제 GPS 위치 공유가 시작되었습니다.");
+            }
+
+            renderZoneOnMap();
+            renderPlayerMarkersOnMap();
+            checkRealOutOfBounds();
+
+            const now = Date.now();
+            if (now - lastLocBroadcastTs >= 2500) {
+              lastLocBroadcastTs = now;
+              sendBroadcast("loc_update", { id: state.myId, lat: latitude, lng: longitude });
+            }
+          },
+          (err) => {
+            stopGps();
+            let msg = "GPS 권한이 거부되었거나 꺼져 있습니다. 브라우저 위치 권한을 허용하세요. (HTTPS 필수)";
+            if (err && err.code === 2) msg = "위치 신호를 찾을 수 없습니다. 야외에서 다시 시도하세요.";
+            document.getElementById("gpsNoticeText").textContent = "⚠️ " + msg;
+            showToast("GPS 권한/신호를 확인해 주세요.");
+          },
+          { enableHighAccuracy: true, maximumAge: 2000, timeout: 8000 }
+        );
+      }
+
+      /* -----------------------------
+       * View Switch & Timer Loop
+       * ----------------------------- */
       function switchView(name) {
         state.view = name;
         document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
         document.getElementById("view-" + name).classList.add("active");
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
-        if (name === "map") { resizeCanvas(); drawMap(); }
+        if (name === "map") {
+          initLeafletMap();
+          setTimeout(() => {
+            if (map) map.invalidateSize();
+            renderZoneOnMap();
+            renderPlayerMarkersOnMap();
+          }, 120);
+        }
         if (name === "roster") { renderPendingList(); renderRoster(); }
       }
 
@@ -2260,346 +1953,53 @@
         document.getElementById("hudPingTime").textContent = fmtTime(state.pingRemaining);
         document.getElementById("hudMatchState").textContent = state.ended ? "종료" : (state.paused ? "일시정지" : (state.running ? "진행 중" : "대기"));
         document.getElementById("hudPingActiveTag").textContent = state.pingRevealTimer > 0 ? `노출 ${Math.ceil(state.pingRevealTimer)}초` : "대기";
-
         const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
         const totalRun = state.players.filter((p) => p.role === "RUN").length;
         document.getElementById("badgeAliveCount").textContent = `생존 ${alive} / ${totalRun}`;
-
-        const shrinkPct = Math.round(state.shrinkFactor * 100);
-        const sb = document.getElementById("badgeShrinkState");
-        sb.textContent = state.shrinkEnabled ? `구역 축소 ${shrinkPct}%` : `안전 구역 ${shrinkPct}%`;
-        sb.classList.toggle("warn", state.shrinkEnabled && shrinkPct < 80);
+        document.getElementById("badgeRadius").textContent = `존 ${Math.round(state.zoneRadiusM)}m`;
         updatePresenceBadge();
       }
 
-      /* -----------------------------
-       * Tactical Canvas Map
-       * ----------------------------- */
-      const canvas = document.getElementById("tacticalCanvas");
-      const ctx = canvas.getContext("2d");
-      let viewW = 400, viewH = 480;
-
-      function resizeCanvas() {
-        const parent = canvas.parentElement;
-        if (!parent) return;
-        const rect = parent.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        viewW = rect.width; viewH = rect.height;
-        canvas.width = Math.round(viewW * dpr);
-        canvas.height = Math.round(viewH * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      function worldToScreen(wx, wy) {
-        const pad = 16;
-        const scale = Math.min((viewW - pad * 2) / 1000, (viewH - pad * 2) / 1000);
-        return { x: (viewW - 1000 * scale) / 2 + wx * scale, y: (viewH - 1000 * scale) / 2 + wy * scale, scale };
-      }
-
-      function screenToWorld(sx, sy) {
-        const pad = 16;
-        const scale = Math.min((viewW - pad * 2) / 1000, (viewH - pad * 2) / 1000);
-        return {
-          x: Math.max(20, Math.min(980, (sx - (viewW - 1000 * scale) / 2) / scale)),
-          y: Math.max(20, Math.min(980, (sy - (viewH - 1000 * scale) / 2) / scale))
-        };
-      }
-
-      function drawMap() {
-        ctx.clearRect(0, 0, viewW, viewH);
-        ctx.fillStyle = "#060911";
-        ctx.fillRect(0, 0, viewW, viewH);
-
-        ctx.strokeStyle = "rgba(42, 74, 128, 0.22)";
-        ctx.lineWidth = 1;
-        for (let g = 0; g <= 1000; g += 100) {
-          const p1 = worldToScreen(g, 0), p2 = worldToScreen(g, 1000);
-          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-          const q1 = worldToScreen(0, g), q2 = worldToScreen(1000, g);
-          ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
-        }
-
-        ctx.fillStyle = "rgba(18, 56, 48, 0.36)";
-        state.parks.forEach((pk) => { const p = worldToScreen(pk.x, pk.y); ctx.fillRect(p.x, p.y, pk.w * p.scale, pk.h * p.scale); });
-
-        ctx.fillStyle = "#0f1727";
-        state.cityBlocks.forEach((b) => { const p = worldToScreen(b.x, b.y); ctx.fillRect(p.x, p.y, b.w * p.scale, b.h * p.scale); });
-
-        const zone = getActiveZone();
-        const pts = zone.map((pt) => worldToScreen(pt.x, pt.y));
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, viewW, viewH);
-        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.closePath();
-        ctx.fillStyle = "rgba(180, 12, 38, 0.2)";
-        ctx.fill("evenodd");
-        ctx.restore();
-
-        ctx.save();
-        ctx.strokeStyle = "#ff2a4b";
-        ctx.lineWidth = 3;
-        ctx.shadowColor = "rgba(255, 42, 75, 0.85)";
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
-
-        const me = getMe();
-        if (me) {
-          const mp = worldToScreen(me.x, me.y);
-          ctx.save();
-          ctx.translate(mp.x, mp.y);
-          const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 115);
-          grad.addColorStop(0, "rgba(30, 144, 255, 0.22)");
-          grad.addColorStop(1, "rgba(30, 144, 255, 0)");
-          ctx.fillStyle = grad;
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 115, state.radarAngle, state.radarAngle + 0.55); ctx.closePath(); ctx.fill();
-          ctx.restore();
-        }
-
-        if (state.myTrail.length > 1) {
-          ctx.save();
-          ctx.strokeStyle = state.myRole === "SEEK" ? "rgba(255, 65, 95, 0.45)" : "rgba(255, 209, 59, 0.45)";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          state.myTrail.forEach((pt, idx) => { const sp = worldToScreen(pt.x, pt.y); if (idx === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y); });
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        state.rippleEffects.forEach((r) => {
-          const rp = worldToScreen(r.x, r.y);
-          ctx.save();
-          ctx.strokeStyle = r.color; ctx.globalAlpha = Math.max(0, r.alpha); ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(rp.x, rp.y, r.r * rp.scale, 0, Math.PI * 2); ctx.stroke();
-          ctx.restore();
-        });
-
-        const pingActive = state.pingRevealTimer > 0;
-        state.players.forEach((p) => {
-          if (p.id === state.myId) return;
-          const sp = worldToScreen(p.x, p.y);
-          const showRunner = state.myRole === "RUN" || pingActive || p.status === "CAUGHT";
-          if (p.role === "RUN" && !showRunner) return;
-
-          if (me && pingActive && p.role === "RUN" && p.status === "ALIVE") {
-            const mp = worldToScreen(me.x, me.y);
-            ctx.save(); ctx.setLineDash([4, 5]); ctx.strokeStyle = "rgba(255, 42, 75, 0.55)"; ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.moveTo(mp.x, mp.y); ctx.lineTo(sp.x, sp.y); ctx.stroke(); ctx.restore();
-          }
-
-          ctx.save();
-          if (p.status === "CAUGHT") {
-            ctx.fillStyle = "#5d6b87"; ctx.beginPath(); ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2); ctx.fill();
-          } else if (p.role === "SEEK") {
-            ctx.shadowColor = "rgba(255, 42, 75, 0.9)"; ctx.shadowBlur = 14; ctx.fillStyle = "#ff2a4b";
-            ctx.beginPath(); ctx.arc(sp.x, sp.y, 8, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.8; ctx.stroke();
-          } else {
-            ctx.shadowColor = pingActive ? "rgba(255, 42, 75, 0.9)" : "rgba(255, 159, 26, 0.85)";
-            ctx.shadowBlur = pingActive ? 16 : 10;
-            ctx.fillStyle = pingActive ? "#ff5268" : "#ffba26";
-            ctx.beginPath(); ctx.arc(sp.x, sp.y, pingActive ? 8 : 6.5, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = "#080b12"; ctx.lineWidth = 1.5; ctx.stroke();
-          }
-          ctx.restore();
-
-          ctx.font = "800 10px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = p.status === "CAUGHT" ? "#7c8aa5" : "#fff";
-          ctx.fillText(p.name, sp.x, sp.y - 12);
-        });
-
-        if (me) {
-          const mp = worldToScreen(me.x, me.y);
-          ctx.save();
-          ctx.fillStyle = state.myRole === "SEEK" ? "rgba(255, 42, 75, 0.28)" : "rgba(30, 144, 255, 0.28)";
-          ctx.beginPath(); ctx.arc(mp.x, mp.y, 17, 0, Math.PI * 2); ctx.fill();
-          ctx.translate(mp.x, mp.y); ctx.rotate(me.heading || 0);
-          ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 26, -0.45, 0.45); ctx.closePath(); ctx.fill();
-          ctx.restore();
-
-          ctx.save();
-          ctx.fillStyle = state.myRole === "SEEK" ? "#ff2a4b" : "#1e90ff";
-          ctx.shadowBlur = 16; ctx.shadowColor = state.myRole === "SEEK" ? "rgba(255,42,75,0.9)" : "rgba(30,144,255,0.9)";
-          ctx.beginPath(); ctx.arc(mp.x, mp.y, 9, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.6; ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      /* -----------------------------
-       * Movement & Throttled GPS Sync
-       * ----------------------------- */
-      function moveMeTo(x, y, lat = null, lng = null, isRealGps = false) {
-        const me = getMe();
-        if (!me) return;
-        const dx = x - me.x, dy = y - me.y;
-        if (Math.hypot(dx, dy) > 1) me.heading = Math.atan2(dy, dx);
-        me.x = Math.max(20, Math.min(980, x));
-        me.y = Math.max(20, Math.min(980, y));
-        state.myTrail.push({ x: me.x, y: me.y });
-        if (state.myTrail.length > 26) state.myTrail.shift();
-        checkOutOfBounds();
-
+      let lastTick = Date.now();
+      setInterval(() => {
         const now = Date.now();
-        const interval = isRealGps ? 2500 : 350;
-        if (!state.isDemoMode && now - lastLocBroadcastTs >= interval) {
-          lastLocBroadcastTs = now;
-          sendBroadcast("loc_update", {
-            id: state.myId, x: me.x, y: me.y, lat, lng, isRealGps, heading: me.heading
-          });
-        }
-      }
-
-      function checkOutOfBounds() {
-        const me = getMe();
-        if (!me) return;
-        const inside = pointInPolygon(me.x, me.y, getActiveZone());
-        const overlay = document.getElementById("oobOverlay");
-        if (!inside) {
-          overlay.classList.add("show");
-          if (Date.now() - state.lastOobSound > 2200) { sound.playOob(); state.lastOobSound = Date.now(); }
-        } else {
-          overlay.classList.remove("show");
-        }
-      }
-
-      let isDragging = false;
-      function handleMapPointer(e) {
-        if (state.gpsActive) return;
-        const rect = canvas.getBoundingClientRect();
-        const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-        moveMeTo(w.x, w.y);
-      }
-      canvas.addEventListener("pointerdown", (e) => { isDragging = true; canvas.setPointerCapture(e.pointerId); handleMapPointer(e); });
-      canvas.addEventListener("pointermove", (e) => { if (isDragging) handleMapPointer(e); });
-      canvas.addEventListener("pointerup", () => { isDragging = false; });
-      canvas.addEventListener("pointercancel", () => { isDragging = false; });
-
-      function nudgeMe(dir) {
-        const me = getMe(); if (!me) return;
-        const step = 36;
-        if (dir === "up") moveMeTo(me.x, me.y - step);
-        if (dir === "down") moveMeTo(me.x, me.y + step);
-        if (dir === "left") moveMeTo(me.x - step, me.y);
-        if (dir === "right") moveMeTo(me.x + step, me.y);
-      }
-      document.querySelectorAll(".dpad button").forEach((btn) => btn.addEventListener("click", () => nudgeMe(btn.dataset.dir)));
-
-      function toggleGps() {
-        const btn = document.getElementById("btnToggleGps");
-        const txt = document.getElementById("gpsBtnText");
-        if (state.gpsActive) {
-          if (state.gpsWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(state.gpsWatchId);
-          state.gpsWatchId = null; state.gpsActive = false;
-          btn.classList.remove("active"); txt.textContent = "GPS 연동";
-          showToast("시뮬레이션 이동 모드로 전환되었습니다.");
-          return;
-        }
-        if (!navigator.geolocation) {
-          showToast("이 브라우저는 GPS를 지원하지 않아 시뮬레이션으로 유지됩니다.");
-          return;
-        }
-        txt.textContent = "연결 중...";
-        state.gpsWatchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            const { latitude, longitude } = pos.coords;
-            if (!state.gpsActive) {
-              state.gpsActive = true;
-              btn.classList.add("active");
-              txt.textContent = "GPS ON";
-              if (state.isHost && !state.zoneAnchor) {
-                state.zoneAnchor = { lat: latitude, lng: longitude };
-                sendBroadcast("zone_update", { shrinking: state.shrinkEnabled, shrinkFactor: state.shrinkFactor, zoneAnchor: state.zoneAnchor });
-              }
-              showToast("실제 GPS 좌표가 실시간 공유됩니다!");
-            }
-            const anchor = state.zoneAnchor || { lat: latitude, lng: longitude };
-            const dy = (anchor.lat - latitude) * 111320;
-            const dx = (longitude - anchor.lng) * 111320 * Math.cos(anchor.lat * Math.PI / 180);
-            moveMeTo(ZONE_CENTER.x + dx * 2.2, ZONE_CENTER.y + dy * 2.2, latitude, longitude, true);
-          },
-          () => {
-            state.gpsActive = false; state.gpsWatchId = null;
-            btn.classList.remove("active"); txt.textContent = "GPS 연동";
-            showToast("GPS 권한이 없어 시뮬레이션으로 계속합니다.");
-          },
-          { enableHighAccuracy: true, maximumAge: 2000, timeout: 6000 }
-        );
-      }
-
-      /* -----------------------------
-       * Main Loop
-       * ----------------------------- */
-      let lastFrame = performance.now();
-      let hudAccum = 0;
-
-      function tick(now) {
-        const dt = Math.min(0.08, (now - lastFrame) / 1000);
-        lastFrame = now;
-        state.radarAngle = (state.radarAngle + dt * 1.35) % (Math.PI * 2);
-
-        for (let i = state.rippleEffects.length - 1; i >= 0; i--) {
-          const r = state.rippleEffects[i];
-          r.r += dt * 95; r.alpha = 1 - r.r / r.maxR;
-          if (r.r >= r.maxR) state.rippleEffects.splice(i, 1);
-        }
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
 
         if (state.running && !state.paused && !state.ended) {
-          if (state.roundEndAt) {
-            state.roundRemaining = Math.max(0, (state.roundEndAt - Date.now()) / 1000);
-          } else {
-            state.roundRemaining = Math.max(0, state.roundRemaining - dt);
-          }
+          if (state.roundEndAt) state.roundRemaining = Math.max(0, (state.roundEndAt - now) / 1000);
+          else state.roundRemaining = Math.max(0, state.roundRemaining - dt);
           state.pingRemaining -= dt;
-          if (state.pingRevealTimer > 0) state.pingRevealTimer = Math.max(0, state.pingRevealTimer - dt);
-          if (state.shrinkEnabled && state.isHost) state.shrinkFactor = Math.max(0.52, state.shrinkFactor - dt * 0.0045);
-
+          if (state.pingRevealTimer > 0) {
+            state.pingRevealTimer = Math.max(0, state.pingRevealTimer - dt);
+            if (state.pingRevealTimer === 0) renderPlayerMarkersOnMap();
+          }
+          if (state.shrinkEnabled && state.isHost && state.zoneRadiusM > 100) {
+            state.zoneRadiusM = Math.max(100, state.zoneRadiusM - dt * 1.5);
+            document.getElementById("zoneRadiusSlider").value = Math.round(state.zoneRadiusM);
+            document.getElementById("zoneRadiusText").textContent = `${Math.round(state.zoneRadiusM)}m`;
+            renderZoneOnMap();
+          }
           if (state.isHost && state.pingRemaining <= 0) triggerHostPing(false);
-
-          const zone = getActiveZone();
-          state.players.forEach((p) => {
-            if (p.id === state.myId || p.isReal || p.status === "CAUGHT" || !state.autoMove) return;
-            let nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-            if (!pointInPolygon(nx, ny, zone)) {
-              const ba = Math.atan2(ZONE_CENTER.y - p.y, ZONE_CENTER.x - p.x) + (Math.random() - 0.5) * 0.7;
-              const spd = p.role === "SEEK" ? 38 : 32;
-              p.vx = Math.cos(ba) * spd; p.vy = Math.sin(ba) * spd;
-              nx = p.x + p.vx * dt; ny = p.y + p.vy * dt;
-            }
-            p.x = nx; p.y = ny;
-          });
-
-          checkOutOfBounds();
           if (state.isHost) checkWinConditions();
         }
-
-        hudAccum += dt;
-        if (hudAccum >= 0.25) { hudAccum = 0; updateHud(); }
-        if (state.view === "map") drawMap();
-        requestAnimationFrame(tick);
-      }
+        updateHud();
+        checkRealOutOfBounds();
+      }, 500);
 
       /* -----------------------------
-       * Room Gate & UI Event Bindings
+       * Event Bindings
        * ----------------------------- */
       const gateOverlay = document.getElementById("roomGateOverlay");
       const gateError = document.getElementById("gateError");
+      const gateHostError = document.getElementById("gateHostError");
       const gateWait = document.getElementById("gateWait");
 
-      function showGateError(msg) {
+      function showGateError(msg, isHostTab = false) {
         gateWait.classList.remove("show");
-        gateError.textContent = msg;
-        gateError.classList.remove("show");
-        void gateError.offsetWidth;
-        gateError.classList.add("show");
+        const el = isHostTab ? gateHostError : gateError;
+        el.textContent = msg;
+        el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
         sound.playError();
       }
 
@@ -2608,7 +2008,7 @@
         document.getElementById("tabGatePlayer").classList.remove("active", "player");
         document.getElementById("gateHostForm").style.display = "block";
         document.getElementById("gatePlayerForm").style.display = "none";
-        gateError.classList.remove("show"); gateWait.classList.remove("show");
+        gateError.classList.remove("show"); gateHostError.classList.remove("show"); gateWait.classList.remove("show");
       });
 
       document.getElementById("tabGatePlayer").addEventListener("click", () => {
@@ -2616,97 +2016,85 @@
         document.getElementById("tabGateHost").classList.remove("active", "host");
         document.getElementById("gateHostForm").style.display = "none";
         document.getElementById("gatePlayerForm").style.display = "block";
-        gateError.classList.remove("show"); gateWait.classList.remove("show");
+        gateError.classList.remove("show"); gateHostError.classList.remove("show"); gateWait.classList.remove("show");
       });
 
       document.getElementById("btnRegenCode").addEventListener("click", () => {
         state.roomCode = randomFourDigits();
-        saveRoomMeta(); syncRoomCodeHints();
-        showToast(`새 방 코드 ${state.roomCode} 생성됨`);
+        syncRoomCodeHints();
       });
 
       document.getElementById("btnCreateRoom").addEventListener("click", () => {
         sound.ensure();
         const pinVal = document.getElementById("hostPinInput").value.trim();
-        if (!/^\d{4}$/.test(pinVal)) { showToast("관리자 PIN은 숫자 4자리로 입력해 주세요."); sound.playError(); return; }
-        state.adminPin = pinVal;
-        state.isHost = true;
-        state.isDemoMode = false;
-        state.roomLocked = false;
-        state.myNickname = document.getElementById("hostNickInput").value.trim() || "방장";
-        state.pendingRequests = [];
-        saveRoomMeta();
-        buildInitialPlayers(true);
-        syncPermissionUI();
-        gateOverlay.classList.remove("show");
-        switchView("lobby");
+        const nickVal = document.getElementById("hostNickInput").value.trim() || "방장";
+        if (!/^\d{4}$/.test(pinVal)) { showGateError("관리자 PIN은 숫자 4자리로 입력해 주세요.", true); return; }
+
+        gateHostError.classList.remove("show");
+        state.adminPin = pinVal; state.isHost = true; state.roomLocked = false;
+        state.myNickname = nickVal; state.pendingRequests = [];
+        state.roleAssigned = false; state.running = false;
+        state.players = [{ id: state.myId, name: nickVal, isHostPlayer: true, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false }];
 
         connectRoomChannel(state.roomCode, (ok) => {
-          if (ok) {
-            broadcastStateSync();
-            showToast(`✅ 실시간 방 ${state.roomCode} 개설 완료!`);
-          } else {
-            state.isDemoMode = true;
-            showToast("네트워크 제한으로 로컬 데모 모드로 동작합니다.");
+          if (!ok) {
+            showGateError("Supabase 실시간 서버에 연결하지 못했습니다. 네트워크 상태를 확인하고 다시 시도하세요.", true);
+            return;
           }
+          state.inRoom = true;
+          syncPermissionUI();
+          gateOverlay.classList.remove("show");
+          switchView("lobby");
+          broadcastStateSync();
+          showToast(`✅ 실시간 방 ${state.roomCode} 개설 완료!`);
         });
       });
 
       document.getElementById("btnJoinRoom").addEventListener("click", () => {
         sound.ensure();
         const codeVal = document.getElementById("playerCodeInput").value.trim();
-        const nickVal = document.getElementById("playerNickInput").value.trim() || "도전자";
+        const nickVal = document.getElementById("playerNickInput").value.trim();
         if (!/^\d{4}$/.test(codeVal)) { showGateError("4자리 숫자 방 코드를 입력해 주세요."); return; }
+        if (!nickVal) { showGateError("사용할 닉네임을 입력해 주세요."); return; }
 
-        state.roomCode = codeVal;
-        state.myNickname = nickVal;
-        state.isHost = false;
-        state.isDemoMode = false;
-        state.awaitingApproval = true;
+        state.roomCode = codeVal; state.myNickname = nickVal;
+        state.isHost = false; state.awaitingApproval = true;
         gateError.classList.remove("show");
-        gateWait.textContent = `방 ${codeVal}에 입장 요청을 보냈습니다. 방장의 승인을 기다리는 중...`;
+        gateWait.textContent = `방 ${codeVal}에 실시간 연결 중...`;
         gateWait.classList.add("show");
 
         connectRoomChannel(codeVal, (ok) => {
           if (!ok) {
-            gateWait.classList.remove("show");
-            showGateError("실시간 서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.");
+            state.awaitingApproval = false; gateWait.classList.remove("show");
+            showGateError("Supabase 실시간 서버에 연결하지 못했습니다.");
             return;
           }
+          gateWait.textContent = `방 ${codeVal}에 입장 요청을 보냈습니다. 방장의 승인을 기다리는 중...`;
           sendBroadcast("state_request", {});
           sendBroadcast("join_request", { id: state.myId, name: nickVal });
           clearTimeout(waitingTimer);
           waitingTimer = setTimeout(() => {
             if (state.awaitingApproval) {
-              gateWait.textContent = `방장 응답이 없습니다. 방 코드(${codeVal})가 맞는지, 방장이 방을 열어두었는지 확인하세요.`;
+              gateWait.textContent = `방장 응답이 없습니다. 방 코드(${codeVal})가 정확한지 확인하세요.`;
             }
           }, 9000);
         });
       });
 
-      document.getElementById("btnSoloDemo").addEventListener("click", () => {
-        sound.ensure();
-        disconnectRealtime();
-        state.isDemoMode = true;
-        state.isHost = true;
-        state.roomLocked = false;
-        state.myNickname = "방장 (데모)";
-        state.pendingRequests = [{ id: "sim_req_1", name: "태양", time: "방금 전", isSim: true }];
-        setRtStatus("demo");
-        buildInitialPlayers(true);
-        syncPermissionUI();
-        gateOverlay.classList.remove("show");
-        switchView("lobby");
-        showToast("⚡ 혼자 체험(로컬 데모) 모드로 입장했습니다!");
+      document.getElementById("btnReconnect").addEventListener("click", () => {
+        if (!state.inRoom || state.rtStatus === "connected") return;
+        connectRoomChannel(state.roomCode, (ok) => {
+          showToast(ok ? "실시간 서버에 다시 연결되었습니다." : "재연결에 실패했습니다.");
+        });
       });
 
       document.getElementById("btnLeaveRoom").addEventListener("click", () => {
-        disconnectRealtime();
-        gateOverlay.classList.add("show");
-        syncRoomCodeHints();
+        stopGps(); disconnectRealtime();
+        state.inRoom = false; state.players = []; state.pendingRequests = [];
+        state.roleAssigned = false; state.running = false;
+        gateOverlay.classList.add("show"); syncRoomCodeHints();
       });
 
-      /* Admin PIN modal */
       document.getElementById("btnPermBadge").addEventListener("click", () => {
         if (state.isHost) showToast(`방장 권한 활성 · 코드 ${state.roomCode} / PIN ${state.adminPin}`);
         else openPinModal();
@@ -2740,14 +2128,21 @@
       document.getElementById("btnLockRoomQuick").addEventListener("click", () => {
         if (!requireHost("입장 잠금/열기")) return;
         state.roomLocked = !state.roomLocked;
-        saveRoomMeta(); syncPermissionUI(); broadcastStateSync();
+        syncPermissionUI(); broadcastStateSync();
         showToast(state.roomLocked ? "🔒 입장이 마감되었습니다." : "🔓 입장이 열렸습니다.");
       });
 
-      document.getElementById("btnTotalMinus").addEventListener("click", () => { if (!requireHost("인원 변경")) return; if (state.totalPlayers > 4) state.totalPlayers--; syncLobbySummary(); });
-      document.getElementById("btnTotalPlus").addEventListener("click", () => { if (!requireHost("인원 변경")) return; if (state.totalPlayers < 12) state.totalPlayers++; syncLobbySummary(); });
-      document.getElementById("btnSeekerMinus").addEventListener("click", () => { if (!requireHost("술래 인원 변경")) return; if (state.seekerCount > 1) state.seekerCount--; syncLobbySummary(); });
-      document.getElementById("btnSeekerPlus").addEventListener("click", () => { if (!requireHost("술래 인원 변경")) return; if (state.seekerCount < Math.min(4, state.totalPlayers - 1)) state.seekerCount++; syncLobbySummary(); });
+      document.getElementById("btnSeekerMinus").addEventListener("click", () => {
+        if (!requireHost("술래 인원 변경")) return;
+        if (state.seekerCount > 1) state.seekerCount--;
+        syncLobbySummary();
+      });
+      document.getElementById("btnSeekerPlus").addEventListener("click", () => {
+        if (!requireHost("술래 인원 변경")) return;
+        const maxS = Math.max(1, Math.min(4, state.players.length - 1));
+        if (state.seekerCount < maxS) state.seekerCount++;
+        syncLobbySummary();
+      });
 
       document.querySelectorAll("#durationChips .chip").forEach((chip) => {
         chip.addEventListener("click", () => {
@@ -2771,44 +2166,63 @@
         });
       });
 
-      document.getElementById("btnStartRandom").addEventListener("click", () => { if (!requireHost("매치 시작")) return; assignRolesAndStart(null); });
-      document.getElementById("btnForceEndMatch").addEventListener("click", () => { if (!requireHost("매치 강제 종료")) return; finishMatch("HOST_END"); });
-      document.getElementById("btnDemoRun").addEventListener("click", () => assignRolesAndStart("RUN"));
-      document.getElementById("btnDemoSeek").addEventListener("click", () => assignRolesAndStart("SEEK"));
+      document.getElementById("btnStartRandom").addEventListener("click", () => {
+        if (!requireHost("매치 시작")) return;
+        assignRolesAndStart();
+      });
+      document.getElementById("btnForceEndMatch").addEventListener("click", () => {
+        if (!requireHost("매치 강제 종료")) return;
+        finishMatch("HOST_END");
+      });
 
-      document.getElementById("btnCancelReveal").addEventListener("click", () => { clearRevealTimers(); document.getElementById("roleOverlay").classList.remove("show"); });
+      document.getElementById("btnCancelReveal").addEventListener("click", () => {
+        clearRevealTimers(); document.getElementById("roleOverlay").classList.remove("show");
+      });
       document.getElementById("btnEnterMapNow").addEventListener("click", () => {
         clearRevealTimers(); document.getElementById("roleOverlay").classList.remove("show");
         state.running = true; switchView("map"); updateHud();
       });
 
-      document.getElementById("btnManualPing").addEventListener("click", () => { if (!requireHost("강제 Ping! 발송")) return; triggerHostPing(true); });
-      document.getElementById("btnToggleGps").addEventListener("click", toggleGps);
+      document.getElementById("btnManualPing").addEventListener("click", () => {
+        if (!requireHost("강제 Ping! 발송")) return;
+        triggerHostPing(true);
+      });
+      document.getElementById("btnToggleGps").addEventListener("click", () => {
+        if (state.gpsActive) stopGps(); else startGps();
+      });
+      document.getElementById("btnNoticeStartGps").addEventListener("click", startGps);
+      document.getElementById("btnTileTheme").addEventListener("click", toggleTileTheme);
+
+      document.getElementById("btnCenterMe").addEventListener("click", () => {
+        const me = getMe();
+        if (map && me && me.hasGps) map.setView([me.lat, me.lng], 16);
+        else if (map && state.zoneAnchor) map.setView([state.zoneAnchor.lat, state.zoneAnchor.lng], 15);
+        else showToast("먼저 GPS를 켜서 위치를 잡아주세요.");
+      });
+
+      document.getElementById("zoneRadiusSlider").addEventListener("input", (e) => {
+        if (!state.isHost) return;
+        state.zoneRadiusM = Number(e.target.value);
+        document.getElementById("zoneRadiusText").textContent = `${state.zoneRadiusM}m`;
+        renderZoneOnMap();
+        updateHud();
+        sendBroadcast("zone_update", {
+          zoneAnchor: state.zoneAnchor,
+          zoneRadiusM: state.zoneRadiusM,
+          shrinking: state.shrinkEnabled
+        });
+      });
 
       document.getElementById("btnToggleShrink").addEventListener("click", (e) => {
         if (!requireHost("안전 구역 축소")) return;
         state.shrinkEnabled = !state.shrinkEnabled;
         e.currentTarget.textContent = state.shrinkEnabled ? "구역 축소 ON" : "구역 축소 OFF";
         e.currentTarget.classList.toggle("on", state.shrinkEnabled);
-        sendBroadcast("zone_update", { shrinking: state.shrinkEnabled, shrinkFactor: state.shrinkFactor, zoneAnchor: state.zoneAnchor });
-        updateHud();
-      });
-
-      document.getElementById("btnToggleAutoMove").addEventListener("click", (e) => {
-        state.autoMove = !state.autoMove;
-        e.currentTarget.textContent = state.autoMove ? "자동 이동 ON" : "자동 이동 OFF";
-        e.currentTarget.classList.toggle("on", state.autoMove);
-      });
-
-      document.getElementById("btnTestOob").addEventListener("click", () => { moveMeTo(75, 110); showToast("플레이 존 이탈 경고 테스트 중"); });
-      document.getElementById("btnReturnZone").addEventListener("click", () => { moveMeTo(ZONE_CENTER.x, ZONE_CENTER.y); showToast("안전 구역 복귀 완료"); });
-
-      document.getElementById("btnSimJoinRequest").addEventListener("click", () => {
-        if (!requireHost("가상 요청 추가")) return;
-        if (state.roomLocked) { showToast("입장이 마감되어 새 요청을 받을 수 없습니다."); return; }
-        const name = EXTRA_CANDIDATES[Math.floor(Math.random() * EXTRA_CANDIDATES.length)];
-        state.pendingRequests.push({ id: "sim_" + Date.now(), name, time: "방금 전", isSim: true });
-        renderPendingList(); showToast(`${name}님 가상 입장 요청 도착`);
+        sendBroadcast("zone_update", {
+          zoneAnchor: state.zoneAnchor,
+          zoneRadiusM: state.zoneRadiusM,
+          shrinking: state.shrinkEnabled
+        });
       });
 
       document.getElementById("btnPauseMatch").addEventListener("click", (e) => {
@@ -2821,27 +2235,25 @@
       });
 
       document.getElementById("btnResetMatch").addEventListener("click", () => {
-        if (!requireHost("라운드 초기화")) return;
-        assignRolesAndStart(null);
+        if (!requireHost("다시 배정")) return;
+        assignRolesAndStart();
       });
 
       document.getElementById("btnPlayAgain").addEventListener("click", () => {
-        if (!requireHost("새 매치 시작")) return;
+        if (!requireHost("로비로 돌아가기")) return;
         document.getElementById("winnerOverlay").classList.remove("show");
         switchView("lobby");
       });
-      document.getElementById("btnCloseWinner").addEventListener("click", () => document.getElementById("winnerOverlay").classList.remove("show"));
+      document.getElementById("btnCloseWinner").addEventListener("click", () => {
+        document.getElementById("winnerOverlay").classList.remove("show");
+      });
 
-      window.addEventListener("resize", () => { if (state.view === "map") resizeCanvas(); });
+      window.addEventListener("resize", () => { if (map && state.view === "map") map.invalidateSize(); });
 
       /* Boot */
-      initMapGeometry();
+      syncRoomCodeHints();
       syncLobbySummary();
-      buildInitialPlayers(true);
-      syncPermissionUI();
-      resizeCanvas();
       updateHud();
-      requestAnimationFrame(tick);
     })();
   </script>
 </body>
