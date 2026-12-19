@@ -497,7 +497,7 @@
         <li><strong>러시(스피드)</strong>: 내 색·아이콘이 뜨면 즉시 탭! 후반으로 갈수록 ~1.45초 → ~0.60초로 가속됩니다.</li>
         <li><strong>홀드(협동)</strong>: 내 색 타일을 원이 닫힐 때까지 길게 눌러 점수 획득 (~2.40초 → ~1.35초).</li>
         <li><strong>페어(집중력)</strong>: 위아래(가로모드 좌우) 2칸이 같은 색·아이콘으로 맞으면 즉시 탭 (~0.96초 → ~0.44초).</li>
-        <li><strong>실수 패널티</strong>: 다른 색·아이콘을 잘못 누르면 <strong>-5점</strong>과 함께 빨간 경고·진동·부저가 울립니다.</li>
+        <li><strong>공유 테이블 득점</strong>: 어느 폰에서든 해당 색·아이콘 주인에게 즉시 점수 지급! 남의 색을 잘못 누르면 상대 점수가 올라가요.</li>
       </ul>
     </div>
   </div>
@@ -942,16 +942,31 @@
         startMatchLocal(false);
       });
 
-      channel.on("broadcast", { event: "score_update" }, ({ payload }) => {
-        if (!payload) return;
-        const p = state.players.find((x) => x.id === payload.playerId);
-        if (p) {
-          p.score = payload.score;
+      channel.on("broadcast", { event: "tile_score" }, ({ payload }) => {
+        if (!payload || !payload.ownerId) return;
+        if (payload.eventId && seenScoreEvents.has(payload.eventId)) return;
+        if (payload.eventId) {
+          seenScoreEvents.add(payload.eventId);
+          if (seenScoreEvents.size > 400) {
+            const first = seenScoreEvents.values().next().value;
+            seenScoreEvents.delete(first);
+          }
+        }
+        const owner = state.players.find((x) => x.id === payload.ownerId);
+        if (owner) {
+          const pts = Number(payload.points) || 1;
+          owner.score += pts;
           if (state.running) renderScoreboard();
         }
       });
 
-      channel.on("broadcast", { event: "game_end" }, () => {
+      channel.on("broadcast", { event: "game_end" }, ({ payload }) => {
+        if (payload && Array.isArray(payload.scores)) {
+          payload.scores.forEach((sc) => {
+            const p = state.players.find((x) => x.id === sc.id);
+            if (p && typeof sc.score === "number") p.score = sc.score;
+          });
+        }
         if (state.running) finishGame();
       });
 
@@ -1008,16 +1023,26 @@
       return c;
     }
 
-    function pickSmartColor(forceMineChance = 0.34) {
-      if (Math.random() < forceMineChance) return state.myColorId % PALETTE.length;
+    const seenScoreEvents = new Set();
+
+    function getOwnerByColor(colorId) {
+      return state.players.find((p) => (p.colorId % PALETTE.length) === (colorId % PALETTE.length)) || null;
+    }
+
+    // Prioritize all active players' colors/icons across every phone on the table
+    function pickSmartColor(ownedChance = 0.80) {
+      const owned = state.players.map((p) => p.colorId % PALETTE.length);
+      if (owned.length > 0 && Math.random() < ownedChance) {
+        return owned[Math.floor(Math.random() * owned.length)];
+      }
       return pickColor();
     }
 
     function replaceHalf(hIdx) {
       const other = state.halves[1 - hIdx];
-      let nextColor = pickSmartColor(0.36);
+      let nextColor = pickSmartColor(0.80);
       if (state.mode === "pair") {
-        nextColor = Math.random() < 0.32 ? other.colorId : pickColor(other.colorId);
+        nextColor = Math.random() < 0.34 ? other.colorId : pickSmartColor(0.84);
       }
       state.halves[hIdx] = {
         colorId: nextColor,
@@ -1034,10 +1059,22 @@
       [0, 1].forEach((idx) => {
         const btn = document.getElementById("half" + idx);
         const pal = PALETTE[state.halves[idx].colorId];
+        const owner = getOwnerByColor(pal.id);
         btn.style.background = pal.bg;
-        const subTxt = state.mode === "pair"
-          ? (matched ? "⚡ 일치! 지금 탭!" : "위아래 일치 시 탭")
-          : (pal.id === state.myColorId ? (state.mode === "hold" ? "길게 누르기!" : "내 타일! 탭!") : "다른 색 주의");
+        let subTxt;
+        if (state.mode === "pair") {
+          subTxt = matched
+            ? (owner ? `⚡ 일치! ${owner.name} +2점` : "⚡ 일치! (중립)")
+            : (owner ? `${owner.name}의 타일` : "중립 타일");
+        } else if (owner) {
+          if (owner.id === myId) {
+            subTxt = state.mode === "hold" ? "내 타일! 길게 누르기 (+1)" : "내 타일! 탭! (+1)";
+          } else {
+            subTxt = state.mode === "hold" ? `${owner.name} 타일 (길게 +1)` : `${owner.name} 타일 (+1)`;
+          }
+        } else {
+          subTxt = "중립 타일 (0점)";
+        }
         btn.innerHTML = `<div class="g-ico">${iconSvg(pal, 78)}</div><div class="g-lbl">${pal.name}</div><div class="g-sub">${subTxt}</div>`;
       });
     }
@@ -1066,26 +1103,36 @@
       setTimeout(() => d.remove(), 660);
     }
 
-    function triggerPenalty(x, y) {
+    function triggerMutedBump(x, y, label = "중립") {
       sfx.miss();
-      if (navigator.vibrate) navigator.vibrate([90, 40, 90]);
-      const fl = document.getElementById("penaltyFlash");
-      fl.classList.add("show");
-      setTimeout(() => fl.classList.remove("show"), 160);
+      if (navigator.vibrate) navigator.vibrate(45);
       const bw = document.getElementById("boardWrap");
       bw.classList.remove("shake");
       void bw.offsetWidth;
       bw.classList.add("shake");
-      popText(x, y, "-5점!", "#ff4d6d");
+      popText(x, y, label, "#cbd5e1");
     }
 
-    function applyMyScore(delta, x, y, showPop = true) {
-      const me = state.players.find((p) => p.id === myId);
-      if (!me) return;
-      me.score += delta;
-      if (showPop) popText(x, y, delta > 0 ? `+${delta}` : `${delta}`, delta > 0 ? "#69f0ae" : "#ff4d6d");
-      send("score_update", { playerId: myId, score: me.score });
+    function awardTileScore(owner, comboId, points, x, y, halfIdx) {
+      if (!owner) return;
+      const eventId = `${myId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      seenScoreEvents.add(eventId);
+      // Optimistic same-tick update
+      owner.score += points;
+      const pal = PALETTE[comboId % PALETTE.length];
+      popText(x, y, `+${points} ${owner.name}!`, owner.id === myId ? "#69f0ae" : pal.color);
+      if (navigator.vibrate) navigator.vibrate(25);
       renderScoreboard();
+      // Atomic delta broadcast so concurrent taps across all phones never overwrite each other
+      send("tile_score", {
+        eventId,
+        ownerId: owner.id,
+        comboId,
+        points,
+        sourcePhoneId: myId,
+        halfIdx,
+        ts: Date.now()
+      });
     }
 
     function onHalfDown(e, hIdx) {
@@ -1094,25 +1141,28 @@
       const x = e.clientX || window.innerWidth / 2;
       const y = e.clientY || window.innerHeight / 2;
       const colorId = state.halves[hIdx].colorId;
+      const owner = getOwnerByColor(colorId);
 
       if (state.mode === "pair") {
         if (state.halves[0].colorId === state.halves[1].colorId) {
-          sfx.hit();
-          applyMyScore(10, x, y);
+          if (owner) {
+            sfx.hit();
+            awardTileScore(owner, colorId, 2, x, y, hIdx);
+          } else {
+            triggerMutedBump(x, y, "중립 일치");
+          }
           replaceHalf(0);
           replaceHalf(1);
         } else {
-          triggerPenalty(x, y);
-          applyMyScore(-5, x, y, false);
+          triggerMutedBump(x, y, "불일치");
         }
         return;
       }
 
       if (state.mode === "hold") {
         cancelHold(hIdx);
-        if (colorId !== state.myColorId) {
-          triggerPenalty(x, y);
-          applyMyScore(-5, x, y, false);
+        if (!owner) {
+          triggerMutedBump(x, y, "중립");
           return;
         }
         const btn = document.getElementById("half" + hIdx);
@@ -1130,20 +1180,19 @@
           state.holdTimers[hIdx] = null;
           if (!state.running) return;
           sfx.holdOk();
-          applyMyScore(15, x, y);
+          awardTileScore(owner, colorId, 1, x, y, hIdx);
           replaceHalf(hIdx);
         }, 550);
         return;
       }
 
-      // Rush mode
-      if (colorId === state.myColorId) {
+      // Rush mode: ANY owned tile awards +1 directly to that color/icon's owner
+      if (owner) {
         sfx.hit();
-        applyMyScore(10, x, y);
+        awardTileScore(owner, colorId, 1, x, y, hIdx);
         replaceHalf(hIdx);
       } else {
-        triggerPenalty(x, y);
-        applyMyScore(-5, x, y, false);
+        triggerMutedBump(x, y, "중립");
       }
     }
 
@@ -1191,6 +1240,7 @@
           players: state.players
         });
       }
+      seenScoreEvents.clear();
       state.running = true;
       document.getElementById("viewSetup").classList.remove("active");
       document.getElementById("viewPlay").classList.add("active");
@@ -1218,7 +1268,7 @@
       });
 
       if (left <= 0) {
-        if (state.isHost) send("game_end", {});
+        if (state.isHost) send("game_end", { scores: state.players.map((p) => ({ id: p.id, score: p.score })) });
         finishGame();
       }
     }
