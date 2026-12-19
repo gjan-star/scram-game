@@ -758,7 +758,7 @@
       border-color: rgba(255, 42, 75, 0.55);
     }
   </style>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -1326,6 +1326,8 @@
         pingIntervalSec: 120,
 
         matchStartAt: null,
+        clockOffsetMs: 0,
+        bestRttMs: Infinity,
         roundEndAt: null,
         roundRemaining: 900,
         pingRemaining: 120,
@@ -1406,7 +1408,7 @@
 
       function openCatchConfirmModal(req) {
         closeCatchConfirmModal();
-        state.pendingCatchReceived = { ...req, expiresAt: Date.now() + 20000 };
+        state.pendingCatchReceived = { ...req, expiresAt: Number(req.expiresAt) || (hostNowMs() + 20000) };
         document.getElementById("catchConfirmTitle").textContent = `🚨 ${req.seekerName || "술래"}의 잡기 요청!`;
         document.getElementById("catchConfirmBody").textContent =
           `추정 거리 약 ${typeof req.distanceM === "number" ? req.distanceM : "?"}m. 실제로 잡혔는지 확인해 주세요.`;
@@ -1418,7 +1420,7 @@
 
         const tick = () => {
           if (!state.pendingCatchReceived) return;
-          const left = Math.max(0, Math.ceil((state.pendingCatchReceived.expiresAt - Date.now()) / 1000));
+          const left = Math.max(0, Math.ceil((state.pendingCatchReceived.expiresAt - hostNowMs()) / 1000));
           timerEl.textContent = `응답 대기 ${left}초`;
           if (left <= 0) {
             closeCatchConfirmModal();
@@ -1763,6 +1765,18 @@
         updatePresenceBadge();
       }
 
+      function hostNowMs() {
+        return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
+      }
+      function sendClockPing() {
+        if (!state.channel || state.isHost) return;
+        sendBroadcast("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+      }
+      function startClientClockSync() {
+        if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
+        sendClockPing(); setTimeout(sendClockPing, 280); setTimeout(sendClockPing, 650);
+      }
+
       function sendBroadcast(event, payload = {}) {
         if (!rtChannel || state.rtStatus !== "connected") return;
         rtChannel.send({
@@ -1843,6 +1857,7 @@
         });
 
         ch.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+          if (payload && payload.targetId === myId) startClientClockSync();
           if (!payload || payload.targetId !== state.myId) return;
           clearTimeout(waitingTimer);
           state.awaitingApproval = false;
@@ -1875,13 +1890,25 @@
           sound.playError();
         });
 
+        ch.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+          if (!state.isHost || !payload || !payload.from) return;
+          sendBroadcast("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+        });
+        ch.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+          if (state.isHost || !payload || payload.to !== myId) return;
+          const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+          if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+          const rtt = now - t0;
+          if (rtt >= 0 && rtt < state.bestRttMs) { state.bestRttMs = rtt; state.clockOffsetMs = hostNow - (t0 + rtt / 2); }
+        });
+
         ch.on("broadcast", { event: "match_start" }, ({ payload }) => {
           if (!payload || payload.senderId === state.myId) return;
           state.roundDurationSec = payload.roundDurationSec || state.roundDurationSec;
           state.pingIntervalSec = payload.pingIntervalSec || state.pingIntervalSec;
           state.matchStartAt = payload.matchStartAt || (payload.roundEndAt - (payload.roundDurationSec || state.roundDurationSec) * 1000);
           state.roundEndAt = payload.roundEndAt;
-          state.roundRemaining = Math.max(0, (payload.roundEndAt - Date.now()) / 1000);
+          state.roundRemaining = Math.max(0, (payload.roundEndAt - hostNowMs()) / 1000);
           if (payload.zoneCenter) state.zoneAnchor = payload.zoneCenter;
           if (typeof payload.initialRadiusM === "number") state.initialRadiusM = payload.initialRadiusM;
           if (typeof payload.finalRadiusM === "number") state.finalRadiusM = payload.finalRadiusM;
@@ -2286,7 +2313,7 @@
 
         state.myRole = rolesMap[state.myId] || "RUN";
         state.roleAssigned = true;
-        state.matchStartAt = Date.now();
+        state.matchStartAt = Date.now() + 900;
         state.roundEndAt = state.matchStartAt + state.roundDurationSec * 1000;
         state.initialRadiusM = Math.max(200, Math.round(state.zoneRadiusM || 500));
         state.finalRadiusM = Math.max(40, Math.round(state.initialRadiusM * 0.15));
@@ -2563,7 +2590,7 @@
         lastTick = now;
 
         if (state.running && !state.paused && !state.ended) {
-          if (state.roundEndAt) state.roundRemaining = Math.max(0, (state.roundEndAt - now) / 1000);
+          if (state.roundEndAt) state.roundRemaining = Math.max(0, (state.roundEndAt - hostNowMs()) / 1000);
           else state.roundRemaining = Math.max(0, state.roundRemaining - dt);
           state.pingRemaining -= dt;
           if (state.pingRevealTimer > 0) {
@@ -2826,7 +2853,7 @@
           ts: Date.now()
         };
         sendBroadcast("catch_request", payload);
-        state.pendingCatchSent = { ...payload, expiresAt: Date.now() + 20000 };
+        state.pendingCatchSent = { ...payload, expiresAt: hostNowMs() + 20000 };
         if (catchSentTick) clearInterval(catchSentTick);
         catchSentTick = setInterval(updateProximityCatchUI, 500);
         updateProximityCatchUI();
@@ -2925,7 +2952,7 @@
       document.getElementById("btnPauseMatch").addEventListener("click", (e) => {
         if (!requireHost("일시정지/재개")) return;
         state.paused = !state.paused;
-        if (!state.paused) state.roundEndAt = Date.now() + state.roundRemaining * 1000;
+        if (!state.paused) state.roundEndAt = hostNowMs() + state.roundRemaining * 1000;
         e.currentTarget.textContent = state.paused ? "▶️ 매치 재개" : "⏸️ 일시정지";
         sendBroadcast("match_pause", { paused: state.paused, roundEndAt: state.roundEndAt, roundRemaining: state.roundRemaining });
         updateHud();

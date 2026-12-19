@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>펭귄 썰매 대회 · 모바일 자이로 레이스</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
   <style>
     :root {
       --sky-top: #1d9bf0;
@@ -386,7 +386,7 @@
 
     const state = {
       isHost: true, approved: false, autoApprove: true, roomCode: "", nickname: savedNick,
-      players: [], pending: [], running: false, finished: false, startAt: 0,
+      players: [], pending: [], running: false, finished: false, startAt: 0, clockOffsetMs: 0, bestRttMs: Infinity, clockPingTimer: null,
       // Gyro
       gyroOk: false, rawGamma: 0, zeroGamma: 0,
       // Local sled physics
@@ -412,6 +412,14 @@
       if (sbClient) return sbClient;
       if (window.supabase && window.supabase.createClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       return sbClient;
+    }
+    function hostNowMs() { return Date.now() + (state.isHost ? 0 : state.clockOffsetMs); }
+    function sendClockPing() { if (!channel || state.isHost) return; send("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() }); }
+    function startClientClockSync() {
+      if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
+      sendClockPing(); setTimeout(sendClockPing, 260); setTimeout(sendClockPing, 620);
+      if (state.clockPingTimer) clearInterval(state.clockPingTimer);
+      state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
     function send(ev, p) { if (channel) channel.send({ type: "broadcast", event: ev, payload: p }).catch(() => {}); }
 
@@ -596,6 +604,7 @@
         if (!state.pending.some(x => x.id === payload.id)) { const req = { id: payload.id, name: payload.name || "참가자", photo: payload.photo || "" }; if (state.autoApprove) approveJoiner(req, true); else { state.pending.push(req); renderLobbyMembers(); } }
       });
       channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (payload && payload.targetId === myId) startClientClockSync();
         if (!payload || payload.targetId !== myId) return; state.approved = true; if (Array.isArray(payload.players)) state.players = payload.players;
         document.getElementById("waitApprovalBanner").style.display = "none"; document.getElementById("onlineRoomBox").style.display = "block";
         renderLobbyMembers(); toast("✅ 입장 승인 완료!");
@@ -603,12 +612,27 @@
       channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectRoom(); toast("❌ 거절되었습니다."); });
       channel.on("broadcast", { event: "state_sync" }, ({ payload }) => { if (!payload || (!state.approved && !state.isHost)) return; if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); } });
       channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find(x => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.from) return;
+        send("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (state.isHost || !payload || payload.to !== myId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < state.bestRttMs) { state.bestRttMs = rtt; state.clockOffsetMs = hostNow - (t0 + rtt / 2); }
+      });
       channel.on("broadcast", { event: "race_start" }, ({ payload }) => { if (!payload) return; startRaceLocal(payload); });
       channel.on("broadcast", { event: "pos" }, ({ payload }) => {
         if (!payload || !payload.id) return;
         const p = state.players.find(x => x.id === payload.id);
         if (p) {
-          p.x = payload.x; p.dist = payload.dist; p.airZ = payload.airZ || 0;
+          if (payload.sentAt && p._lastSentAt && payload.sentAt < p._lastSentAt) return;
+          if (payload.sentAt) p._lastSentAt = payload.sentAt;
+          p.targetX = typeof payload.x === "number" ? payload.x : p.x;
+          p.targetDist = typeof payload.dist === "number" ? payload.dist : p.dist;
+          p.targetAirZ = typeof payload.airZ === "number" ? payload.airZ : (p.airZ || 0);
           if (typeof payload.score === "number") p.score = payload.score;
           if (typeof payload.coins === "number") p.coins = payload.coins;
           if (payload.finishTime) p.finishTime = payload.finishTime;
@@ -632,7 +656,7 @@
       if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
       if (state.pending.length > 0) [...state.pending].forEach(r => approveJoiner(r, true));
       if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
-      const payload = { players: state.players.map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 })), seed: Math.floor(Math.random() * 999999) + 1, startAt: Date.now() };
+      const payload = { players: state.players.map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 })), seed: Math.floor(Math.random() * 999999) + 1, startAt: Date.now() + 900 };
       send("race_start", payload);
       startRaceLocal(payload);
     }
@@ -640,7 +664,7 @@
     function startRaceLocal(payload) {
       if (state.rafId) cancelAnimationFrame(state.rafId);
       if (state.syncTimer) clearInterval(state.syncTimer);
-      state.players = (payload.players || []).map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 }));
+      state.players = (payload.players || []).map(p => ({ ...p, x: 0, dist: 0, airZ: 0, targetX: 0, targetDist: 0, targetAirZ: 0, _lastSentAt: 0, finishTime: null, score: 0, coins: 0 }));
       state.seed = payload.seed || 42;
       const course = buildCourse(state.seed);
       state.objects = course.objs;
@@ -657,13 +681,27 @@
       state.syncTimer = setInterval(() => {
         if (!state.running) return;
         const me = state.players.find(p => p.id === myId);
-        send("pos", { id: myId, x: Number(state.x.toFixed(3)), dist: Math.round(state.dist), airZ: Number(state.airZ.toFixed(2)), score: state.score, coins: state.coins, finishTime: me ? me.finishTime : null });
+        send("pos", { id: myId, sentAt: hostNowMs(), x: Number(state.x.toFixed(3)), dist: Math.round(state.dist), airZ: Number(state.airZ.toFixed(2)), score: state.score, coins: state.coins, finishTime: me ? me.finishTime : null });
       }, 125);
     }
 
     function loop(now) {
       if (!state.running) return;
-      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - state.lastFrame) / 1000));
+      if (state.startAt && hostNowMs() < state.startAt) {
+        state.lastFrame = now;
+        try { drawScene(); } catch (_) {}
+        state.rafId = requestAnimationFrame(loop);
+        return;
+      }
+      for (const p of state.players) {
+        if (p.id !== myId) {
+          const k = Math.min(1, dt * 11);
+          if (typeof p.targetX === "number") p.x += (p.targetX - (p.x || 0)) * k;
+          if (typeof p.targetDist === "number") p.dist += (p.targetDist - (p.dist || 0)) * k;
+          if (typeof p.targetAirZ === "number") p.airZ += (p.targetAirZ - (p.airZ || 0)) * k;
+        }
+      }
       state.lastFrame = now;
       const t = Date.now();
 
@@ -738,7 +776,7 @@
         if (state.dist >= GOAL_DIST) {
           state.finished = true;
           if (me) me.finishTime = t - state.startAt;
-          send("pos", { id: myId, x: state.x, dist: GOAL_DIST, airZ: 0, score: state.score, coins: state.coins, finishTime: me ? me.finishTime : t - state.startAt });
+          send("pos", { id: myId, sentAt: hostNowMs(), x: state.x, dist: GOAL_DIST, airZ: 0, score: state.score, coins: state.coins, finishTime: me ? me.finishTime : t - state.startAt });
           toast("🏁 결승선 통과!");
           spawnBurst(w * 0.5, h * 0.25, "#fde047", 36, 180);
           checkAllFinished();

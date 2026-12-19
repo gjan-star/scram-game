@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>송년회 추첨기 4종 · 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
   <style>
     :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -159,6 +159,23 @@
     let mode = "roulette", busy = false, rafId = null, sbClient = null, channel = null, toastTimer = null;
     const roomPhotos = new Map();
 
+    let isDrawHost = true, clockOffsetMs = 0, bestRttMs = Infinity, drawStartTimer = null;
+    const drawClientId = "d-" + Math.random().toString(36).slice(2, 8);
+    function hostNowMs() { return Date.now() + (isDrawHost ? 0 : clockOffsetMs); }
+    function makeSeededRng(seed) {
+      let a = (Number(seed) >>> 0) || 1;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function sendDrawPing() {
+      if (!channel || isDrawHost) return;
+      channel.send({ type: "broadcast", event: "clock_ping", payload: { from: drawClientId, t0: Date.now() } }).catch(() => {});
+    }
+
     function toast(m) { const el=document.getElementById("toast"); el.textContent=m; el.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),2200); }
     function getNames() {
       const raw = document.getElementById("inpNames").value;
@@ -200,8 +217,8 @@
       // Top pointer
       ctx.fillStyle="#facc15"; ctx.beginPath(); ctx.moveTo(cx, 26); ctx.lineTo(cx-12, 6); ctx.lineTo(cx+12, 6); ctx.closePath(); ctx.fill();
     }
-    function runRoulette(names) {
-      busy=true; let angle=0, vel=0.38+Math.random()*0.22;
+    function runRoulette(names, rng = Math.random) {
+      busy=true; let angle=0, vel=0.38+rng()*0.22;
       const tick=()=>{
         angle+=vel; vel*=0.985;
         drawWheel(names, angle);
@@ -217,11 +234,11 @@
     }
 
     // 2. Domino (circle of dominoes falling until 1 last standing winner)
-    function runDomino(names) {
+    function runDomino(names, rng = Math.random) {
       busy=true;
       const fallen = new Set();
       const order = names.map((_,i)=>i);
-      for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+      for(let i=order.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
       const winnerIdx = order.pop();
       let step=0, lastT=performance.now();
       const W=cv.width, H=cv.height, cx=W/2, cy=H/2, r=122;
@@ -254,10 +271,10 @@
     }
 
     // 3. Marble Race (pegs + rotating crossbar)
-    function runMarble(names) {
+    function runMarble(names, rng = Math.random) {
       busy=true;
       const W=cv.width, H=cv.height;
-      const balls = names.map((n,i)=>({ name:n, color:COLORS[i%COLORS.length], x:60+(i+0.5)*((W-120)/names.length), y:22, vx:(Math.random()-0.5)*1.6, vy:0.5+Math.random()*0.6 }));
+      const balls = names.map((n,i)=>({ name:n, color:COLORS[i%COLORS.length], x:60+(i+0.5)*((W-120)/names.length), y:22, vx:(rng()-0.5)*1.6, vy:0.5+rng()*0.6 }));
       let crossAngle = 0;
       const pegs=[];
       for(let row=0;row<4;row++){ for(let col=0;col<5;col++){ pegs.push({x:58+col*61+(row%2?30:0), y:78+row*58}); } }
@@ -277,7 +294,7 @@
           if(b.x<16||b.x>W-16) b.vx*=-0.8;
           for(const pg of pegs){
             const dx=b.x-pg.x, dy=b.y-pg.y, dist=Math.hypot(dx,dy);
-            if(dist<17&&dist>0.1){ b.vx=(dx/dist)*2.3+(Math.random()-0.5)*0.6; b.vy=Math.max(0.6,(dy/dist)*1.8); }
+            if(dist<17&&dist>0.1){ b.vx=(dx/dist)*2.3+(rng()-0.5)*0.6; b.vy=Math.max(0.6,(dy/dist)*1.8); }
           }
           // Crossbar bump
           if(Math.hypot(b.x-W/2, b.y-(H/2+24))<62) b.vx += Math.sin(crossAngle)*0.35;
@@ -292,7 +309,7 @@
     }
 
     // 4. Mini Race
-    function runMiniRace(names) {
+    function runMiniRace(names, rng = Math.random) {
       busy=true;
       const W=cv.width, H=cv.height;
       const runners = names.map((n,i)=>({ name:n, color:COLORS[i%COLORS.length], x:28 }));
@@ -302,7 +319,7 @@
         const laneH = Math.min(46, (H-20)/runners.length);
         for(let i=0;i<runners.length;i++){
           const r=runners[i];
-          r.x += 0.8 + Math.random()*3.2;
+          r.x += 0.8 + rng()*3.2;
           const y=18+i*laneH+laneH/2;
           ctx.fillStyle="rgba(30,41,59,0.75)"; ctx.fillRect(14,y-14,W-48,28);
           ctx.fillStyle=r.color; ctx.fillRect(14,y-14,Math.max(8,r.x-14),28);
@@ -329,15 +346,40 @@
       }
     }
 
+    function launchDrawScheduled(payload) {
+      if (drawStartTimer) { clearTimeout(drawStartTimer); drawStartTimer = null; }
+      stopAnim();
+      mode = payload.mode || mode;
+      document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      const names = Array.isArray(payload.names) && payload.names.length >= 2 ? payload.names : getNames();
+      if (Array.isArray(payload.names) && payload.names.length >= 2) {
+        document.getElementById("inpNames").value = payload.names.join(", ");
+        document.getElementById("countLabel").textContent = `${payload.names.length}명`;
+      }
+      const rng = makeSeededRng(payload.seed);
+      document.getElementById("btnStartDraw").disabled = true;
+      const waitMs = payload.startAt ? Math.max(0, Number(payload.startAt) - hostNowMs()) : 0;
+      const run = () => {
+        drawStartTimer = null;
+        if (mode === "roulette") runRoulette(names, rng);
+        else if (mode === "domino") runDomino(names, rng);
+        else if (mode === "marble") runMarble(names, rng);
+        else runMiniRace(names, rng);
+      };
+      if (waitMs > 16) drawStartTimer = setTimeout(run, waitMs);
+      else run();
+    }
+
     function startDraw() {
       const names = getNames();
       if (names.length < 2) { toast("최소 2명 이상 이름을 입력해 주세요!"); return; }
-      stopAnim();
-      document.getElementById("btnStartDraw").disabled = true;
-      if (mode === "roulette") runRoulette(names);
-      else if (mode === "domino") runDomino(names);
-      else if (mode === "marble") runMarble(names);
-      else runMiniRace(names);
+      const seed = Math.floor(Math.random() * 2147483647) + 1;
+      const startAt = channel ? Date.now() + 700 : Date.now();
+      const payload = { mode, names, seed, startAt };
+      if (channel) {
+        channel.send({ type: "broadcast", event: "draw_start", payload }).catch(() => {});
+      }
+      launchDrawScheduled(payload);
     }
 
     // Optional live room sync (auto-adds joined players to name box)
@@ -346,7 +388,25 @@
       if (!window.supabase || !window.supabase.createClient) { toast("Supabase 로드 실패"); return; }
       if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (channel) { try{sbClient.removeChannel(channel);}catch(_){} }
+      isDrawHost = Boolean(asHost);
+      clockOffsetMs = 0; bestRttMs = Infinity;
       channel = sbClient.channel(`draw-room-${code}`, { config: { broadcast: { self: false } } });
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!isDrawHost || !payload || !payload.from) return;
+        channel.send({ type: "broadcast", event: "clock_pong", payload: { to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() } }).catch(() => {});
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (isDrawHost || !payload || payload.to !== drawClientId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < bestRttMs) { bestRttMs = rtt; clockOffsetMs = hostNow - (t0 + rtt / 2); }
+      });
+      channel.on("broadcast", { event: "draw_start" }, ({ payload }) => {
+        if (!payload || !payload.seed) return;
+        launchDrawScheduled(payload);
+      });
+      if (!isDrawHost) { setTimeout(sendDrawPing, 450); setTimeout(sendDrawPing, 950); setTimeout(sendDrawPing, 1600); }
       channel.on("broadcast", { event: "join" }, ({ payload }) => {
         if (!payload || !payload.name) return;
         if (payload.photo) roomPhotos.set(payload.name, payload.photo);

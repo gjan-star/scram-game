@@ -390,7 +390,7 @@
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
   </style>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -635,6 +635,9 @@
       maxSeqLen: 3,
       lastSeqKey: "",     // prevents repeating identical sequence on consecutive turns
       running: false,
+      clockOffsetMs: 0,
+      bestRttMs: Infinity,
+      clockPingTimer: null,
       phase: "lobby",     // "lobby" | "call" | "watch" | "play" | "fail" | "win"
       sequence: [],       // array of playerIds representing each phone's single tile
       speedLevel: 5, // 1..10 (Lv.1 Easy ~ Lv.10 Hell)
@@ -667,6 +670,20 @@
         sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       }
       return sbClient;
+    }
+
+    function hostNowMs() {
+      return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
+    }
+    function sendClockPing() {
+      if (!channel || state.isHost) return;
+      send("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+    }
+    function startClientClockSync() {
+      if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
+      sendClockPing(); setTimeout(sendClockPing, 260); setTimeout(sendClockPing, 620);
+      if (state.clockPingTimer) clearInterval(state.clockPingTimer);
+      state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
 
     function send(event, payload) {
@@ -907,6 +924,7 @@
       });
 
       channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (payload && payload.targetId === myId) startClientClockSync();
         if (!payload || payload.targetId !== myId) return;
         state.approved = true;
         if (Array.isArray(payload.players)) {
@@ -957,6 +975,21 @@
         if (!payload || typeof payload.speedLevel !== "number") return;
         state.speedLevel = Math.max(1, Math.min(10, Math.round(payload.speedLevel)));
         renderSpeedPresetUI();
+      });
+
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.from) return;
+        send("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (state.isHost || !payload || payload.to !== myId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < state.bestRttMs) {
+          state.bestRttMs = rtt;
+          state.clockOffsetMs = hostNow - (t0 + rtt / 2);
+        }
       });
 
       channel.on("broadcast", { event: "watch_step" }, ({ payload }) => {
@@ -1315,7 +1348,7 @@
         `새 랜덤 시퀀스 ${state.sequence.length}칸 · 점등 ${(state.stepMs / 1000).toFixed(2)}s / 휴지 ${(state.gapMs / 1000).toFixed(2)}s`;
       updatePlayHud();
 
-      const delayWatch = Math.max(250, (payload.startWatchAt || Date.now() + 1650) - Date.now());
+      const delayWatch = Math.max(0, (payload.startWatchAt || hostNowMs() + 1650) - hostNowMs());
       state.timers.push(setTimeout(() => {
         if (!state.running) return;
         document.getElementById("callBanner").classList.remove("show");
@@ -1334,14 +1367,15 @@
       let idx = 0;
       const sendNext = () => {
         if (!state.running || !state.isHost) return;
+        const syncBuf = 240;
         if (idx >= seq.length) {
-          // Pause 500ms after last step turns off, then broadcast phase_play
+          // Schedule phase_play simultaneously across all phones
           state.timers.push(setTimeout(() => {
             if (!state.running || !state.isHost) return;
-            const p = { totalSteps: seq.length };
+            const p = { totalSteps: seq.length, playAt: Date.now() + syncBuf };
             send("phase_play", p);
             handlePhasePlay(p);
-          }, 500));
+          }, 420));
           return;
         }
         const stepPayload = {
@@ -1349,7 +1383,8 @@
           totalSteps: seq.length,
           targetPlayerId: seq[idx],
           litMs,
-          gapMs
+          gapMs,
+          at: Date.now() + syncBuf
         };
         send("watch_step", stepPayload);
         handleWatchStep(stepPayload);
@@ -1360,38 +1395,56 @@
     }
 
     function handleWatchStep(payload) {
-      document.getElementById("callBanner").classList.remove("show");
-      if (state.phase !== "watch") {
-        state.phase = "watch";
-        renderMySingleTile();
-        updatePlayHud();
-      }
-      const idx = payload.stepIdx || 0;
-      const total = payload.totalSteps || state.sequence.length;
-      const targetPid = payload.targetPlayerId;
-      const litMs = payload.litMs || state.stepMs || 1150;
-      const targetP = getPlayer(targetPid);
-      const targetPal = PALETTE[(targetP ? targetP.tileId : 0) % PALETTE.length];
+      const runNow = () => {
+        if (!state.running) return;
+        document.getElementById("callBanner").classList.remove("show");
+        if (state.phase !== "watch") {
+          state.phase = "watch";
+          renderMySingleTile();
+          updatePlayHud();
+        }
+        const idx = payload.stepIdx || 0;
+        const total = payload.totalSteps || state.sequence.length;
+        const targetPid = payload.targetPlayerId;
+        const litMs = payload.litMs || state.stepMs || 1150;
+        const targetP = getPlayer(targetPid);
+        const targetPal = PALETTE[(targetP ? targetP.tileId : 0) % PALETTE.length];
 
-      document.getElementById("statusMessage").textContent =
-        targetPid === myId
-          ? `👀 ${idx + 1}/${total} · 내 타일!`
-          : `👀 ${idx + 1}/${total} · ${targetPal.name} (${targetP ? targetP.name : ""})`;
+        document.getElementById("statusMessage").textContent =
+          targetPid === myId
+            ? `👀 ${idx + 1}/${total} · 내 타일!`
+            : `👀 ${idx + 1}/${total} · ${targetPal.name} (${targetP ? targetP.name : ""})`;
 
-      if (targetPid === myId) {
-        flashMyTile(litMs, idx + 1);
+        if (targetPid === myId) {
+          flashMyTile(litMs, idx + 1);
+        }
+      };
+      const waitMs = payload.at ? Math.max(0, Number(payload.at) - hostNowMs()) : 0;
+      if (waitMs > 12) {
+        state.timers.push(setTimeout(runNow, waitMs));
+      } else {
+        runNow();
       }
     }
 
     function handlePhasePlay(payload) {
-      const total = (payload && payload.totalSteps) || state.sequence.length;
-      const active = getActivePlayer();
-      state.phase = "play";
-      state.stepIndex = 0;
-      renderMySingleTile();
-      updatePlayHud();
-      document.getElementById("statusMessage").textContent =
-        `👆 ${active ? active.name : ""} 터치 시작! (1 / ${total})`;
+      const runNow = () => {
+        if (!state.running) return;
+        const total = (payload && payload.totalSteps) || state.sequence.length;
+        const active = getActivePlayer();
+        state.phase = "play";
+        state.stepIndex = 0;
+        renderMySingleTile();
+        updatePlayHud();
+        document.getElementById("statusMessage").textContent =
+          `👆 ${active ? active.name : ""} 터치 시작! (1 / ${total})`;
+      };
+      const waitMs = payload && payload.playAt ? Math.max(0, Number(payload.playAt) - hostNowMs()) : 0;
+      if (waitMs > 12) {
+        state.timers.push(setTimeout(runNow, waitMs));
+      } else {
+        runNow();
+      }
     }
 
         function popText(x, y, txt, color) {

@@ -309,7 +309,7 @@
       100% { opacity: 0; transform: translate(-50%, -130%) scale(1.2); }
     }
   </style>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -492,6 +492,11 @@
       players: [],   // { id, name, team: 'A'|'B', taps: 0, isHost }
       pending: [],
       running: false,
+      startAt: 0,
+      pullSeq: 0,
+      clockOffsetMs: 0,
+      bestRttMs: Infinity,
+      clockPingTimer: null,
       ropePos: 0,    // -WIN_DIFF (A wins) .. +WIN_DIFF (B wins)
       seenPullIds: new Set(),
       // Canvas animation state
@@ -526,6 +531,20 @@
       }
       return sbClient;
     }
+    function hostNowMs() {
+      return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
+    }
+    function sendClockPing() {
+      if (!channel || state.isHost) return;
+      send("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+    }
+    function startClientClockSync() {
+      if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
+      sendClockPing(); setTimeout(sendClockPing, 260); setTimeout(sendClockPing, 620);
+      if (state.clockPingTimer) clearInterval(state.clockPingTimer);
+      state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
+    }
+
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
@@ -669,6 +688,7 @@
         }
       });
       channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (payload && payload.targetId === myId) startClientClockSync();
         if (!payload || payload.targetId !== myId) return;
         state.approved = true;
         if (Array.isArray(payload.players)) state.players = payload.players;
@@ -692,6 +712,21 @@
           p.team = payload.team; renderLobbyTeams();
         }
       });
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.from) return;
+        send("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (state.isHost || !payload || payload.to !== myId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < state.bestRttMs) {
+          state.bestRttMs = rtt;
+          state.clockOffsetMs = hostNow - (t0 + rtt / 2);
+        }
+      });
+
       channel.on("broadcast", { event: "match_start" }, ({ payload }) => {
         if (!payload) return;
         if (!state.approved && !state.isHost) {
@@ -747,7 +782,7 @@
         return;
       }
       state.players.forEach((p) => { p.taps = 0; });
-      const payload = { players: state.players };
+      const payload = { players: state.players, startAt: Date.now() + 900 };
       send("match_start", payload);
       startMatchLocal(payload);
     }
@@ -755,6 +790,8 @@
     function startMatchLocal(payload) {
       state.players = (payload.players || []).map((p) => ({ ...p, taps: 0 }));
       state.ropePos = 0;
+      state.pullSeq = 0;
+      state.startAt = payload.startAt || hostNowMs();
       state.seenPullIds.clear();
       state.running = true;
       state.visualRopePos = 0;

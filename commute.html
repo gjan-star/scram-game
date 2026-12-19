@@ -258,7 +258,7 @@
       100% { opacity: 0; transform: translate(-50%, -58px) scale(1.22); }
     }
   </style>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -440,6 +440,9 @@
       pending: [],
       running: false,
       startAt: 0,
+      clockOffsetMs: 0,
+      bestRttMs: Infinity,
+      clockPingTimer: null,
       myDist: 0,
       mySpeed: 38,
       myStatus: "달리는 중",
@@ -489,6 +492,20 @@
       }
       return sbClient;
     }
+    function hostNowMs() {
+      return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
+    }
+    function sendClockPing() {
+      if (!channel || state.isHost) return;
+      send("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+    }
+    function startClientClockSync() {
+      if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
+      sendClockPing(); setTimeout(sendClockPing, 260); setTimeout(sendClockPing, 620);
+      if (state.clockPingTimer) clearInterval(state.clockPingTimer);
+      state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
+    }
+
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
@@ -615,6 +632,7 @@
         }
       });
       channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (payload && payload.targetId === myId) startClientClockSync();
         if (!payload || payload.targetId !== myId) return;
         state.approved = true;
         if (Array.isArray(payload.players)) state.players = payload.players;
@@ -631,6 +649,21 @@
         if (!payload || (!state.approved && !state.isHost)) return;
         if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); }
       });
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.from) return;
+        send("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (state.isHost || !payload || payload.to !== myId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < state.bestRttMs) {
+          state.bestRttMs = rtt;
+          state.clockOffsetMs = hostNow - (t0 + rtt / 2);
+        }
+      });
+
       channel.on("broadcast", { event: "race_start" }, ({ payload }) => {
         if (!payload) return;
         if (!state.approved && !state.isHost) {
@@ -646,10 +679,11 @@
         if (!payload || !payload.id) return;
         const p = state.players.find((x) => x.id === payload.id);
         if (p) {
-          p.dist = payload.dist; p.status = payload.status; p.statusKind = payload.statusKind || "";
+          if (payload.sentAt && p._lastSentAt && payload.sentAt < p._lastSentAt) return;
+          if (payload.sentAt) p._lastSentAt = payload.sentAt;
+          p.targetDist = typeof payload.dist === "number" ? payload.dist : p.dist;
+          p.status = payload.status; p.statusKind = payload.statusKind || "";
           if (payload.finishTime) p.finishTime = payload.finishTime;
-          resizeCommuteCanvas();
-      renderTrack();
           checkAllFinished();
         }
       });
@@ -724,14 +758,14 @@
       }
       if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
       state.players.forEach((p) => { p.dist = 0; p.status = "달리는 중"; p.statusKind = ""; p.finishTime = null; });
-      const payload = { players: state.players, startAt: Date.now() };
+      const payload = { players: state.players, startAt: Date.now() + 900 };
       send("race_start", payload);
       startRaceLocal(payload);
     }
 
     function startRaceLocal(payload) {
       stopRaceLoops();
-      state.players = (payload.players || []).map((p) => ({ ...p, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }));
+      state.players = (payload.players || []).map((p) => ({ ...p, dist: 0, targetDist: 0, _lastSentAt: 0, status: "달리는 중", statusKind: "", finishTime: null }));
       state.running = true; state.finished = false; state.startAt = payload.startAt || Date.now();
       state.myDist = 0; state.mySpeed = 32; state.myStatus = "달리는 중"; state.myStatusKind = "";
       state.stunUntil = 0; state.boostUntil = 0; state.boostPower = 0;
@@ -760,7 +794,8 @@
       send("progress", {
         id: myId, dist: Math.round(state.myDist),
         status: state.myStatus, statusKind: state.myStatusKind,
-        finishTime: me ? me.finishTime : null
+        finishTime: me ? me.finishTime : null,
+        sentAt: hostNowMs()
       });
     }
 
@@ -768,7 +803,25 @@
       if (!state.running) return;
       const dt = Math.max(0, Math.min(0.05, (now - state.lastFrame) / 1000));
       state.lastFrame = now;
-      const t = Date.now();
+      const t = hostNowMs();
+
+      // Wait gate until synchronized startAt (prevents host 0ms head start)
+      if (t < state.startAt) {
+        try {
+          resizeCommuteCanvas();
+          renderTrack();
+          drawCommuteScene(t, dt);
+        } catch (err) { console.error("commute wait draw err:", err); }
+        state.rafId = requestAnimationFrame(raceLoop);
+        return;
+      }
+
+      // Smoothly interpolate remote runners toward their latest targetDist
+      for (const p of state.players) {
+        if (p.id !== myId && typeof p.targetDist === "number") {
+          p.dist += (p.targetDist - (p.dist || 0)) * Math.min(1, dt * 11);
+        }
+      }
 
       // Oscillate timing bar
       state.cursorPos += state.cursorDir * state.cursorSpeed * dt;

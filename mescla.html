@@ -409,7 +409,7 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
-  <script src="./avatar.js?v=20261220c"></script>
+  <script src="./avatar.js?v=20261220e"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -655,6 +655,13 @@
       running: false,
       countingDown: false,
       cdTimers: [],
+      cdRafId: null,
+      cdLastStepIdx: -1,
+      activeMatchId: "",
+      phase: "lobby",
+      clockOffsetMs: 0,
+      bestRttMs: Infinity,
+      clockPingTimer: null,
       startAt: 0,
       endAt: 0,
       halves: [
@@ -734,6 +741,11 @@
       state.approved = false;
       clearCountdownTimers();
       hideCountdownOverlay();
+      if (state.clockPingTimer) { clearInterval(state.clockPingTimer); state.clockPingTimer = null; }
+      state.clockOffsetMs = 0;
+      state.bestRttMs = Infinity;
+      state.activeMatchId = "";
+      state.phase = "lobby";
       state.players = [];
       state.pending = [];
       setRtBadge("", "연결 대기");
@@ -986,6 +998,7 @@
         syncModeDurationUI();
         document.getElementById("waitApprovalBanner").style.display = "none";
         document.getElementById("onlineRoomBox").style.display = "block";
+        startClientClockSync();
         renderComboSelector();
         renderLobbyMembers();
         sfx.holdOk();
@@ -1021,27 +1034,46 @@
         }
       });
 
-      channel.on("broadcast", { event: "countdown_step" }, ({ payload }) => {
-        if (!payload) return;
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.from) return;
+        send("clock_pong", {
+          type: "clock_pong",
+          to: payload.from,
+          t0: Number(payload.t0) || 0,
+          hostNow: Date.now()
+        });
+      });
+
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (state.isHost || !payload || payload.to !== myId) return;
+        const now = Date.now();
+        const t0 = Number(payload.t0);
+        const hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < state.bestRttMs) {
+          state.bestRttMs = rtt;
+          state.clockOffsetMs = hostNow - (t0 + rtt / 2);
+        }
+      });
+
+      channel.on("broadcast", { event: "countdown_start" }, ({ payload }) => {
+        if (!payload || !payload.startAt) return;
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
             state.approved = true;
             document.getElementById("waitApprovalBanner").style.display = "none";
             document.getElementById("onlineRoomBox").style.display = "block";
-          } else if (payload.step === "3") {
+          } else {
             return;
           }
         }
-        if (payload.mode) state.mode = payload.mode;
-        if (payload.durationSec) state.durationSec = payload.durationSec;
-        if (Array.isArray(payload.players)) {
-          state.players = payload.players.map((p) => ({ ...p, score: 0 }));
-        }
-        showCountdownStep(payload.step || "3");
+        beginScheduledCountdown(payload);
       });
 
       channel.on("broadcast", { event: "game_start" }, ({ payload }) => {
         if (!payload) return;
+        if (payload.matchId && payload.matchId === state.activeMatchId && state.phase === "play") return;
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
             state.approved = true;
@@ -1053,8 +1085,8 @@
         }
         state.mode = payload.mode || "rush";
         state.durationSec = payload.durationSec || 60;
-        state.startAt = payload.startAt || Date.now();
-        state.endAt = payload.endAt || (Date.now() + state.durationSec * 1000);
+        state.startAt = payload.startAt || hostNowMs();
+        state.endAt = payload.endAt || (state.startAt + state.durationSec * 1000);
         if (Array.isArray(payload.players)) {
           state.players = payload.players.map((p) => ({ ...p, score: 0 }));
         }
@@ -1109,6 +1141,7 @@
             setTimeout(reqJoin, 400);
             setTimeout(reqJoin, 1000);
             setTimeout(reqJoin, 2200);
+            startClientClockSync();
             toast(`방 ${code}에 입장 요청을 보냈습니다.`);
           } else {
             toast(`방 ${code} 생성 완료!`);
@@ -1353,11 +1386,40 @@
       state.holdRings[hIdx] = null;
     }
 
+    function hostNowMs() {
+      return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
+    }
+
+    function sendClockPing() {
+      if (!channel || state.isHost) return;
+      send("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+    }
+
+    function startClientClockSync() {
+      if (state.isHost) {
+        state.clockOffsetMs = 0;
+        state.bestRttMs = 0;
+        return;
+      }
+      sendClockPing();
+      setTimeout(sendClockPing, 280);
+      setTimeout(sendClockPing, 640);
+      if (state.clockPingTimer) clearInterval(state.clockPingTimer);
+      state.clockPingTimer = setInterval(() => {
+        if (channel && !state.running && !state.countingDown) sendClockPing();
+      }, 8000);
+    }
+
     function clearCountdownTimers() {
       if (Array.isArray(state.cdTimers)) {
         state.cdTimers.forEach((id) => clearTimeout(id));
       }
       state.cdTimers = [];
+      if (state.cdRafId !== null) {
+        cancelAnimationFrame(state.cdRafId);
+        state.cdRafId = null;
+      }
+      state.cdLastStepIdx = -1;
       state.countingDown = false;
     }
 
@@ -1374,30 +1436,18 @@
       const subEl = document.getElementById("cdSub");
       if (!ov || !numEl || !ringEl) return;
 
-      // Ensure game board is visible underneath but strictly locked during countdown
-      state.running = false;
-      state.countingDown = true;
-      cancelHold(0); cancelHold(1);
-      if (state.loopId) { clearInterval(state.loopId); state.loopId = null; }
-      document.getElementById("resultOverlay").classList.remove("show");
-      document.getElementById("viewSetup").classList.remove("active");
-      document.getElementById("viewPlay").classList.add("active");
-      document.getElementById("hudMode").textContent =
-        state.mode === "rush" ? "러시(스피드)" : state.mode === "hold" ? "홀드(협동)" : "페어(집중력)";
-      document.getElementById("hudTimer").textContent = String(state.durationSec);
-      renderScoreboard();
-      renderTwoHalves();
-
       const paletteMap = {
+        "WAIT": { col: "#94a3b8", sub: "잠시 후 동시 시작..." },
         "3": { col: "#38bdf8", sub: "준비하세요!" },
         "2": { col: "#fbbf24", sub: "타일 색을 확인하세요!" },
         "1": { col: "#fb7185", sub: "집중!" },
         "GO!": { col: "#4ade80", sub: "시작!" },
       };
-      const cfg = paletteMap[String(step)] || paletteMap["3"];
-      numEl.textContent = String(step);
+      const key = String(step);
+      const cfg = paletteMap[key] || paletteMap["3"];
+      numEl.textContent = key === "WAIT" ? "READY" : key;
       numEl.style.color = cfg.col;
-      numEl.classList.toggle("go", String(step) === "GO!");
+      numEl.classList.toggle("go", key === "GO!" || key === "WAIT");
       ringEl.style.borderColor = cfg.col;
       ringEl.style.boxShadow = `0 0 38px ${cfg.col}aa, inset 0 0 24px ${cfg.col}44`;
       if (subEl) subEl.textContent = cfg.sub;
@@ -1409,8 +1459,82 @@
       numEl.classList.add("pop");
       ringEl.classList.add("pop");
 
-      sfx.countdown(step);
-      if (navigator.vibrate) navigator.vibrate(String(step) === "GO!" ? [45, 30, 60] : 25);
+      if (key !== "WAIT") {
+        sfx.countdown(key);
+        if (navigator.vibrate) navigator.vibrate(key === "GO!" ? [45, 30, 60] : 25);
+      }
+    }
+
+    function beginScheduledCountdown(payload) {
+      const matchId = String(payload.matchId || "");
+      if (matchId && matchId === state.activeMatchId) return;
+      clearCountdownTimers();
+      state.activeMatchId = matchId;
+
+      if (payload.mode) state.mode = payload.mode;
+      if (payload.durationSec) state.durationSec = payload.durationSec;
+      if (Array.isArray(payload.players)) {
+        state.players = payload.players.map((p) => ({ ...p, score: 0 }));
+      }
+
+      const startAt = Number(payload.startAt);
+      const playAt = Number(payload.playAt) || (startAt + 3550);
+      const endAt = Number(payload.endAt) || (playAt + state.durationSec * 1000);
+      state.startAt = playAt;
+      state.endAt = endAt;
+      state.running = false;
+      state.countingDown = true;
+      state.phase = "countdown";
+      state.cdLastStepIdx = -2;
+
+      cancelHold(0); cancelHold(1);
+      if (state.loopId) { clearInterval(state.loopId); state.loopId = null; }
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewSetup").classList.remove("active");
+      document.getElementById("viewPlay").classList.add("active");
+      document.getElementById("hudMode").textContent =
+        state.mode === "rush" ? "러시(스피드)" : state.mode === "hold" ? "홀드(협동)" : "페어(집중력)";
+      document.getElementById("hudTimer").textContent = String(state.durationSec);
+      renderScoreboard();
+      renderTwoHalves();
+
+      const steps = [
+        { idx: 0, at: 0, label: "3" },
+        { idx: 1, at: 1000, label: "2" },
+        { idx: 2, at: 2000, label: "1" },
+        { idx: 3, at: 3000, label: "GO!" },
+      ];
+
+      function stepLoop() {
+        const elapsed = hostNowMs() - startAt;
+        if (elapsed >= 3550) {
+          clearCountdownTimers();
+          hideCountdownOverlay();
+          state.phase = "play";
+          state.startAt = playAt;
+          state.endAt = endAt;
+          startMatchLocal(false);
+          return;
+        }
+        if (elapsed < 0) {
+          if (state.cdLastStepIdx !== -1) {
+            state.cdLastStepIdx = -1;
+            showCountdownStep("WAIT");
+          }
+        } else {
+          // Jump straight to the active step if delayed on network
+          let cur = steps[0];
+          for (const st of steps) {
+            if (elapsed >= st.at) cur = st;
+          }
+          if (cur.idx !== state.cdLastStepIdx) {
+            state.cdLastStepIdx = cur.idx;
+            showCountdownStep(cur.label);
+          }
+        }
+        state.cdRafId = requestAnimationFrame(stepLoop);
+      }
+      state.cdRafId = requestAnimationFrame(stepLoop);
     }
 
     function prepareHostPlayersForStart() {
@@ -1440,28 +1564,23 @@
     function startHostCountdownSequence() {
       clearCountdownTimers();
       prepareHostPlayersForStart();
-      const steps = [
-        { step: "3", delay: 0 },
-        { step: "2", delay: 850 },
-        { step: "1", delay: 1700 },
-        { step: "GO!", delay: 2550 },
-      ];
-      steps.forEach(({ step, delay }, idx) => {
-        const tid = setTimeout(() => {
-          const payload = idx === 0
-            ? { step, mode: state.mode, durationSec: state.durationSec, players: state.players }
-            : { step };
-          send("countdown_step", payload);
-          showCountdownStep(step);
-        }, delay);
-        state.cdTimers.push(tid);
-      });
-      const goDoneTid = setTimeout(() => {
-        clearCountdownTimers();
-        hideCountdownOverlay();
-        startMatchLocal(true);
-      }, 3120);
-      state.cdTimers.push(goDoneTid);
+      state.clockOffsetMs = 0;
+      const matchId = "mc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+      const startAt = Date.now() + 1200; // 1.2s buffer so all phones start together
+      const playAt = startAt + 3550;
+      const endAt = playAt + state.durationSec * 1000;
+      const payload = {
+        matchId,
+        startAt,
+        playAt,
+        endAt,
+        mode: state.mode,
+        durationSec: state.durationSec,
+        players: state.players
+      };
+      send("countdown_start", payload);
+      // Host uses the exact same scheduled countdown path (zero 0ms head start)
+      beginScheduledCountdown(payload);
     }
 
     function startMatchLocal(isHostStart) {
@@ -1516,7 +1635,7 @@
 
     function gameTick() {
       if (!state.running) return;
-      const now = Date.now();
+      const now = hostNowMs();
       const left = Math.max(0, Math.ceil((state.endAt - now) / 1000));
       document.getElementById("hudTimer").textContent = String(left);
       document.getElementById("hudSpeed").textContent = (currentTurnoverMs() / 1000).toFixed(2) + "s";
@@ -1536,6 +1655,7 @@
     function finishGame() {
       clearCountdownTimers();
       hideCountdownOverlay();
+      state.phase = "end";
       state.running = false;
       if (state.loopId) { clearInterval(state.loopId); state.loopId = null; }
       cancelHold(0); cancelHold(1);
