@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>TV 사격장 — 폰 자이로 컨트롤러</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./avatar.js?v=20261220h"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: rgba(15, 23, 42, 0.88);
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f97316;
+      --accent2: #ef4444;
+      --ok: #22c55e;
+      --gold: #facc15;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      user-select: none;
+    }
+    .screen { display: none; width: 100%; height: 100%; position: relative; }
+    .screen.active { display: flex; flex-direction: column; }
+
+    /* Top bar (lobby) */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: rgba(15,23,42,0.92);
+      border-bottom: 1px solid var(--border); flex-shrink: 0; z-index: 20;
+    }
+    .top-left, .top-right { display: flex; align-items: center; gap: 8px; }
+    .nav-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(30,41,59,0.85); color: #e2e8f0; text-decoration: none;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .rt-pill {
+      font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+      background: rgba(51,65,85,0.8); color: #cbd5e1;
+    }
+    .rt-pill.on { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+    .rt-pill.err { background: rgba(239,68,68,0.2); color: #fda4af; }
+
+    /* Lobby */
+    .lobby-scroll {
+      flex: 1; overflow-y: auto; padding: 16px 14px 28px;
+      background: radial-gradient(circle at 20% 0%, rgba(249,115,22,0.2), transparent 45%),
+                  radial-gradient(circle at 80% 100%, rgba(239,68,68,0.18), transparent 45%),
+                  linear-gradient(180deg, #0b1120, #111827);
+    }
+    .lobby-wrap { max-width: 520px; margin: 0 auto; }
+    .hero { text-align: center; margin-bottom: 14px; }
+    .hero h1 {
+      margin: 4px 0 4px; font-size: 28px; font-weight: 900;
+      background: linear-gradient(90deg, #fb923c, #facc15, #f87171);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p { margin: 0; font-size: 13px; color: var(--muted); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 15px; margin-bottom: 12px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .role-card {
+      border: 2px solid var(--border); border-radius: 16px; padding: 14px 10px;
+      background: rgba(30,41,59,0.7); color: var(--text); text-align: center;
+      cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .role-card:active { transform: scale(0.97); }
+    .role-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, rgba(249,115,22,0.24), rgba(239,68,68,0.14));
+      box-shadow: 0 0 22px rgba(249,115,22,0.28);
+    }
+    .role-ico { font-size: 30px; margin-bottom: 4px; }
+    .role-name { font-size: 14.5px; font-weight: 900; }
+    .role-desc { font-size: 11px; color: #cbd5e1; margin-top: 3px; line-height: 1.35; }
+    .label { font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 5px; display: block; }
+    .input {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(15,23,42,0.9);
+      color: #fff; font-size: 15px; font-weight: 700; outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+    .btn-primary {
+      width: 100%; border: none; border-radius: 14px; padding: 14px;
+      background: linear-gradient(135deg, #f97316, #ef4444);
+      color: #fff; font-size: 16px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 10px 26px rgba(249,115,22,0.35);
+    }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sec {
+      width: 100%; border: 1px solid var(--border); border-radius: 13px; padding: 11px;
+      background: rgba(30,41,59,0.85); color: #f8fafc;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+
+    /* TV Screen View */
+    #viewTV {
+      background: #e2e8f0;
+      position: relative;
+    }
+    #rangeCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    .tv-hud {
+      position: absolute; top: 10px; left: 12px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      pointer-events: none; z-index: 15;
+    }
+    .tv-hud-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: auto; }
+    .tv-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 13px; border-radius: 999px;
+      background: rgba(15,23,42,0.82); color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.25);
+      font-size: 13px; font-weight: 900; backdrop-filter: blur(6px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    }
+    .tv-pill.timer { font-size: 20px; padding: 6px 16px; color: #facc15; border-color: rgba(250,204,21,0.55); }
+    .tv-pill.code { color: #38bdf8; border-color: rgba(56,189,248,0.5); letter-spacing: 0.1em; }
+    .tv-board {
+      position: absolute; top: 56px; right: 12px; z-index: 15;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    }
+    .tv-score-chip {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 10px 5px 6px; border-radius: 999px;
+      background: rgba(15,23,42,0.82); color: #fff;
+      border: 2px solid #fff; font-size: 12.5px; font-weight: 800;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+    }
+    .tv-score-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1.5px solid #fff; }
+    .tv-score-dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; }
+
+    /* TV Calibration / Pre-game Overlay */
+    .tv-overlay {
+      position: absolute; inset: 0; z-index: 25;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(15,23,42,0.58); backdrop-filter: blur(5px); padding: 18px;
+    }
+    .tv-overlay.show { display: flex; }
+    .tv-panel {
+      width: 100%; max-width: 560px; border-radius: 26px;
+      background: rgba(15,23,42,0.92); border: 2px solid rgba(250,204,21,0.5);
+      padding: 22px; text-align: center; color: #f8fafc;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .tv-code-huge {
+      display: inline-block; margin: 6px 0 10px;
+      padding: 8px 22px; border-radius: 16px;
+      background: rgba(56,189,248,0.16); border: 2px solid #38bdf8;
+      font-size: 40px; font-weight: 900; letter-spacing: 0.16em; color: #38bdf8;
+    }
+    .shooter-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px; margin: 14px 0 16px;
+    }
+    .shooter-slot {
+      padding: 10px 8px; border-radius: 14px;
+      background: rgba(30,41,59,0.85); border: 2px solid rgba(148,163,184,0.3);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 800;
+    }
+    .shooter-slot.ready { border-color: #22c55e; background: rgba(34,197,94,0.14); }
+    .shooter-slot img, .shooter-slot .slot-dot {
+      width: 40px; height: 40px; border-radius: 50%; object-fit: cover;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #fff; border: 2px solid #fff;
+    }
+
+    /* Countdown Overlay (TV & Phone) */
+    .cd-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      display: none; align-items: center; justify-content: center; flex-direction: column;
+      background: rgba(9,13,24,0.68); backdrop-filter: blur(6px);
+    }
+    .cd-overlay.show { display: flex; }
+    .cd-big {
+      font-size: 110px; font-weight: 900; color: #facc15;
+      text-shadow: 0 0 36px currentColor, 0 10px 24px rgba(0,0,0,0.7);
+      animation: cdPop 0.55s cubic-bezier(0.22,1.35,0.36,1) both;
+    }
+    @keyframes cdPop {
+      0% { transform: scale(0.3); opacity: 0; }
+      60% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Phone Controller View */
+    #viewPhone {
+      background: radial-gradient(circle at 50% 0%, rgba(249,115,22,0.22), transparent 46%),
+                  linear-gradient(180deg, #0b1120, #111827);
+      padding: 10px 12px 18px;
+      justify-content: space-between;
+    }
+    .ctrl-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 16px;
+      background: rgba(15,23,42,0.9); border: 1px solid var(--border);
+    }
+    .ctrl-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+    }
+    .stat-box {
+      padding: 8px; border-radius: 14px; text-align: center;
+      background: rgba(30,41,59,0.72); border: 1px solid var(--border);
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); font-weight: 800; }
+    .stat-val { font-size: 18px; font-weight: 900; color: #fff; margin-top: 2px; }
+
+    .aim-preview-wrap {
+      flex: 1; min-height: 110px; max-height: 200px;
+      margin: 10px 0; border-radius: 20px; position: relative;
+      background: radial-gradient(circle at center, rgba(249,115,22,0.12), rgba(15,23,42,0.9));
+      border: 2px dashed rgba(148,163,184,0.35); overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .aim-cross {
+      position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px;
+      border-radius: 50%; border: 3px solid #f97316;
+      box-shadow: 0 0 16px rgba(249,115,22,0.7); pointer-events: none;
+    }
+    .aim-cross::after {
+      content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+      margin: -3px 0 0 -3px; border-radius: 50%; background: #fff;
+    }
+    .aim-hint {
+      font-size: 12px; font-weight: 800; color: #cbd5e1; text-align: center;
+      padding: 0 12px; pointer-events: none;
+    }
+    .ctrl-mid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .btn-cal {
+      padding: 13px 10px; border-radius: 15px; border: 2px solid #38bdf8;
+      background: rgba(56,189,248,0.16); color: #e0f2fe;
+      font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+    .btn-reload {
+      padding: 13px 10px; border-radius: 15px; border: 2px solid #facc15;
+      background: rgba(250,204,21,0.14); color: #fef08a;
+      font-size: 14px; font-weight: 900; cursor: pointer;
+    }
+    .btn-reload.empty {
+      animation: pulseWarn 0.7s infinite alternate;
+      border-color: #ef4444; background: rgba(239,68,68,0.28); color: #fff;
+    }
+    @keyframes pulseWarn { from { transform: scale(1); } to { transform: scale(1.03); } }
+
+    .ammo-row {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      margin-bottom: 10px;
+    }
+    .bullet {
+      width: 14px; height: 24px; border-radius: 6px 6px 3px 3px;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      border: 1.5px solid #fef9c3; transition: opacity 0.12s, transform 0.12s;
+    }
+    .bullet.spent { opacity: 0.16; transform: scaleY(0.65); }
+
+    .btn-fire {
+      width: 100%; height: 156px; border-radius: 28px; border: 3px solid rgba(255,255,255,0.45);
+      background: radial-gradient(circle at 50% 30%, #fb923c, #ef4444 70%, #b91c1c);
+      color: #fff; font-size: 36px; font-weight: 900; letter-spacing: 0.04em;
+      box-shadow: 0 14px 36px rgba(239,68,68,0.5), inset 0 4px 12px rgba(255,255,255,0.35);
+      cursor: pointer; touch-action: manipulation;
+    }
+    .btn-fire:active { transform: scale(0.95); filter: brightness(1.18); }
+    .btn-fire.empty { background: linear-gradient(180deg, #475569, #334155); box-shadow: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+      background: rgba(15,23,42,0.94); color: #fff; padding: 9px 16px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2); font-size: 12.5px; font-weight: 800;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 90;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Rank modal rows */
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 13px; margin-bottom: 7px;
+      background: rgba(30,41,59,0.85); border: 1px solid var(--border);
+      font-size: 14px; font-weight: 800;
+    }
+    .rank-row.first { background: rgba(250,204,21,0.18); border-color: #facc15; color: #fef08a; }
+  </style>
+</head>
+<body>
+  <!-- 1. LOBBY VIEW -->
+  <section class="screen active" id="viewLobby">
+    <div class="topbar">
+      <div class="top-left">
+        <a class="nav-btn" href="./index.html?v=20261220h">← 허브</a>
+        <span class="rt-pill" id="rtBadge">연결 대기</span>
+      </div>
+      <div class="top-right">
+        <button type="button" id="btnShooterAvatar"></button>
+      </div>
+    </div>
+
+    <div class="lobby-scroll">
+      <div class="lobby-wrap">
+        <div class="hero">
+          <div style="font-size:38px;">🎯📺</div>
+          <h1>TV 사격장</h1>
+          <p>큰 화면은 사격장 스크린, 휴대폰은 자이로 권총 컨트롤러!</p>
+        </div>
+
+        <div class="card">
+          <span class="label">1. 이 기기의 역할을 선택하세요</span>
+          <div class="role-grid">
+            <button type="button" class="role-card active" id="roleTV" data-role="tv">
+              <div class="role-ico">📺</div>
+              <div class="role-name">스크린 (TV/태블릿)</div>
+              <div class="role-desc">3D 사격장 화면 표시<br>방 생성 &amp; 호스트 진행</div>
+            </button>
+            <button type="button" class="role-card" id="rolePhone" data-role="phone">
+              <div class="role-ico">📱</div>
+              <div class="role-name">폰 컨트롤러</div>
+              <div class="role-desc">자이로 조준 &amp; 발사<br>방 코드로 즉시 참여</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" id="tvSetupCard">
+          <span class="label">2. TV 사격장 방 만들기</span>
+          <p style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1;line-height:1.5;">
+            큰 화면(TV·태블릿·노트북)에서 방을 열고 <strong>4자리 코드</strong>를 띄우면, 친구들이 각자 휴대폰으로 참가합니다. (최대 4명 쾌적)
+          </p>
+          <button type="button" class="btn-primary" id="btnCreateTV">📺 사격장 스크린 열기</button>
+        </div>
+
+        <div class="card" id="phoneSetupCard" style="display:none;">
+          <span class="label">2. 내 닉네임</span>
+          <input class="input" id="inpNick" maxlength="10" placeholder="예: 민수" style="margin-bottom:10px;" />
+          <span class="label">3. TV 화면의 4자리 방 코드</span>
+          <input class="input" id="inpCode" maxlength="4" inputmode="numeric" placeholder="예: 4821" style="margin-bottom:12px;text-align:center;font-size:20px;letter-spacing:0.2em;" />
+          <button type="button" class="btn-primary" id="btnJoinPhone">🎯 컨트롤러 연결하기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. TV / SCREEN VIEW -->
+  <section class="screen" id="viewTV">
+    <canvas id="rangeCanvas"></canvas>
+
+    <div class="tv-hud">
+      <div class="tv-hud-group">
+        <button type="button" class="nav-btn" id="btnTVLeave">← 나가기</button>
+        <div class="tv-pill code" id="tvCodePill">----</div>
+        <div class="tv-pill" id="tvStatePill">대기 중</div>
+      </div>
+      <div class="tv-hud-group">
+        <div class="tv-pill timer" id="tvTimerPill">60</div>
+      </div>
+    </div>
+
+    <div class="tv-board" id="tvScoreBoard"></div>
+
+    <!-- Calibration & Waiting Overlay -->
+    <div class="tv-overlay show" id="tvCalibOverlay">
+      <div class="tv-panel">
+        <div style="font-size:13px;font-weight:800;color:#facc15;">📺 사격장 스크린 준비</div>
+        <div class="tv-code-huge" id="tvCodeHuge">----</div>
+        <p style="margin:0;font-size:14px;color:#e2e8f0;line-height:1.5;">
+          휴대폰에서 <strong>TV 사격장 → 폰 컨트롤러</strong>로 위 코드를 입력하세요.<br>
+          TV 중앙을 가리키고 휴대폰의 <strong>[🎯 영점 잡기]</strong>를 누르면 준비 완료!
+        </p>
+        <div class="shooter-grid" id="tvShooterGrid"></div>
+        <button type="button" class="btn-primary" id="btnTVStart">🎮 60초 사격 시작!</button>
+      </div>
+    </div>
+
+    <!-- Final Result Overlay -->
+    <div class="tv-overlay" id="tvResultOverlay">
+      <div class="tv-panel">
+        <div style="font-size:32px;">🏆</div>
+        <h2 style="margin:4px 0 12px;font-size:24px;font-weight:900;">라운드 종료 · 최종 순위</h2>
+        <div id="tvResultList" style="margin-bottom:14px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn-primary" id="btnTVReplay">🔄 다시 시작</button>
+          <button type="button" class="btn-sec" id="btnTVBackLobby">대기 화면</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PHONE CONTROLLER VIEW -->
+  <section class="screen" id="viewPhone">
+    <div>
+      <div class="ctrl-top">
+        <button type="button" class="nav-btn" id="btnPhoneLeave">← 나가기</button>
+        <span style="font-size:12.5px;font-weight:900;color:#38bdf8;" id="phRoomLabel">----</span>
+        <span style="font-size:12px;font-weight:900;color:#facc15;" id="phTimerLabel">60s</span>
+      </div>
+      <div class="ctrl-stats">
+        <div class="stat-box"><div class="stat-lbl">점수</div><div class="stat-val" id="phScore">0</div></div>
+        <div class="stat-box"><div class="stat-lbl">명중률</div><div class="stat-val" id="phAcc">0%</div></div>
+        <div class="stat-box"><div class="stat-lbl">순위</div><div class="stat-val" id="phRank">-</div></div>
+      </div>
+    </div>
+
+    <div class="aim-preview-wrap" id="aimPreview">
+      <div class="aim-hint" id="phHint">TV 중앙을 가리키고 아래 [🎯 영점 잡기]를 누르세요!</div>
+      <div class="aim-cross" id="aimDot" style="left:50%;top:50%;"></div>
+    </div>
+
+    <div>
+      <button type="button" class="btn-sec" id="btnGyroPerm" style="margin-bottom:8px;display:none;border-color:#fb923c;color:#fed7aa;">📲 iOS 모션 센서 허용하기</button>
+      <div class="ctrl-mid-btns">
+        <button type="button" class="btn-cal" id="btnCalibrate">🎯 영점 잡기</button>
+        <button type="button" class="btn-reload" id="btnReload">🔄 재장전 (8/8)</button>
+      </div>
+      <div class="ammo-row" id="ammoRow"></div>
+      <button type="button" class="btn-fire" id="btnFire">🔥 발사!</button>
+    </div>
+  </section>
+
+  <!-- Shared Countdown Overlay -->
+  <div class="cd-overlay" id="cdOverlay">
+    <div class="cd-big" id="cdText">3</div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const COLORS = ["#f97316", "#38bdf8", "#22c55e", "#e879f9", "#facc15", "#fb7185"];
+    const ROUND_SEC = 60;
+    const MAX_AMMO = 8;
+    const AIM_THROTTLE_MS = 55; // ~18Hz to protect Supabase free tier
+
+    const myId = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+    const savedNick = localStorage.getItem("partyHubNickname") || "";
+    if (savedNick) document.getElementById("inpNick").value = savedNick;
+
+    let sbClient = null;
+    let channel = null;
+    let role = "tv"; // "tv" | "phone"
+    let roomCode = "";
+    let phase = "lobby"; // "lobby" | "countdown" | "playing" | "ended"
+    let isHost = false;
+    let players = {}; // { [id]: { id, name, color, photo, calibrated, x, y, tx, ty, score, shots, hits, recoil, flash } }
+    let targets = []; // TV authoritative targets
+    let particles = [];
+    let hitWaves = [];
+    let popups = [];
+    let roundStartAt = 0;
+    let roundEndAt = 0;
+    let activeMatchId = "";
+    let seenMatchIds = new Set();
+    let cdTimer = null;
+    let rafId = null;
+    let lastFrame = 0;
+    let lastRecoverTs = 0;
+
+    // NTP clock offset sync
+    let clockOffsetMs = 0;
+    let bestRttMs = Infinity;
+    let pingTimer = null;
+    function hostNowMs() { return Date.now() + (isHost ? 0 : clockOffsetMs); }
+    function sendClockPing() {
+      if (!channel || isHost) return;
+      send("clock_ping", { from: myId, t0: Date.now() });
+    }
+    function startClockSync() {
+      if (isHost) { clockOffsetMs = 0; bestRttMs = 0; return; }
+      sendClockPing(); setTimeout(sendClockPing, 260); setTimeout(sendClockPing, 620);
+      if (pingTimer) clearInterval(pingTimer);
+      pingTimer = setInterval(() => { if (channel && phase !== "playing") sendClockPing(); }, 8000);
+    }
+
+    // Phone gyro & ammo state
+    let gyroActive = false;
+    let rawAlpha = 0, rawBeta = 0;
+    let zeroAlpha = 0, zeroBeta = 0;
+    let aimX = 0, aimY = 0; // normalized -1..1
+    let lastAimSent = 0;
+    let ammo = MAX_AMMO;
+    let reloading = false;
+    let calibrated = false;
+    let myShots = 0, myHits = 0, myScore = 0;
+
+    // Web Audio SFX
+    class SFX {
+      constructor() { this.ctx = null; }
+      ensure() {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        if (!this.ctx) this.ctx = new C();
+        if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        return this.ctx;
+      }
+      shot() {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(280, now);
+        o.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+        g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.1);
+      }
+      hit(gold) {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(gold ? 880 : 620, now);
+        o.frequency.exponentialRampToValueAtTime(gold ? 1480 : 1040, now + 0.12);
+        g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.14);
+      }
+      reload() {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "square"; o.frequency.setValueAtTime(420, now);
+        o.frequency.setValueAtTime(580, now + 0.09);
+        g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.18);
+      }
+      empty() {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "triangle"; o.frequency.setValueAtTime(160, now);
+        g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.06);
+      }
+      beep(go) {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(go ? 760 : 480, now);
+        if (go) o.frequency.exponentialRampToValueAtTime(1240, now + 0.18);
+        g.gain.setValueAtTime(0.15, now); g.gain.exponentialRampToValueAtTime(0.001, now + (go ? 0.22 : 0.12));
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + (go ? 0.22 : 0.12));
+      }
+    }
+    const sfx = new SFX();
+
+    let toastT = null;
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+    function setRt(kind, txt) {
+      const el = document.getElementById("rtBadge");
+      el.className = "rt-pill" + (kind ? " " + kind : "");
+      el.textContent = txt;
+    }
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+    }
+    function send(event, payload) {
+      if (!channel) return;
+      channel.send({ type: "broadcast", event, payload }).catch(() => {});
+    }
+    function sendStartBurst(event, payload) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(event, payload);
+        else setTimeout(() => { if (channel && activeMatchId === payload.matchId) send(event, payload); }, ms);
+      });
+    }
+    function wrapAngleDeg(d) {
+      let a = d;
+      while (a > 180) a -= 360;
+      while (a < -180) a += 360;
+      return a;
+    }
+
+    // Avatar helper
+    const avatarCache = new Map();
+    function getAvatarImg(url) {
+      if (!url) return null;
+      if (avatarCache.has(url)) return avatarCache.get(url);
+      const im = new Image();
+      im.src = url;
+      avatarCache.set(url, im);
+      return im;
+    }
+    if (window.PartyHubAvatar && window.PartyHubAvatar.mountButton) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnShooterAvatar"), (av) => {
+        if (channel && !isHost) send("avatar_update", { id: myId, photo: av || "" });
+      });
+    }
+
+    // Role switch
+    document.querySelectorAll(".role-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        role = btn.dataset.role;
+        document.querySelectorAll(".role-card").forEach((b) => b.classList.toggle("active", b === btn));
+        document.getElementById("tvSetupCard").style.display = role === "tv" ? "block" : "none";
+        document.getElementById("phoneSetupCard").style.display = role === "phone" ? "block" : "none";
+      });
+    });
+
+    function disconnectRoom() {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (channel && sbClient) { try { sbClient.removeChannel(channel); } catch (_) {} }
+      channel = null;
+      roomCode = "";
+      phase = "lobby";
+      players = {};
+      targets = [];
+      setRt("", "연결 대기");
+    }
+
+    function connectRoom(code, asHost) {
+      disconnectRoom();
+      if (!window.supabase || !window.supabase.createClient) {
+        toast("Supabase 로드 실패. 새로고침해 주세요."); return;
+      }
+      if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      roomCode = code;
+      isHost = asHost;
+      clockOffsetMs = 0; bestRttMs = Infinity;
+      setRt("", "연결 중...");
+
+      channel = sbClient.channel(`shooter-room-${code}`, { config: { broadcast: { self: false } } });
+
+      channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
+        if (!isHost || !payload || !payload.from) return;
+        send("clock_pong", { to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
+      });
+      channel.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
+        if (isHost || !payload || payload.to !== myId) return;
+        const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
+        if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
+        const rtt = now - t0;
+        if (rtt >= 0 && rtt < bestRttMs) { bestRttMs = rtt; clockOffsetMs = hostNow - (t0 + rtt / 2); }
+      });
+
+      channel.on("broadcast", { event: "join" }, ({ payload }) => {
+        if (!isHost || !payload || !payload.id) return;
+        if (!players[payload.id]) {
+          const color = COLORS[Object.keys(players).length % COLORS.length];
+          players[payload.id] = {
+            id: payload.id, name: payload.name || "사격수", color, photo: payload.photo || "",
+            calibrated: false, x: 0, y: 0, tx: 0, ty: 0,
+            score: 0, shots: 0, hits: 0, recoil: 0, flash: 0
+          };
+          toast(`🎯 ${players[payload.id].name}님 입장!`);
+        } else if (payload.photo) {
+          players[payload.id].photo = payload.photo;
+        }
+        renderTVShooterGrid();
+        renderTVScoreboard();
+        broadcastTVState();
+      });
+
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => {
+        if (!isHost || !payload || !players[payload.id]) return;
+        players[payload.id].photo = payload.photo || "";
+        renderTVShooterGrid();
+        renderTVScoreboard();
+      });
+
+      channel.on("broadcast", { event: "calibrated" }, ({ payload }) => {
+        if (!isHost || !payload || !players[payload.id]) return;
+        players[payload.id].calibrated = true;
+        players[payload.id].tx = 0; players[payload.id].ty = 0;
+        sfx.hit(false);
+        renderTVShooterGrid();
+      });
+
+      channel.on("broadcast", { event: "aim" }, ({ payload }) => {
+        if (!isHost || !payload || !players[payload.id]) return;
+        const p = players[payload.id];
+        p.tx = Math.max(-1, Math.min(1, Number(payload.x) || 0));
+        p.ty = Math.max(-1, Math.min(1, Number(payload.y) || 0));
+      });
+
+      channel.on("broadcast", { event: "fire" }, ({ payload }) => {
+        if (!isHost || !payload || !players[payload.id]) return;
+        if (phase !== "playing") return;
+        handleTVShot(players[payload.id], Number(payload.x) || 0, Number(payload.y) || 0);
+      });
+
+      channel.on("broadcast", { event: "state_req" }, () => {
+        if (isHost) broadcastTVState();
+      });
+
+      channel.on("broadcast", { event: "tv_state" }, ({ payload }) => {
+        if (isHost || !payload) return;
+        if (payload.phase && payload.phase !== phase && payload.phase !== "countdown") {
+          phase = payload.phase;
+        }
+        if (payload.scores && Array.isArray(payload.scores)) {
+          const idx = payload.scores.findIndex((s) => s.id === myId);
+          if (idx >= 0) {
+            const me = payload.scores[idx];
+            myScore = me.score || 0; myShots = me.shots || 0; myHits = me.hits || 0;
+            updatePhoneHUD(idx + 1, payload.scores.length);
+          }
+        }
+        if (payload.roundEndAt) roundEndAt = payload.roundEndAt;
+      });
+
+      channel.on("broadcast", { event: "start_match" }, ({ payload }) => {
+        if (isHost || !payload || !payload.matchId) return;
+        if (seenMatchIds.has(payload.matchId)) return;
+        seenMatchIds.add(payload.matchId);
+        activeMatchId = payload.matchId;
+        roundStartAt = payload.startAt;
+        roundEndAt = payload.endAt;
+        myScore = 0; myShots = 0; myHits = 0; ammo = MAX_AMMO; reloading = false;
+        renderAmmo(); updatePhoneHUD(1, 1);
+        startCountdownLoop();
+      });
+
+      channel.on("broadcast", { event: "end_match" }, ({ payload }) => {
+        if (isHost) return;
+        phase = "ended";
+        document.getElementById("cdOverlay").classList.remove("show");
+        document.getElementById("phHint").textContent = "라운드 종료! TV 순위를 확인하세요 🏆";
+        if (payload && Array.isArray(payload.scores)) {
+          const idx = payload.scores.findIndex((s) => s.id === myId);
+          if (idx >= 0) {
+            const me = payload.scores[idx];
+            myScore = me.score || 0; myShots = me.shots || 0; myHits = me.hits || 0;
+            updatePhoneHUD(idx + 1, payload.scores.length);
+          }
+        }
+      });
+
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRt("on", "실시간 연결됨");
+          startClockSync();
+          if (isHost) {
+            showScreen("viewTV");
+            document.getElementById("tvCodePill").textContent = code;
+            document.getElementById("tvCodeHuge").textContent = code;
+            document.getElementById("tvCalibOverlay").classList.add("show");
+            document.getElementById("tvResultOverlay").classList.remove("show");
+            initTVTargets();
+            renderTVShooterGrid();
+            renderTVScoreboard();
+            resizeRangeCanvas();
+            lastFrame = performance.now();
+            rafId = requestAnimationFrame(tvLoop);
+          } else {
+            const nick = document.getElementById("inpNick").value.trim() || "사격수";
+            localStorage.setItem("partyHubNickname", nick);
+            showScreen("viewPhone");
+            document.getElementById("phRoomLabel").textContent = `방 ${code}`;
+            ammo = MAX_AMMO; reloading = false; calibrated = false;
+            myScore = 0; myShots = 0; myHits = 0;
+            renderAmmo(); updatePhoneHUD(0, 0);
+            checkGyroPermissionUI();
+            const sendJoin = () => {
+              if (!channel) return;
+              send("join", {
+                id: myId, name: nick,
+                photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : ""
+              });
+            };
+            sendJoin(); setTimeout(sendJoin, 500); setTimeout(sendJoin, 1400);
+          }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRt("err", "연결 실패");
+          toast("방 연결에 실패했습니다.");
+        }
+      });
+    }
+
+    function broadcastTVState() {
+      const sorted = Object.values(players)
+        .sort((a, b) => b.score - a.score)
+        .map((p) => ({ id: p.id, name: p.name, score: p.score, shots: p.shots, hits: p.hits }));
+      send("tv_state", { phase, roundEndAt, scores: sorted });
+    }
+
+    // ---------- TV 3D SHOOTING RANGE RENDERER ----------
+    const canvas = document.getElementById("rangeCanvas");
+    const ctx = canvas.getContext("2d");
+    let CW = 1280, CH = 720;
+
+    function resizeRangeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      CW = window.innerWidth; CH = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(CW * dpr));
+      canvas.height = Math.max(1, Math.floor(CH * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeRangeCanvas);
+
+    function makeTarget(id, forceGold = false) {
+      const depth = 0.24 + ((id % 4) * 0.18) + (Math.random() - 0.5) * 0.08;
+      const isGold = forceGold || Math.random() < 0.16;
+      const patterns = ["strafe", "wave", "popup", "strafe", "wave"];
+      const pattern = isGold ? "gold" : patterns[Math.floor(Math.random() * patterns.length)];
+      const plist = Object.values(players);
+      const assignOwner = !isGold && plist.length > 0 && Math.random() < 0.26;
+      const owner = assignOwner ? plist[Math.floor(Math.random() * plist.length)] : null;
+      const baseY = -0.16 + (Math.random() - 0.5) * 0.30;
+      return {
+        id,
+        x: (Math.random() - 0.5) * 1.25,
+        y: baseY,
+        baseY,
+        depth: Math.max(0.22, Math.min(0.88, depth)),
+        pattern,
+        phase: Math.random() * Math.PI * 2,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (pattern === "gold" ? 0.52 : (pattern === "strafe" ? (0.34 + Math.random() * 0.22) : (0.22 + Math.random() * 0.18))),
+        isGold,
+        ownerId: owner ? owner.id : null,
+        ownerColor: owner ? owner.color : null,
+        ownerName: owner ? owner.name : null,
+        up: 0,
+        hitAt: 0,
+        hitColor: null,
+        respawnAt: 0
+      };
+    }
+
+    function initTVTargets() {
+      targets = [];
+      for (let i = 0; i < 8; i++) targets.push(makeTarget(i, i === 7));
+    }
+
+    function handleTVShot(player, nx, ny) {
+      player.shots += 1;
+      player.recoil = 1.0;
+      player.flash = 1.0;
+      player.tx = Math.max(-1, Math.min(1, nx));
+      player.ty = Math.max(-1, Math.min(1, ny));
+      const sx = CW * 0.5 + player.tx * (CW * 0.44);
+      const sy = CH * 0.5 + player.ty * (CH * 0.38);
+      sfx.shot();
+
+      // Check target hits (front-to-back)
+      const sorted = [...targets].sort((a, b) => b.depth - a.depth);
+      let hitTarget = null, bullseye = false;
+      for (const t of sorted) {
+        if (t.hitAt > 0 || t.up < 0.4) continue;
+        const tx = CW * 0.5 + t.x * (CW * 0.36);
+        const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
+        const baseRad = Math.max(22, (34 + t.depth * 30) * (CW / 1280 + 0.35) * 0.72);
+      const rad = t.isGold ? baseRad * 0.78 : baseRad;
+        const d = Math.hypot(sx - tx, sy - ty);
+        if (d <= rad) {
+          hitTarget = { t, tx, ty, rad };
+          bullseye = d <= rad * 0.38;
+          break;
+        }
+      }
+
+      if (hitTarget) {
+        const { t, tx, ty, rad } = hitTarget;
+        t.hitAt = hostNowMs();
+        t.hitColor = player.color;
+        t.respawnAt = hostNowMs() + 550 + Math.random() * 500;
+        const isOwnBonus = t.ownerId && t.ownerId === player.id;
+        let pts = t.isGold ? 200 : (bullseye ? 150 : 100);
+        if (isOwnBonus) pts *= 2;
+        player.score += pts;
+        player.hits += 1;
+        sfx.hit(t.isGold || bullseye || isOwnBonus);
+        // Dual expanding shockwave rings in shooter's unique color
+        hitWaves.push({ x: tx, y: ty, r: rad * 0.4, maxR: rad * 2.6, col: player.color, life: 0.42, maxLife: 0.42 });
+        hitWaves.push({ x: tx, y: ty, r: rad * 0.25, maxR: rad * 1.9, col: "#ffffff", life: 0.30, maxLife: 0.30 });
+        // Rich shard + spark shatter burst in shooter's color
+        spawnSparks(tx, ty, player.color, 28, true);
+        const tag = isOwnBonus ? `×2 ${player.name} +${pts}` : (t.isGold ? `★ ${player.name} +${pts}` : (bullseye ? `🎯 ${player.name} +${pts}` : `${player.name} +${pts}`));
+        popups.push({
+          x: tx, y: ty - 22,
+          txt: tag,
+          col: player.color,
+          photo: player.photo || "",
+          initial: (player.name || "?").slice(0, 1),
+          life: 1.05,
+          maxLife: 1.05
+        });
+      } else {
+        spawnSparks(sx, sy, "#cbd5e1", 7);
+      }
+      renderTVScoreboard();
+      broadcastTVState();
+    }
+
+    function spawnSparks(x, y, color, count, shards = false) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (shards ? 110 : 70) + Math.random() * (shards ? 290 : 210);
+        const isShard = shards && i % 2 === 0;
+        particles.push({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (shards ? 90 : 60),
+          r: isShard ? (6 + Math.random() * 6) : (3 + Math.random() * 4),
+          shard: isShard,
+          rot: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 14,
+          color: i % 5 === 0 ? "#ffffff" : color,
+          life: 0.46 + Math.random() * 0.28,
+          maxLife: 0.74
+        });
+      }
+    }
+
+    function drawRangeBackground() {
+      // Bright indoor range ceiling
+      const ceilG = ctx.createLinearGradient(0, 0, 0, CH * 0.28);
+      ceilG.addColorStop(0, "#cbd5e1");
+      ceilG.addColorStop(1, "#e2e8f0");
+      ctx.fillStyle = ceilG;
+      ctx.fillRect(0, 0, CW, CH * 0.28);
+
+      // Back wall (warm cream plaster)
+      const wallG = ctx.createLinearGradient(0, CH * 0.2, 0, CH * 0.68);
+      wallG.addColorStop(0, "#f8fafc");
+      wallG.addColorStop(1, "#e2e8f0");
+      ctx.fillStyle = wallG;
+      ctx.fillRect(0, CH * 0.2, CW, CH * 0.48);
+
+      // Side perspective walls
+      ctx.fillStyle = "#d6dde6";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(CW * 0.14, CH * 0.22); ctx.lineTo(CW * 0.14, CH * 0.65); ctx.lineTo(0, CH); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(CW, 0); ctx.lineTo(CW * 0.86, CH * 0.22); ctx.lineTo(CW * 0.86, CH * 0.65); ctx.lineTo(CW, CH); ctx.closePath(); ctx.fill();
+
+      // Overhead strip lights
+      for (let i = 0; i < 3; i++) {
+        const lx = CW * (0.28 + i * 0.22);
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.fillRect(lx - 48, CH * 0.08, 96, 12);
+        const glow = ctx.createRadialGradient(lx, CH * 0.12, 8, lx, CH * 0.18, 170);
+        glow.addColorStop(0, "rgba(254,249,195,0.45)");
+        glow.addColorStop(1, "rgba(254,249,195,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(lx - 170, CH * 0.05, 340, 220);
+      }
+
+      // Shooting lane wooden floor
+      const floorG = ctx.createLinearGradient(0, CH * 0.65, 0, CH);
+      floorG.addColorStop(0, "#cbd5e1");
+      floorG.addColorStop(0.25, "#b59b7c");
+      floorG.addColorStop(1, "#7c6548");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, CH * 0.65, CW, CH * 0.35);
+
+      // Perspective lane lines
+      ctx.strokeStyle = "rgba(255,255,255,0.32)";
+      ctx.lineWidth = 2;
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(CW * 0.5 + i * CW * 0.11, CH * 0.65);
+        ctx.lineTo(CW * 0.5 + i * CW * 0.28, CH);
+        ctx.stroke();
+      }
+
+      // Decorative red & white barrels (left & right cover props)
+      drawBarrel(CW * 0.12, CH * 0.66, Math.min(82, CW * 0.07));
+      drawBarrel(CW * 0.88, CH * 0.66, Math.min(82, CW * 0.07));
+      drawBarrel(CW * 0.20, CH * 0.72, Math.min(60, CW * 0.05));
+      drawBarrel(CW * 0.80, CH * 0.72, Math.min(60, CW * 0.05));
+
+      // Backstop target rail
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(CW * 0.14, CH * 0.62, CW * 0.72, 10);
+    }
+
+    function drawBarrel(cx, baseY, h) {
+      const w = h * 0.68;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath(); ctx.ellipse(cx, baseY + 6, w * 0.62, 10, 0, 0, Math.PI * 2); ctx.fill();
+      // Main cylinder
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(cx - w / 2, baseY - h, w, h);
+      // White stripe
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(cx - w / 2, baseY - h * 0.62, w, h * 0.24);
+      // Top rim
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.ellipse(cx, baseY - h, w / 2, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#991b1b"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTarget(t) {
+      const tx = CW * 0.5 + t.x * (CW * 0.36);
+      const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
+      const rad = Math.max(24, (34 + t.depth * 30) * (CW / 1280 + 0.35) * 0.72);
+      const alpha = t.hitAt > 0 ? Math.max(0, 1 - (hostNowMs() - t.hitAt) / 220) : t.up;
+      if (alpha <= 0.02) return;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // Stand pole
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(tx - 4, ty + rad * 0.7, 8, CH * 0.68 - (ty + rad * 0.7));
+
+      // Concentric bullseye rings
+      const rings = t.isGold
+        ? ["#b45309", "#facc15", "#fef08a", "#ffffff"]
+        : ["#b91c1c", "#ef4444", "#ffffff", "#ef4444"];
+      const ratios = [1, 0.74, 0.48, 0.24];
+      rings.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(tx, ty, rad * ratios[i], 0, Math.PI * 2); ctx.fill();
+      });
+      if (t.ownerColor) {
+        ctx.strokeStyle = t.ownerColor;
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(tx, ty, rad + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = t.ownerColor;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - 20, ty - rad - 22, 40, 18, 9); else ctx.rect(tx - 20, ty - rad - 22, 40, 18); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "900 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("×2", tx, ty - rad - 13);
+      }
+      if (t.isGold) {
+        ctx.fillStyle = "#b45309";
+        ctx.font = `900 ${Math.round(rad * 0.46)}px sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("★", tx, ty + 1);
+      }
+      ctx.restore();
+    }
+
+    function drawCrosshairAndBlaster(p, idx, total) {
+      const sx = CW * 0.5 + p.x * (CW * 0.44);
+      const sy = CH * 0.5 + p.y * (CH * 0.38);
+
+      // Crosshair
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-30, 0); ctx.lineTo(-14, 0);
+      ctx.moveTo(14, 0); ctx.lineTo(30, 0);
+      ctx.moveTo(0, -30); ctx.lineTo(0, -14);
+      ctx.moveTo(0, 14); ctx.lineTo(0, 30);
+      ctx.stroke();
+
+      // Avatar badge attached below crosshair
+      const img = getAvatarImg(p.photo);
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 38, 13, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, -13, 25, 26, 26);
+        ctx.restore();
+        ctx.strokeStyle = p.color; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 38, 13, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(0, 38, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "900 11px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText((p.name || "?").slice(0, 1), 0, 38);
+      }
+      ctx.restore();
+
+      // Bottom blaster/pistol model following player's aim horizontally
+      const baseX = CW * ((idx + 1) / (total + 1)) + p.x * 65;
+      const baseY = CH + 12 + p.recoil * 26;
+      const aimAngle = Math.atan2(sy - (CH - 20), sx - baseX) + Math.PI / 2;
+      ctx.save();
+      ctx.translate(baseX, baseY);
+      ctx.rotate(Math.max(-0.55, Math.min(0.55, aimAngle * 0.55)));
+      // Blaster body
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-16, -98, 32, 86);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-12, -92, 24, 46);
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(-7, -116, 14, 22);
+      // Muzzle flash
+      if (p.flash > 0.1) {
+        ctx.globalAlpha = p.flash;
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath(); ctx.arc(0, -124, 22 + p.flash * 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath(); ctx.arc(0, -124, 12, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function tvLoop(now) {
+      if (!isHost) return;
+      const dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000));
+      lastFrame = now;
+      const tNow = hostNowMs();
+
+      // Update timer & round end
+      if (phase === "playing") {
+        const left = Math.max(0, Math.ceil((roundEndAt - tNow) / 1000));
+        document.getElementById("tvTimerPill").textContent = String(left);
+        if (left <= 0) finishTVMatch();
+      }
+
+      // Update targets
+      for (const t of targets) {
+        if (t.hitAt > 0) {
+          if (tNow >= t.respawnAt) {
+            const nt = makeTarget(t.id);
+            Object.assign(t, nt);
+          }
+          continue;
+        }
+        t.phase += dt * (t.isGold ? 4.2 : 2.8);
+        if (t.pattern === "popup" && phase === "playing") {
+          const wave = Math.sin(t.phase * 0.9);
+          t.up = Math.max(0.18, Math.min(1, wave * 0.8 + 0.65));
+        } else {
+          t.up = Math.min(1, t.up + dt * 4.2);
+        }
+        if (phase === "playing") {
+          t.x += t.vx * dt;
+          if (t.x > 0.76 || t.x < -0.76) { t.x = Math.max(-0.76, Math.min(0.76, t.x)); t.vx *= -1; }
+          if (t.pattern === "wave" || t.pattern === "gold") {
+            t.y = t.baseY + Math.sin(t.phase) * (t.isGold ? 0.22 : 0.14);
+          }
+        }
+      }
+
+      // Smoothly interpolate players' aim & decay recoil/flash
+      const plist = Object.values(players);
+      for (const p of plist) {
+        p.x += (p.tx - p.x) * Math.min(1, dt * 15);
+        p.y += (p.ty - p.y) * Math.min(1, dt * 15);
+        p.recoil = Math.max(0, p.recoil - dt * 6.5);
+        p.flash = Math.max(0, p.flash - dt * 10);
+      }
+
+      // Render frame
+      ctx.clearRect(0, 0, CW, CH);
+      drawRangeBackground();
+      const sortedTargets = [...targets].sort((a, b) => a.depth - b.depth);
+      for (const t of sortedTargets) drawTarget(t);
+      plist.forEach((p, idx) => drawCrosshairAndBlaster(p, idx, plist.length));
+
+      // Expanding shockwave rings
+      hitWaves = hitWaves.filter((w) => {
+        w.life -= dt;
+        if (w.life <= 0) return false;
+        const p = 1 - w.life / w.maxLife;
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.85;
+        ctx.strokeStyle = w.col;
+        ctx.lineWidth = 5 * (1 - p) + 1.5;
+        ctx.beginPath(); ctx.arc(w.x, w.y, w.r + p * (w.maxR - w.r), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        return true;
+      });
+
+      // Sparks & target shards
+      particles = particles.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 360 * dt; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 0.6));
+        ctx.fillStyle = pt.color;
+        if (pt.shard) {
+          pt.rot += pt.vr * dt;
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.fillRect(-pt.r * 0.7, -pt.r * 0.45, pt.r * 1.4, pt.r * 0.9);
+        } else {
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+        return true;
+      });
+
+      // Shooter avatar + nickname + score popups
+      popups = popups.filter((pp) => {
+        pp.y -= 56 * dt; pp.life -= dt;
+        if (pp.life <= 0) return false;
+        const a = Math.max(0, pp.life / (pp.maxLife || 1.0));
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.font = "900 18px sans-serif";
+        const tw = ctx.measureText(pp.txt).width;
+        const pillW = tw + 46, pillH = 34;
+        const px = pp.x - pillW / 2, py = pp.y - pillH / 2;
+        ctx.fillStyle = "rgba(15,23,42,0.88)";
+        ctx.strokeStyle = pp.col;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, pillW, pillH, 17);
+        else ctx.rect(px, py, pillW, pillH);
+        ctx.fill(); ctx.stroke();
+
+        // Circular avatar or initial inside pill
+        const avX = px + 17, avY = pp.y;
+        const img = getAvatarImg(pp.photo);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.save();
+          ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.clip();
+          ctx.drawImage(img, avX - 12, avY - 12, 24, 24);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = pp.col;
+          ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.font = "900 12px sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(pp.initial || "?", avX, avY + 0.5);
+        }
+        ctx.fillStyle = "#fff";
+        ctx.font = "900 17px sans-serif";
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(pp.txt, px + 35, pp.y + 0.5);
+        ctx.restore();
+        return true;
+      });
+
+      rafId = requestAnimationFrame(tvLoop);
+    }
+
+    function renderTVShooterGrid() {
+      const grid = document.getElementById("tvShooterGrid");
+      const list = Object.values(players);
+      if (list.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1;color:#94a3b8;font-size:13px;padding:12px;">아직 연결된 사격수가 없습니다. 휴대폰으로 입장해 주세요!</div>`;
+        return;
+      }
+      grid.innerHTML = list.map((p) => `
+        <div class="shooter-slot ${p.calibrated ? "ready" : ""}">
+          ${p.photo ? `<img src="${p.photo}" alt=""/>` : `<div class="slot-dot" style="background:${p.color}">${(p.name || "?").slice(0, 1)}</div>`}
+          <div>${p.name}</div>
+          <div style="font-size:10.5px;color:${p.calibrated ? "#4ade80" : "#facc15"};">${p.calibrated ? "✅ 영점 완료" : "⏳ 대기 중"}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTVScoreboard() {
+      const board = document.getElementById("tvScoreBoard");
+      const sorted = Object.values(players).sort((a, b) => b.score - a.score);
+      board.innerHTML = sorted.map((p, idx) => `
+        <div class="tv-score-chip" style="border-color:${p.color}">
+          ${p.photo ? `<img src="${p.photo}" alt=""/>` : `<div class="tv-score-dot" style="background:${p.color}">${(p.name || "?").slice(0, 1)}</div>`}
+          <span>${idx + 1}. ${p.name}</span>
+          <span style="color:#facc15;font-size:14px;margin-left:4px;">${p.score}</span>
+        </div>
+      `).join("");
+    }
+
+    function startTVMatch() {
+      const plist = Object.values(players);
+      if (plist.length < 1) { toast("최소 1명 이상 휴대폰 컨트롤러가 연결되어야 합니다."); return; }
+      plist.forEach((p) => { p.score = 0; p.shots = 0; p.hits = 0; p.recoil = 0; p.flash = 0; });
+      initTVTargets();
+      renderTVScoreboard();
+      document.getElementById("tvCalibOverlay").classList.remove("show");
+      document.getElementById("tvResultOverlay").classList.remove("show");
+
+      const matchId = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+      activeMatchId = matchId;
+      seenMatchIds.add(matchId);
+      roundStartAt = Date.now() + 1250;
+      roundEndAt = roundStartAt + 3550 + ROUND_SEC * 1000;
+      const payload = { matchId, startAt: roundStartAt, endAt: roundEndAt };
+      sendStartBurst("start_match", payload);
+      startCountdownLoop();
+    }
+
+    function finishTVMatch() {
+      phase = "ended";
+      document.getElementById("tvStatePill").textContent = "라운드 종료";
+      const sorted = Object.values(players).sort((a, b) => b.score - a.score);
+      const listEl = document.getElementById("tvResultList");
+      listEl.innerHTML = sorted.map((p, idx) => {
+        const acc = p.shots > 0 ? Math.round((p.hits / p.shots) * 100) : 0;
+        return `<div class="rank-row ${idx === 0 ? "first" : ""}">
+          <span>${idx === 0 ? "👑" : idx + 1 + "위"} ${p.name}</span>
+          <span>${p.score}점 <small style="color:#94a3b8;">(명중 ${acc}%)</small></span>
+        </div>`;
+      }).join("");
+      document.getElementById("tvResultOverlay").classList.add("show");
+      send("end_match", {
+        scores: sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, shots: p.shots, hits: p.hits }))
+      });
+    }
+
+    function startCountdownLoop() {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      phase = "countdown";
+      const ov = document.getElementById("cdOverlay");
+      const txt = document.getElementById("cdText");
+      let lastIdx = -2;
+      const steps = [
+        { idx: 0, at: 0, label: "3", col: "#38bdf8" },
+        { idx: 1, at: 1000, label: "2", col: "#facc15" },
+        { idx: 2, at: 2000, label: "1", col: "#fb7185" },
+        { idx: 3, at: 3000, label: "GO!", col: "#4ade80" },
+      ];
+      if (isHost) document.getElementById("tvStatePill").textContent = "카운트다운";
+      else document.getElementById("phHint").textContent = "잠시 후 동시 사격 시작!";
+
+      const tick = () => {
+        const elapsed = hostNowMs() - roundStartAt;
+        if (elapsed >= 3550) {
+          clearInterval(cdTimer); cdTimer = null;
+          ov.classList.remove("show");
+          phase = "playing";
+          if (isHost) {
+            document.getElementById("tvStatePill").textContent = "🔥 사격 진행 중!";
+            document.getElementById("tvTimerPill").textContent = String(ROUND_SEC);
+            broadcastTVState();
+          } else {
+            document.getElementById("phHint").textContent = "TV 표적을 겨냥해 발사!";
+          }
+          return;
+        }
+        if (elapsed >= 0) {
+          let cur = steps[0];
+          for (const st of steps) if (elapsed >= st.at) cur = st;
+          if (cur.idx !== lastIdx) {
+            lastIdx = cur.idx;
+            txt.textContent = cur.label;
+            txt.style.color = cur.col;
+            txt.style.animation = "none";
+            void txt.offsetWidth;
+            txt.style.animation = "";
+            ov.classList.add("show");
+            sfx.beep(cur.label === "GO!");
+            if (!isHost && navigator.vibrate) navigator.vibrate(cur.label === "GO!" ? [40, 30, 60] : 20);
+          }
+        }
+      };
+      tick();
+      cdTimer = setInterval(tick, 60);
+    }
+
+    // ---------- PHONE CONTROLLER LOGIC ----------
+    function renderAmmo() {
+      const row = document.getElementById("ammoRow");
+      let html = "";
+      for (let i = 0; i < MAX_AMMO; i++) html += `<div class="bullet ${i >= ammo ? "spent" : ""}"></div>`;
+      row.innerHTML = html;
+      const rBtn = document.getElementById("btnReload");
+      const fBtn = document.getElementById("btnFire");
+      if (reloading) {
+        rBtn.textContent = "🔄 재장전 중...";
+        rBtn.classList.remove("empty");
+      } else {
+        rBtn.textContent = `🔄 재장전 (${ammo}/${MAX_AMMO})`;
+        rBtn.classList.toggle("empty", ammo <= 0);
+      }
+      fBtn.classList.toggle("empty", ammo <= 0 || reloading);
+    }
+
+    function updatePhoneHUD(rank, total) {
+      document.getElementById("phScore").textContent = String(myScore);
+      const acc = myShots > 0 ? Math.round((myHits / myShots) * 100) : 0;
+      document.getElementById("phAcc").textContent = `${acc}%`;
+      document.getElementById("phRank").textContent = rank > 0 ? `${rank}/${total}` : "-";
+    }
+
+    function onOrientation(e) {
+      if (isHost) return;
+      if (typeof e.alpha === "number") rawAlpha = e.alpha;
+      if (typeof e.beta === "number") rawBeta = e.beta;
+      gyroActive = true;
+      const yaw = wrapAngleDeg(rawAlpha - zeroAlpha);
+      const pitch = wrapAngleDeg(rawBeta - zeroBeta);
+      // Natural gun sweep mapping: ~32 deg horizontal, ~22 deg vertical
+      aimX = Math.max(-1, Math.min(1, -yaw / 30));
+      aimY = Math.max(-1, Math.min(1, -pitch / 22));
+      const dot = document.getElementById("aimDot");
+      dot.style.left = (50 + aimX * 44) + "%";
+      dot.style.top = (50 + aimY * 42) + "%";
+
+      const now = Date.now();
+      if (channel && now - lastAimSent >= AIM_THROTTLE_MS) {
+        lastAimSent = now;
+        send("aim", { id: myId, x: Number(aimX.toFixed(3)), y: Number(aimY.toFixed(3)) });
+      }
+    }
+
+    function attachGyro() {
+      window.removeEventListener("deviceorientation", onOrientation);
+      window.addEventListener("deviceorientation", onOrientation, true);
+    }
+
+    function checkGyroPermissionUI() {
+      const btn = document.getElementById("btnGyroPerm");
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        btn.style.display = "block";
+      } else {
+        btn.style.display = "none";
+        attachGyro();
+      }
+    }
+
+    document.getElementById("btnGyroPerm").addEventListener("click", async () => {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res === "granted") {
+          document.getElementById("btnGyroPerm").style.display = "none";
+          attachGyro();
+          toast("✅ 모션 센서 허용 완료!");
+        } else {
+          toast("모션 센서 권한이 거부되었습니다.");
+        }
+      } catch (_) {
+        toast("센서 권한 요청에 실패했습니다.");
+      }
+    });
+
+    document.getElementById("btnCalibrate").addEventListener("click", () => {
+      sfx.ensure();
+      zeroAlpha = rawAlpha;
+      zeroBeta = rawBeta;
+      aimX = 0; aimY = 0;
+      calibrated = true;
+      document.getElementById("aimDot").style.left = "50%";
+      document.getElementById("aimDot").style.top = "50%";
+      document.getElementById("phHint").textContent = "✅ 영점 완료! 방장의 시작을 기다리세요.";
+      send("calibrated", { id: myId });
+      send("aim", { id: myId, x: 0, y: 0 });
+      if (navigator.vibrate) navigator.vibrate(25);
+      toast("🎯 TV 중앙 영점이 잡혔습니다!");
+    });
+
+    function doReload() {
+      if (reloading || ammo === MAX_AMMO) return;
+      reloading = true;
+      sfx.reload();
+      renderAmmo();
+      setTimeout(() => {
+        ammo = MAX_AMMO;
+        reloading = false;
+        renderAmmo();
+      }, 850);
+    }
+    document.getElementById("btnReload").addEventListener("click", doReload);
+
+    document.getElementById("btnFire").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sfx.ensure();
+      if (reloading) return;
+      if (ammo <= 0) {
+        sfx.empty();
+        toast("탄창이 비었습니다! [🔄 재장전]을 누르세요.");
+        return;
+      }
+      ammo -= 1;
+      renderAmmo();
+      sfx.shot();
+      if (navigator.vibrate) navigator.vibrate(35);
+      send("fire", { id: myId, x: Number(aimX.toFixed(3)), y: Number(aimY.toFixed(3)) });
+      if (phase !== "playing") toast("연습 격발! 게임 시작 후 점수가 반영됩니다.");
+    });
+
+    // Phone round countdown label updater
+    setInterval(() => {
+      if (isHost || phase !== "playing" || !roundEndAt) return;
+      const left = Math.max(0, Math.ceil((roundEndAt - hostNowMs()) / 1000));
+      document.getElementById("phTimerLabel").textContent = `${left}s`;
+    }, 250);
+
+    // Lobby buttons
+    document.getElementById("btnCreateTV").addEventListener("click", () => {
+      sfx.ensure();
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      connectRoom(code, true);
+    });
+    document.getElementById("btnJoinPhone").addEventListener("click", () => {
+      sfx.ensure();
+      const code = document.getElementById("inpCode").value.trim();
+      if (!/^\d{4}$/.test(code)) { toast("4자리 숫자 방 코드를 입력하세요."); return; }
+      connectRoom(code, false);
+    });
+    document.getElementById("btnTVStart").addEventListener("click", startTVMatch);
+    document.getElementById("btnTVReplay").addEventListener("click", startTVMatch);
+    document.getElementById("btnTVBackLobby").addEventListener("click", () => {
+      phase = "lobby";
+      document.getElementById("tvResultOverlay").classList.remove("show");
+      document.getElementById("tvCalibOverlay").classList.add("show");
+      document.getElementById("tvStatePill").textContent = "대기 중";
+    });
+    document.getElementById("btnTVLeave").addEventListener("click", () => { disconnectRoom(); showScreen("viewLobby"); });
+    document.getElementById("btnPhoneLeave").addEventListener("click", () => { disconnectRoom(); showScreen("viewLobby"); });
+
+    // Mobile wake / tab return auto-resync (2s cooldown)
+    function onAppResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - lastRecoverTs < 2000) return;
+      lastRecoverTs = now;
+      if (!isHost) {
+        sendClockPing();
+        send("state_req", { from: myId });
+      }
+    }
+    document.addEventListener("visibilitychange", onAppResume);
+    window.addEventListener("pageshow", onAppResume);
+  })();
+  </script>
+
+  <!-- Hub Telegram Gate Protection -->
+  <script>
+  (() => {
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const HUB_SB_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const HUB_SB_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+
+    function hubForceLogout(msg) {
+      localStorage.removeItem("partyHubApproved");
+      try { alert(msg); } catch (_) {}
+      window.location.replace("./index.html?v=20261220h");
+    }
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return;
+      if (!window.supabase || !window.supabase.createClient) { setTimeout(attachGateLogoutWatcher, 600); return; }
+      try {
+        const gc = window.supabase.createClient(HUB_SB_URL, HUB_SB_KEY);
+        const ch = gc.channel("hub-room-GATE", { config: { broadcast: { self: false } } });
+        ch.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+          if (payload && payload.playerId === hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+        });
+        ch.subscribe();
+      } catch (_) {}
+    }
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try {
+        const res = await fetch(HUB_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_status", playerId: hubPlayerId })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && (data.status === "revoked" || data.status === "rejected")) {
+          hubForceLogout(data.status === "revoked" ? "관리자에 의해 로그아웃되었습니다." : "입장 승인이 취소되었습니다.");
+        }
+      } catch (_) {}
+    }
+    if (localStorage.getItem("partyHubApproved") === "true" && hubPlayerId) {
+      attachGateLogoutWatcher();
+      checkHubStatusOnLoad();
+    }
+  })();
+  </script>
+</body>
+</html>

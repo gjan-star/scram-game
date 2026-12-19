@@ -192,7 +192,9 @@
       background: linear-gradient(135deg, #f59e0b 0%, #ec4899 100%);
       border: 1.5px solid rgba(255, 255, 255, 0.36);
     }
-    .icon-box.blow-icon {
+    .icon-box.shooter-icon { background: linear-gradient(135deg, #f97316, #dc2626); box-shadow: 0 8px 20px rgba(249,115,22,0.35); }
+    .game-card.shooter:hover { border-color: rgba(249,115,22,0.65); }
+    .blow-icon {
       background: linear-gradient(135deg, #fb7185 0%, #f59e0b 100%);
       border: 1.5px solid rgba(255, 255, 255, 0.36);
     }
@@ -290,7 +292,7 @@
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script src="./avatar.js?v=20261220f"></script>
+  <script src="./avatar.js?v=20261220h"></script>
 </head>
 <body>
   <main class="hub-shell">
@@ -342,7 +344,7 @@
       </button>
 
       <div class="cards">
-        <a class="game-card mescla" href="./mescla.html?v=20261220f">
+        <a class="game-card mescla" href="./mescla.html?v=20261220h">
           <div class="icon-box mescla-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44">
               <path d="M16 14c3 0 4.5 2 4.5 2s1.5-2 4.5-2c3.2 0 5.5 2.8 5.5 6.4 0 4.8-5.5 8.8-10 12.1-4.5-3.3-10-7.3-10-12.1 0-3.6 2.3-6.4 5.5-6.4z" fill="rgba(255,255,255,0.92)" transform="translate(-5,2) scale(0.72)"/>
@@ -362,7 +364,7 @@
           </div>
         </a>
 
-        <a class="game-card scram" href="./scram.html?v=20261220f">
+        <a class="game-card scram" href="./scram.html?v=20261220h">
           <div class="icon-box scram-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="46" height="46" fill="none">
               <circle cx="24" cy="24" r="18" stroke="#ff2a4b" stroke-width="2.2" stroke-opacity="0.75"/>
@@ -384,7 +386,7 @@
           </div>
         </a>
 
-        <a class="game-card memory" href="./memory.html?v=20261220f">
+        <a class="game-card memory" href="./memory.html?v=20261220h">
           <div class="icon-box memory-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <rect x="8" y="8" width="14" height="14" rx="4" fill="rgba(255,255,255,0.92)"/>
@@ -407,7 +409,7 @@
           </div>
         </a>
 
-        <a class="game-card commute" href="./commute.html?v=20261220f">
+        <a class="game-card commute" href="./commute.html?v=20261220h">
           <div class="icon-box commute-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <circle cx="29" cy="11" r="4.5" fill="#fff"/>
@@ -429,7 +431,7 @@
           </div>
         </a>
 
-        <a class="game-card tug" href="./tug.html?v=20261220f">
+        <a class="game-card tug" href="./tug.html?v=20261220h">
           <div class="icon-box tug-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <path d="M5 24h38" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/>
@@ -450,7 +452,7 @@
             </div>
           </div>
         </a>
-        <a class="game-card sled" href="./sled.html?v=20261220f">
+        <a class="game-card sled" href="./sled.html?v=20261220h">
           <div class="icon-box sled-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <path d="M11 33c8 4 18 4 28-1" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
@@ -474,7 +476,7 @@
           </div>
         </a>
 
-        <a class="game-card draw" href="./draw.html?v=20261220f">
+        <a class="game-card draw" href="./draw.html?v=20261220h">
           <div class="icon-box draw-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <circle cx="24" cy="24" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
@@ -499,7 +501,7 @@
           </div>
         </a>
 
-        <a class="game-card blow" href="./blow.html?v=20261220f">
+        <a class="game-card blow" href="./blow.html?v=20261220h">
           <div class="icon-box blow-icon" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <rect x="19" y="9" width="10" height="17" rx="5" fill="#fff"/>
@@ -517,6 +519,28 @@
             <div class="tags">
               <span class="tag accent">마이크 실시간</span>
               <span class="tag">멀티 전용 · 랭킹</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card shooter" href="./shooter.html?v=20261220h">
+          <div class="icon-box shooter-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+              <circle cx="24" cy="24" r="15" stroke="#fff" stroke-width="3"/>
+              <circle cx="24" cy="24" r="8" stroke="#fde047" stroke-width="3"/>
+              <circle cx="24" cy="24" r="3" fill="#fff"/>
+              <path d="M24 4v7M24 37v7M4 24h7M37 24h7" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">TV 사격장</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">TV 큰 화면 + 스마트폰 자이로 권총 컨트롤러</p>
+            <div class="tags">
+              <span class="tag accent">자이로 조준</span>
+              <span class="tag">TV 스크린 · 1~4인</span>
             </div>
           </div>
         </a>
