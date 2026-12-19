@@ -409,7 +409,7 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -656,8 +656,12 @@
       countingDown: false,
       cdTimers: [],
       cdRafId: null,
+      cdIntervalId: null,
       cdLastStepIdx: -1,
       activeMatchId: "",
+      activeCdPayload: null,
+      seenMatchIds: new Set(),
+      lastRecoverTs: 0,
       phase: "lobby",
       clockOffsetMs: 0,
       bestRttMs: Infinity,
@@ -745,6 +749,7 @@
       state.clockOffsetMs = 0;
       state.bestRttMs = Infinity;
       state.activeMatchId = "";
+      state.activeCdPayload = null;
       state.phase = "lobby";
       state.players = [];
       state.pending = [];
@@ -753,7 +758,13 @@
 
     function send(event, payload) {
       if (!channel) return;
-      channel.send({ type: "broadcast", event, payload: { ...payload, senderId: myId } });
+      channel.send({ type: "broadcast", event, payload: { ...payload, senderId: myId } }).catch(() => {});
+    }
+    function sendStartBurst(event, payload) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(event, payload);
+        else setTimeout(() => { if (channel && state.activeMatchId === payload.matchId) send(event, payload); }, ms);
+      });
     }
 
     function renderComboSelector() {
@@ -873,7 +884,10 @@
       send("state_sync", {
         mode: state.mode,
         durationSec: state.durationSec,
-        players: state.players
+        players: state.players,
+        phase: state.phase,
+        matchId: state.activeMatchId,
+        cdPayload: (state.phase === "countdown" || state.phase === "play") ? state.activeCdPayload : null
       });
     }
 
@@ -1017,6 +1031,11 @@
         if (payload.mode) state.mode = payload.mode;
         if (payload.durationSec) state.durationSec = payload.durationSec;
         if (Array.isArray(payload.players)) state.players = payload.players;
+        if (payload.cdPayload && payload.cdPayload.matchId && !state.seenMatchIds.has(payload.cdPayload.matchId)) {
+          if (payload.phase === "countdown" || (payload.phase === "play" && hostNowMs() < Number(payload.cdPayload.endAt || 0))) {
+            beginScheduledCountdown(payload.cdPayload);
+          }
+        }
         syncModeDurationUI();
         renderComboSelector();
         renderLobbyMembers();
@@ -1419,6 +1438,10 @@
         cancelAnimationFrame(state.cdRafId);
         state.cdRafId = null;
       }
+      if (state.cdIntervalId !== null) {
+        clearInterval(state.cdIntervalId);
+        state.cdIntervalId = null;
+      }
       state.cdLastStepIdx = -1;
       state.countingDown = false;
     }
@@ -1467,9 +1490,14 @@
 
     function beginScheduledCountdown(payload) {
       const matchId = String(payload.matchId || "");
-      if (matchId && matchId === state.activeMatchId) return;
+      if (matchId && state.seenMatchIds.has(matchId)) return;
+      if (matchId) {
+        state.seenMatchIds.add(matchId);
+        if (state.seenMatchIds.size > 60) state.seenMatchIds.delete(state.seenMatchIds.values().next().value);
+      }
       clearCountdownTimers();
       state.activeMatchId = matchId;
+      state.activeCdPayload = payload;
 
       if (payload.mode) state.mode = payload.mode;
       if (payload.durationSec) state.durationSec = payload.durationSec;
@@ -1505,16 +1533,19 @@
         { idx: 3, at: 3000, label: "GO!" },
       ];
 
-      function stepLoop() {
+      let finished = false;
+      function checkStep() {
+        if (finished || state.activeMatchId !== matchId) return true;
         const elapsed = hostNowMs() - startAt;
         if (elapsed >= 3550) {
+          finished = true;
           clearCountdownTimers();
           hideCountdownOverlay();
           state.phase = "play";
           state.startAt = playAt;
           state.endAt = endAt;
           startMatchLocal(false);
-          return;
+          return true;
         }
         if (elapsed < 0) {
           if (state.cdLastStepIdx !== -1) {
@@ -1522,7 +1553,6 @@
             showCountdownStep("WAIT");
           }
         } else {
-          // Jump straight to the active step if delayed on network
           let cur = steps[0];
           for (const st of steps) {
             if (elapsed >= st.at) cur = st;
@@ -1532,9 +1562,15 @@
             showCountdownStep(cur.label);
           }
         }
+        return false;
+      }
+      function stepLoop() {
+        if (checkStep()) return;
         state.cdRafId = requestAnimationFrame(stepLoop);
       }
+      // Run both rAF and backup setInterval so mobile power-saving never freezes countdown
       state.cdRafId = requestAnimationFrame(stepLoop);
+      state.cdIntervalId = setInterval(checkStep, 80);
     }
 
     function prepareHostPlayersForStart() {
@@ -1566,7 +1602,7 @@
       prepareHostPlayersForStart();
       state.clockOffsetMs = 0;
       const matchId = "mc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-      const startAt = Date.now() + 1200; // 1.2s buffer so all phones start together
+      const startAt = Date.now() + 1250; // 1.25s buffer for 3x retry delivery
       const playAt = startAt + 3550;
       const endAt = playAt + state.durationSec * 1000;
       const payload = {
@@ -1578,7 +1614,9 @@
         durationSec: state.durationSec,
         players: state.players
       };
-      send("countdown_start", payload);
+      state.activeMatchId = matchId;
+      state.activeCdPayload = payload;
+      sendStartBurst("countdown_start", payload);
       // Host uses the exact same scheduled countdown path (zero 0ms head start)
       beginScheduledCountdown(payload);
     }
@@ -1771,6 +1809,20 @@
     // Pre-fill nickname from approved Hub session
     const _hubNick = localStorage.getItem("partyHubNickname") || "";
     if (_hubNick) document.getElementById("inpNickname").value = _hubNick;
+
+    // Mobile wake / tab return auto-resync (2s cooldown)
+    function onAppResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - state.lastRecoverTs < 2000) return;
+      state.lastRecoverTs = now;
+      if (!state.isHost) {
+        sendClockPing();
+        send("state_request", { from: myId });
+      }
+    }
+    document.addEventListener("visibilitychange", onAppResume);
+    window.addEventListener("pageshow", onAppResume);
 
     // Initial render
     renderComboSelector();

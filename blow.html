@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>마이크 대결 — 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -447,6 +447,8 @@
     let roundStartAt = 0;
     let clockOffsetMs = 0;
     let bestRttMs = Infinity;
+    const seenBlowMatchIds = new Set();
+    let lastBlowRecoverTs = 0;
     function hostNowMs() { return Date.now() + (isHost ? 0 : clockOffsetMs); }
     function sendClockPing() { if (!roomCh || isHost) return; sendEvent("clock_ping", { type: "clock_ping", from: playerId, t0: Date.now() }); }
     let popWinnerId = null;
@@ -875,6 +877,9 @@
 
       roomCh.on("broadcast", { event: "start_round" }, ({ payload }) => {
         if (!payload) return;
+        const mid = payload.matchId || `bl:${payload.startAt || payload.endAt || 0}`;
+        if (seenBlowMatchIds.has(mid)) return;
+        seenBlowMatchIds.add(mid);
         mode = payload.mode || mode;
         roundStartAt = payload.startAt || hostNowMs();
         roundEndAt = payload.endAt;
@@ -1104,13 +1109,19 @@
         return;
       }
       const dur = mode === "balloon" ? BALLOON_DURATION : SCREAM_DURATION;
-      roundStartAt = Date.now() + 900;
+      roundStartAt = Date.now() + 1200;
       roundEndAt = roundStartAt + 2650 + dur * 1000;
       popWinnerId = null;
       Object.values(players).forEach((p) => {
         p.progress = 0; p.vol = 0; p.score = 0; p.peak = 0; p.poppedAt = 0;
       });
-      sendEvent("start_round", { mode, startAt: roundStartAt, endAt: roundEndAt });
+      const _blMid = "bl-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+      seenBlowMatchIds.add(_blMid);
+      const _blPayload = { matchId: _blMid, mode, startAt: roundStartAt, endAt: roundEndAt };
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) sendEvent("start_round", _blPayload);
+        else setTimeout(() => { if (roomCh) sendEvent("start_round", _blPayload); }, ms);
+      });
       runCountdownAndStart();
     };
 
@@ -1138,6 +1149,16 @@
       switchView("lobby");
       renderLobby();
     };
+
+    function _onBlResume() {
+      if (document.hidden || !roomCh) return;
+      const now = Date.now();
+      if (now - lastBlowRecoverTs < 2000) return;
+      lastBlowRecoverTs = now;
+      if (!isHost) sendClockPing();
+    }
+    document.addEventListener("visibilitychange", _onBlResume);
+    window.addEventListener("pageshow", _onBlResume);
   })();
   </script>
 

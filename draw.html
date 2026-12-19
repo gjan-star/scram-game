@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>송년회 추첨기 4종 · 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
   <style>
     :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -159,7 +159,8 @@
     let mode = "roulette", busy = false, rafId = null, sbClient = null, channel = null, toastTimer = null;
     const roomPhotos = new Map();
 
-    let isDrawHost = true, clockOffsetMs = 0, bestRttMs = Infinity, drawStartTimer = null;
+    let isDrawHost = true, clockOffsetMs = 0, bestRttMs = Infinity, drawStartTimer = null, lastDrawRecoverTs = 0;
+    const seenDrawIds = new Set();
     const drawClientId = "d-" + Math.random().toString(36).slice(2, 8);
     function hostNowMs() { return Date.now() + (isDrawHost ? 0 : clockOffsetMs); }
     function makeSeededRng(seed) {
@@ -374,10 +375,15 @@
       const names = getNames();
       if (names.length < 2) { toast("최소 2명 이상 이름을 입력해 주세요!"); return; }
       const seed = Math.floor(Math.random() * 2147483647) + 1;
-      const startAt = channel ? Date.now() + 700 : Date.now();
-      const payload = { mode, names, seed, startAt };
+      const matchId = "dr-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+      const startAt = channel ? Date.now() + 1150 : Date.now();
+      const payload = { matchId, mode, names, seed, startAt };
+      seenDrawIds.add(matchId);
       if (channel) {
-        channel.send({ type: "broadcast", event: "draw_start", payload }).catch(() => {});
+        [0, 200, 400].forEach((ms) => {
+          const emit = () => { if (channel) channel.send({ type: "broadcast", event: "draw_start", payload }).catch(() => {}); };
+          if (ms === 0) emit(); else setTimeout(emit, ms);
+        });
       }
       launchDrawScheduled(payload);
     }
@@ -404,6 +410,9 @@
       });
       channel.on("broadcast", { event: "draw_start" }, ({ payload }) => {
         if (!payload || !payload.seed) return;
+        const mid = payload.matchId || `dr:${payload.seed}:${payload.startAt || 0}`;
+        if (seenDrawIds.has(mid)) return;
+        seenDrawIds.add(mid);
         launchDrawScheduled(payload);
       });
       if (!isDrawHost) { setTimeout(sendDrawPing, 450); setTimeout(sendDrawPing, 950); setTimeout(sendDrawPing, 1600); }
@@ -460,6 +469,16 @@
       try{ const r=await fetch(HUB_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"check_status",playerId:hubPlayerId})}); if(!r.ok) return; const d=await r.json(); if(d&&(d.status==="revoked"||d.status==="rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다."); }catch(_){}
     }
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
+
+    function _onDrResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - lastDrawRecoverTs < 2000) return;
+      lastDrawRecoverTs = now;
+      if (!isDrawHost) sendDrawPing();
+    }
+    document.addEventListener("visibilitychange", _onDrResume);
+    window.addEventListener("pageshow", _onDrResume);
   })();
   </script>
 

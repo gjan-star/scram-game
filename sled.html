@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>펭귄 썰매 대회 · 모바일 자이로 레이스</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
   <style>
     :root {
       --sky-top: #1d9bf0;
@@ -386,7 +386,7 @@
 
     const state = {
       isHost: true, approved: false, autoApprove: true, roomCode: "", nickname: savedNick,
-      players: [], pending: [], running: false, finished: false, startAt: 0, clockOffsetMs: 0, bestRttMs: Infinity, clockPingTimer: null,
+      players: [], pending: [], running: false, finished: false, startAt: 0, clockOffsetMs: 0, bestRttMs: Infinity, clockPingTimer: null, seenMatchIds: new Set(), lastRecoverTs: 0,
       // Gyro
       gyroOk: false, rawGamma: 0, zeroGamma: 0,
       // Local sled physics
@@ -422,6 +422,12 @@
       state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
     function send(ev, p) { if (channel) channel.send({ type: "broadcast", event: ev, payload: p }).catch(() => {}); }
+    function sendStartBurst(ev, p) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(ev, p);
+        else setTimeout(() => { if (channel) send(ev, p); }, ms);
+      });
+    }
 
     function getAvatarImg(dataUrl) {
       if (!dataUrl) return null;
@@ -623,7 +629,13 @@
         const rtt = now - t0;
         if (rtt >= 0 && rtt < state.bestRttMs) { state.bestRttMs = rtt; state.clockOffsetMs = hostNow - (t0 + rtt / 2); }
       });
-      channel.on("broadcast", { event: "race_start" }, ({ payload }) => { if (!payload) return; startRaceLocal(payload); });
+      channel.on("broadcast", { event: "race_start" }, ({ payload }) => {
+        if (!payload) return;
+        const mid = payload.matchId || `sl:${payload.startAt || 0}`;
+        if (state.seenMatchIds.has(mid)) return;
+        state.seenMatchIds.add(mid);
+        startRaceLocal(payload);
+      });
       channel.on("broadcast", { event: "pos" }, ({ payload }) => {
         if (!payload || !payload.id) return;
         const p = state.players.find(x => x.id === payload.id);
@@ -656,8 +668,9 @@
       if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
       if (state.pending.length > 0) [...state.pending].forEach(r => approveJoiner(r, true));
       if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
-      const payload = { players: state.players.map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 })), seed: Math.floor(Math.random() * 999999) + 1, startAt: Date.now() + 900 };
-      send("race_start", payload);
+      const payload = { players: state.players.map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 })), seed: Math.floor(Math.random() * 999999) + 1, matchId: "sl-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6), startAt: Date.now() + 1200 };
+      state.seenMatchIds.add(payload.matchId);
+      sendStartBurst("race_start", payload);
       startRaceLocal(payload);
     }
 
@@ -1236,6 +1249,16 @@
       try { const r = await fetch(HUB_API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_status", playerId: hubPlayerId }) }); if (!r.ok) return; const d = await r.json(); if (d && (d.status === "revoked" || d.status === "rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다."); } catch (_) {}
     }
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
+
+    function _onSlResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - state.lastRecoverTs < 2000) return;
+      state.lastRecoverTs = now;
+      if (!state.isHost) { sendClockPing(); send("state_request", { from: myId }); }
+    }
+    document.addEventListener("visibilitychange", _onSlResume);
+    window.addEventListener("pageshow", _onSlResume);
   })();
   </script>
 </body>

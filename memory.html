@@ -390,7 +390,7 @@
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
   </style>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -638,6 +638,8 @@
       clockOffsetMs: 0,
       bestRttMs: Infinity,
       clockPingTimer: null,
+      seenMatchIds: new Set(),
+      lastRecoverTs: 0,
       phase: "lobby",     // "lobby" | "call" | "watch" | "play" | "fail" | "win"
       sequence: [],       // array of playerIds representing each phone's single tile
       speedLevel: 5, // 1..10 (Lv.1 Easy ~ Lv.10 Hell)
@@ -686,6 +688,12 @@
       state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
 
+    function sendStartBurst(event, payload) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(event, payload);
+        else setTimeout(() => { if (channel) send(event, payload); }, ms);
+      });
+    }
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
@@ -1004,6 +1012,9 @@
 
       channel.on("broadcast", { event: "turn_start" }, ({ payload }) => {
         if (!payload) return;
+        const tk = payload.matchId || `${payload.turnNumber || 0}:${payload.startWatchAt || 0}`;
+        if (state.seenMatchIds.has(tk)) return;
+        state.seenMatchIds.add(tk);
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
             state.approved = true;
@@ -1698,6 +1709,17 @@
     }
     attachGateLogoutWatcher();
     checkHubStatusOnLoad();
+
+    // Mobile wake / tab return auto-resync (2s cooldown)
+    function _onMemResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - state.lastRecoverTs < 2000) return;
+      state.lastRecoverTs = now;
+      if (!state.isHost) { sendClockPing(); send("state_request", { from: myId }); }
+    }
+    document.addEventListener("visibilitychange", _onMemResume);
+    window.addEventListener("pageshow", _onMemResume);
   })();
   </script>
 

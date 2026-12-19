@@ -258,7 +258,7 @@
       100% { opacity: 0; transform: translate(-50%, -58px) scale(1.22); }
     }
   </style>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -443,6 +443,8 @@
       clockOffsetMs: 0,
       bestRttMs: Infinity,
       clockPingTimer: null,
+      seenMatchIds: new Set(),
+      lastRecoverTs: 0,
       myDist: 0,
       mySpeed: 38,
       myStatus: "달리는 중",
@@ -506,6 +508,12 @@
       state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
 
+    function sendStartBurst(event, payload) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(event, payload);
+        else setTimeout(() => { if (channel) send(event, payload); }, ms);
+      });
+    }
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
@@ -666,6 +674,9 @@
 
       channel.on("broadcast", { event: "race_start" }, ({ payload }) => {
         if (!payload) return;
+        const mid = payload.matchId || `cm:${payload.startAt || 0}`;
+        if (state.seenMatchIds.has(mid)) return;
+        state.seenMatchIds.add(mid);
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
             state.approved = true;
@@ -758,15 +769,18 @@
       }
       if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
       state.players.forEach((p) => { p.dist = 0; p.status = "달리는 중"; p.statusKind = ""; p.finishTime = null; });
-      const payload = { players: state.players, startAt: Date.now() + 900 };
-      send("race_start", payload);
+      const payload = { matchId: "cm-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6), players: state.players, startAt: Date.now() + 1200 };
+      state.seenMatchIds.add(payload.matchId);
+      sendStartBurst("race_start", payload);
       startRaceLocal(payload);
     }
 
     function startRaceLocal(payload) {
       stopRaceLoops();
       state.players = (payload.players || []).map((p) => ({ ...p, dist: 0, targetDist: 0, _lastSentAt: 0, status: "달리는 중", statusKind: "", finishTime: null }));
-      state.running = true; state.finished = false; state.startAt = payload.startAt || Date.now();
+      state.running = true; state.finished = false; state.startAt = payload.startAt || hostNowMs();
+      const _cmWait = Math.max(0, state.startAt - hostNowMs());
+      if (_cmWait > 0) setTimeout(() => { if (state.running) try { drawCommuteScene(hostNowMs(), 0.016); } catch (_) {} }, _cmWait + 40);
       state.myDist = 0; state.mySpeed = 32; state.myStatus = "달리는 중"; state.myStatusKind = "";
       state.stunUntil = 0; state.boostUntil = 0; state.boostPower = 0;
       state.curEvent = null; state.nextEventAt = Date.now() + 2600;
@@ -1517,6 +1531,16 @@
       });
     }
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
+
+    function _onCmResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - state.lastRecoverTs < 2000) return;
+      state.lastRecoverTs = now;
+      if (!state.isHost) { sendClockPing(); send("state_request", { from: myId }); }
+    }
+    document.addEventListener("visibilitychange", _onCmResume);
+    window.addEventListener("pageshow", _onCmResume);
   })();
   </script>
 </body>

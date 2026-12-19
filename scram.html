@@ -758,7 +758,7 @@
       border-color: rgba(255, 42, 75, 0.55);
     }
   </style>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -1328,6 +1328,8 @@
         matchStartAt: null,
         clockOffsetMs: 0,
         bestRttMs: Infinity,
+        seenMatchIds: new Set(),
+        lastRecoverTs: 0,
         roundEndAt: null,
         roundRemaining: 900,
         pingRemaining: 120,
@@ -1798,6 +1800,7 @@
           adminPin: state.adminPin,
           roundDurationSec: state.roundDurationSec,
           pingIntervalSec: state.pingIntervalSec,
+          matchId: "sc-" + Date.now().toString(36),
           matchStartAt: state.matchStartAt,
           roundEndAt: state.roundEndAt,
           roundRemaining: state.roundRemaining,
@@ -1903,6 +1906,10 @@
         });
 
         ch.on("broadcast", { event: "match_start" }, ({ payload }) => {
+          if (payload && payload.matchId) {
+            if (state.seenMatchIds.has(payload.matchId)) return;
+            state.seenMatchIds.add(payload.matchId);
+          }
           if (!payload || payload.senderId === state.myId) return;
           state.roundDurationSec = payload.roundDurationSec || state.roundDurationSec;
           state.pingIntervalSec = payload.pingIntervalSec || state.pingIntervalSec;
@@ -2313,7 +2320,7 @@
 
         state.myRole = rolesMap[state.myId] || "RUN";
         state.roleAssigned = true;
-        state.matchStartAt = Date.now() + 900;
+        state.matchStartAt = Date.now() + 1200;
         state.roundEndAt = state.matchStartAt + state.roundDurationSec * 1000;
         state.initialRadiusM = Math.max(200, Math.round(state.zoneRadiusM || 500));
         state.finalRadiusM = Math.max(40, Math.round(state.initialRadiusM * 0.15));
@@ -2978,6 +2985,16 @@
       syncRoomCodeHints();
       syncLobbySummary();
       updateHud();
+
+      function _onScResume() {
+        if (document.hidden || !state.channel) return;
+        const now = Date.now();
+        if (now - state.lastRecoverTs < 2000) return;
+        state.lastRecoverTs = now;
+        if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: myId }); }
+      }
+      document.addEventListener("visibilitychange", _onScResume);
+      window.addEventListener("pageshow", _onScResume);
     })();
   </script>
 

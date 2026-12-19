@@ -309,7 +309,7 @@
       100% { opacity: 0; transform: translate(-50%, -130%) scale(1.2); }
     }
   </style>
-  <script src="./avatar.js?v=20261220e"></script>
+  <script src="./avatar.js?v=20261220f"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -497,6 +497,8 @@
       clockOffsetMs: 0,
       bestRttMs: Infinity,
       clockPingTimer: null,
+      seenMatchIds: new Set(),
+      lastRecoverTs: 0,
       ropePos: 0,    // -WIN_DIFF (A wins) .. +WIN_DIFF (B wins)
       seenPullIds: new Set(),
       // Canvas animation state
@@ -545,6 +547,12 @@
       state.clockPingTimer = setInterval(() => { if (channel && !state.running) sendClockPing(); }, 8000);
     }
 
+    function sendStartBurst(event, payload) {
+      [0, 200, 400].forEach((ms) => {
+        if (ms === 0) send(event, payload);
+        else setTimeout(() => { if (channel) send(event, payload); }, ms);
+      });
+    }
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
@@ -729,6 +737,9 @@
 
       channel.on("broadcast", { event: "match_start" }, ({ payload }) => {
         if (!payload) return;
+        const mid = payload.matchId || `tg:${payload.startAt || 0}`;
+        if (state.seenMatchIds.has(mid)) return;
+        state.seenMatchIds.add(mid);
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
             state.approved = true;
@@ -782,8 +793,9 @@
         return;
       }
       state.players.forEach((p) => { p.taps = 0; });
-      const payload = { players: state.players, startAt: Date.now() + 900 };
-      send("match_start", payload);
+      const payload = { matchId: "tg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6), players: state.players, startAt: Date.now() + 1200 };
+      state.seenMatchIds.add(payload.matchId);
+      sendStartBurst("match_start", payload);
       startMatchLocal(payload);
     }
 
@@ -1332,6 +1344,16 @@
       });
     }
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
+
+    function _onTgResume() {
+      if (document.hidden || !channel) return;
+      const now = Date.now();
+      if (now - state.lastRecoverTs < 2000) return;
+      state.lastRecoverTs = now;
+      if (!state.isHost) { sendClockPing(); send("state_request", { from: myId }); }
+    }
+    document.addEventListener("visibilitychange", _onTgResume);
+    window.addEventListener("pageshow", _onTgResume);
   })();
   </script>
 </body>
