@@ -569,6 +569,109 @@
       opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 1200;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Proximity Catch Action Banner (Seeker View) */
+    .proximity-catch-bar {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 460;
+      display: none; justify-content: center; pointer-events: none;
+    }
+    .proximity-catch-bar.show { display: flex; }
+    .btn-proximity-catch {
+      pointer-events: auto; width: 100%; max-width: 360px;
+      border: 1.5px solid rgba(255, 210, 220, 0.75); border-radius: 16px;
+      padding: 14px 18px;
+      background: linear-gradient(135deg, #ff1e42 0%, #c80028 100%);
+      color: #fff; font-size: 16px; font-weight: 900; letter-spacing: 0.02em;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 8px 28px rgba(255, 30, 66, 0.58), 0 0 0 0 rgba(255, 30, 66, 0.6);
+      animation: catchPulse 1.15s infinite;
+    }
+    .btn-proximity-catch:active { transform: scale(0.97); }
+    .btn-proximity-catch.waiting {
+      background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+      border-color: rgba(253, 230, 138, 0.7);
+      box-shadow: 0 8px 24px rgba(217, 119, 6, 0.45);
+      animation: none; cursor: default; opacity: 0.96;
+    }
+
+    /* Runner Mutual-Confirmation Modal */
+    .catch-confirm-overlay {
+      position: fixed; inset: 0; z-index: 700;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(6, 9, 16, 0.78); backdrop-filter: blur(6px);
+      padding: 18px;
+    }
+    .catch-confirm-overlay.show { display: flex; }
+    .catch-confirm-card {
+      width: 100%; max-width: 360px; border-radius: 20px;
+      background: linear-gradient(180deg, #1b0d14 0%, #111622 100%);
+      border: 2px solid rgba(255, 42, 75, 0.85);
+      padding: 20px 18px; text-align: center;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(255, 42, 75, 0.35);
+      animation: confirmBorderFlash 0.9s infinite alternate;
+    }
+    @keyframes confirmBorderFlash {
+      from { border-color: rgba(255, 42, 75, 0.55); box-shadow: 0 18px 46px rgba(0,0,0,.65), 0 0 18px rgba(255,42,75,.28); }
+      to   { border-color: rgba(255, 130, 150, 0.98); box-shadow: 0 18px 46px rgba(0,0,0,.65), 0 0 34px rgba(255,42,75,.6); }
+    }
+    .catch-confirm-card h3 {
+      margin: 0 0 8px; font-size: 19px; font-weight: 900; color: #ff6b81;
+    }
+    .catch-confirm-card p {
+      margin: 0 0 14px; font-size: 13.5px; color: #e2e8f0; line-height: 1.5;
+    }
+    .catch-confirm-timer {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      background: rgba(255, 42, 75, 0.18); color: #ff99ab;
+      font-size: 11.5px; font-weight: 800; margin-bottom: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .catch-confirm-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .btn-catch-accept, .btn-catch-reject {
+      border: none; border-radius: 13px; padding: 13px 10px;
+      font-size: 13.5px; font-weight: 900; cursor: pointer;
+    }
+    .btn-catch-accept {
+      background: linear-gradient(135deg, #ff1e42, #c80028); color: #fff;
+      box-shadow: 0 6px 18px rgba(255, 30, 66, 0.45);
+    }
+    .btn-catch-reject {
+      background: rgba(148, 163, 184, 0.18); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    @keyframes catchPulse {
+      0%   { box-shadow: 0 8px 28px rgba(255, 30, 66, 0.58), 0 0 0 0 rgba(255, 42, 75, 0.65); }
+      70%  { box-shadow: 0 8px 30px rgba(255, 30, 66, 0.75), 0 0 0 14px rgba(255, 42, 75, 0); }
+      100% { box-shadow: 0 8px 28px rgba(255, 30, 66, 0.58), 0 0 0 0 rgba(255, 42, 75, 0); }
+    }
+
+    /* Catch Event Broadcast Banner */
+    .catch-alert-banner {
+      position: fixed; top: 14px; left: 50%; transform: translate(-50%, -140%);
+      z-index: 650; width: calc(100% - 28px); max-width: 400px;
+      background: linear-gradient(135deg, rgba(220, 20, 56, 0.96), rgba(140, 10, 36, 0.96));
+      border: 1.5px solid rgba(255, 200, 210, 0.55); border-radius: 14px;
+      padding: 12px 15px; color: #fff; font-size: 13.5px; font-weight: 800;
+      text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      transition: transform 0.28s cubic-bezier(.22, 1, .36, 1), opacity 0.25s ease;
+      opacity: 0; pointer-events: none;
+    }
+    .catch-alert-banner.show { transform: translate(-50%, 0); opacity: 1; }
+
+    /* Roster distance chip */
+    .dist-chip {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 6px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+      background: rgba(148, 163, 184, 0.14); color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .dist-chip.near {
+      background: rgba(255, 42, 75, 0.24); color: #ff99ab;
+      border-color: rgba(255, 42, 75, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -686,6 +789,18 @@
               <button class="chip host-only" data-sec="300">5분</button>
             </div>
           </div>
+
+          <div class="control-row" style="flex-direction: column; align-items: stretch;">
+            <div class="control-label">
+              <strong>검거 반경 (GPS 근접)</strong>
+              <small>술래가 이 거리 안에 들어오면 ‘잡기 요청’ 버튼 활성화 (양쪽 교차검증)</small>
+            </div>
+            <div class="chip-group" id="catchRadiusChips">
+              <button class="chip host-only" data-m="10">10m</button>
+              <button class="chip active-red host-only" data-m="15">15m</button>
+              <button class="chip host-only" data-m="20">20m</button>
+            </div>
+          </div>
         </div>
 
         <button class="btn-primary host-only" id="btnStartRandom">
@@ -723,6 +838,7 @@
           <div class="map-status-chips">
             <span class="mini-badge blue" id="badgeAliveCount">생존 0 / 0</span>
             <span class="mini-badge" id="badgeRadius">존 300m</span>
+            <span class="mini-badge" id="badgeCatchRadius">검거 15m</span>
             <span class="mini-badge on" id="badgePresence">접속 0명</span>
             <button class="mini-badge theme-btn" id="btnTileTheme" title="다크/라이트 지도 전환">🌙 다크맵</button>
             <span class="mini-badge warn" id="badgeRoomLock" style="display:none;">🔒 입장 마감</span>
@@ -738,6 +854,13 @@
               <h3>⚠️ 플레이 존 이탈!</h3>
               <p>실제 GPS 위치가 붉은 원 밖입니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
             </div>
+          </div>
+
+          <div class="proximity-catch-bar" id="proximityCatchBar">
+            <button class="btn-proximity-catch" id="btnProximityCatch">
+              <span>🎯</span>
+              <span id="proximityCatchLabel">잡기!</span>
+            </button>
           </div>
         </div>
 
@@ -963,6 +1086,18 @@
       </div>
     </div>
 
+    <div class="catch-alert-banner" id="catchAlertBanner"></div>
+    <div class="catch-confirm-overlay" id="catchConfirmOverlay">
+      <div class="catch-confirm-card">
+        <h3 id="catchConfirmTitle">🚨 술래의 잡기 요청!</h3>
+        <p id="catchConfirmBody">근접 거리에서 잡기 요청이 도착했습니다. 실제로 잡혔나요?</p>
+        <div class="catch-confirm-timer" id="catchConfirmTimer">응답 대기 20초</div>
+        <div class="catch-confirm-actions">
+          <button class="btn-catch-accept" id="btnCatchAccept">잡힘 확인 (인정)</button>
+          <button class="btn-catch-reject" id="btnCatchReject">거절 (거리·오판)</button>
+        </div>
+      </div>
+    </div>
     <div class="toast" id="toast"></div>
   </div>
 
@@ -1087,6 +1222,11 @@
 
         zoneAnchor: null, // { lat, lng }
         zoneRadiusM: 300,
+        catchRadiusM: 15,
+        proximityTargetId: null,
+        proximityTargetDist: null,
+        pendingCatchSent: null,     // { requestId, runnerId, runnerName, distanceM, expiresAt }
+        pendingCatchReceived: null, // { requestId, seekerId, seekerName, runnerId, runnerName, distanceM, expiresAt }
         shrinkEnabled: false,
         darkTiles: true,
 
@@ -1106,6 +1246,137 @@
       }
 
       function getMe() { return state.players.find((p) => p.id === state.myId) || null; }
+
+      let catchBannerTimer = null;
+      function showCatchAlertBanner(msg) {
+        const el = document.getElementById("catchAlertBanner");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(catchBannerTimer);
+        catchBannerTimer = setTimeout(() => el.classList.remove("show"), 3600);
+      }
+
+      function syncCatchRadiusUI() {
+        const r = Math.round(state.catchRadiusM || 15);
+        document.querySelectorAll("#catchRadiusChips .chip").forEach((c) => {
+          c.classList.toggle("active-red", Number(c.dataset.m) === r);
+        });
+        const badge = document.getElementById("badgeCatchRadius");
+        if (badge) badge.textContent = `검거 ${r}m`;
+      }
+
+      let catchSentTick = null;
+      let catchRecvTick = null;
+
+      function clearPendingCatchSent(reasonMsg) {
+        if (catchSentTick) { clearInterval(catchSentTick); catchSentTick = null; }
+        state.pendingCatchSent = null;
+        if (reasonMsg) showToast(reasonMsg);
+        updateProximityCatchUI();
+      }
+
+      function closeCatchConfirmModal() {
+        if (catchRecvTick) { clearInterval(catchRecvTick); catchRecvTick = null; }
+        state.pendingCatchReceived = null;
+        const ov = document.getElementById("catchConfirmOverlay");
+        if (ov) ov.classList.remove("show");
+      }
+
+      function openCatchConfirmModal(req) {
+        closeCatchConfirmModal();
+        state.pendingCatchReceived = { ...req, expiresAt: Date.now() + 20000 };
+        document.getElementById("catchConfirmTitle").textContent = `🚨 ${req.seekerName || "술래"}의 잡기 요청!`;
+        document.getElementById("catchConfirmBody").textContent =
+          `추정 거리 약 ${typeof req.distanceM === "number" ? req.distanceM : "?"}m. 실제로 잡혔는지 확인해 주세요.`;
+        const ov = document.getElementById("catchConfirmOverlay");
+        const timerEl = document.getElementById("catchConfirmTimer");
+        ov.classList.add("show");
+        sound.tone(660, 0.14, "sine", 0.12, 0, 880);
+        if (navigator.vibrate) navigator.vibrate([100, 70, 100]);
+
+        const tick = () => {
+          if (!state.pendingCatchReceived) return;
+          const left = Math.max(0, Math.ceil((state.pendingCatchReceived.expiresAt - Date.now()) / 1000));
+          timerEl.textContent = `응답 대기 ${left}초`;
+          if (left <= 0) {
+            closeCatchConfirmModal();
+            showToast("잡기 요청 응답 시간이 만료되었습니다.");
+          }
+        };
+        tick();
+        catchRecvTick = setInterval(tick, 500);
+      }
+
+      function updateProximityCatchUI() {
+        const bar = document.getElementById("proximityCatchBar");
+        const btn = document.getElementById("btnProximityCatch");
+        const label = document.getElementById("proximityCatchLabel");
+        if (!bar || !btn || !label) return;
+
+        // If Seeker has an active pending catch_request, show 승인 대기 중...
+        if (state.pendingCatchSent) {
+          const left = Math.max(0, Math.ceil((state.pendingCatchSent.expiresAt - Date.now()) / 1000));
+          if (left <= 0) {
+            clearPendingCatchSent("잡기 요청이 20초 내 응답 없어 만료되었습니다. 다시 시도하거나 방장에게 요청하세요.");
+            return;
+          }
+          btn.classList.add("waiting");
+          btn.disabled = true;
+          label.textContent = `승인 대기 중... (${state.pendingCatchSent.runnerName} · ${left}초)`;
+          bar.classList.add("show");
+          return;
+        }
+
+        btn.classList.remove("waiting");
+        btn.disabled = false;
+
+        const me = getMe();
+        if (
+          !state.running || state.paused || state.ended ||
+          !state.roleAssigned || state.myRole !== "SEEK" ||
+          !me || !me.hasGps
+        ) {
+          state.proximityTargetId = null;
+          state.proximityTargetDist = null;
+          bar.classList.remove("show");
+          return;
+        }
+
+        let closest = null;
+        state.players.forEach((p) => {
+          if (p.id === state.myId || p.role !== "RUN" || p.status !== "ALIVE" || !p.hasGps) return;
+          const dist = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+          if (dist <= state.catchRadiusM && (!closest || dist < closest.dist)) {
+            closest = { id: p.id, name: p.name, dist };
+          }
+        });
+
+        if (closest) {
+          state.proximityTargetId = closest.id;
+          state.proximityTargetDist = closest.dist;
+          label.textContent = `잡기 요청 (${closest.name} · ${closest.dist}m)`;
+          bar.classList.add("show");
+        } else {
+          state.proximityTargetId = null;
+          state.proximityTargetDist = null;
+          bar.classList.remove("show");
+        }
+      }
+
+      function triggerCatchEvent(target, dist, catcherName) {
+        if (!target || target.status === "CAUGHT") return;
+        target.status = "CAUGHT";
+        sound.playCatch();
+        if (navigator.vibrate) navigator.vibrate([120, 60, 220]);
+        const dTxt = typeof dist === "number" ? ` (${dist}m)` : "";
+        showCatchAlertBanner(`🚨 검거! ${catcherName || "술래"}님이 ${target.name}님을 잡았습니다!${dTxt}`);
+        renderRoster();
+        renderPlayerMarkersOnMap();
+        updateHud();
+        updateProximityCatchUI();
+        if (state.isHost) checkWinConditions();
+      }
 
       /* -----------------------------
        * Leaflet + OpenStreetMap (Keyless, CSS Dark Mode Filter)
@@ -1142,6 +1413,7 @@
           sendBroadcast("zone_update", {
             zoneAnchor: state.zoneAnchor,
             zoneRadiusM: state.zoneRadiusM,
+            catchRadiusM: state.catchRadiusM,
             shrinking: state.shrinkEnabled
           });
           showToast("플레이 존 중심이 이동되었습니다.");
@@ -1186,7 +1458,12 @@
         state.players.forEach((p) => {
           if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return;
           const isMe = p.id === state.myId;
-          const showRunner = isMe || !state.roleAssigned || state.myRole === "RUN" || pingActive || p.status === "CAUGHT";
+          let isWithinCatchRange = false;
+          if (state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE" && p.hasGps && getMe() && getMe().hasGps) {
+            const mePos = getMe();
+            isWithinCatchRange = haversineMeters(mePos.lat, mePos.lng, p.lat, p.lng) <= state.catchRadiusM;
+          }
+          const showRunner = isMe || !state.roleAssigned || state.myRole === "RUN" || pingActive || isWithinCatchRange || p.status === "CAUGHT";
           if (!isMe && p.role === "RUN" && !showRunner) return;
 
           activeIds.add(p.id);
@@ -1301,6 +1578,7 @@
           ended: state.ended,
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
+          catchRadiusM: state.catchRadiusM,
           shrinkEnabled: state.shrinkEnabled,
           players: state.players,
           pendingRequests: state.pendingRequests
@@ -1391,6 +1669,7 @@
           state.pingRemaining = state.pingIntervalSec;
           if (payload.zoneAnchor) state.zoneAnchor = payload.zoneAnchor;
           if (typeof payload.zoneRadiusM === "number") state.zoneRadiusM = payload.zoneRadiusM;
+          if (typeof payload.catchRadiusM === "number") { state.catchRadiusM = payload.catchRadiusM; syncCatchRadiusUI(); }
           if (Array.isArray(payload.players)) state.players = payload.players;
           state.myRole = (payload.roles && payload.roles[state.myId]) || "RUN";
           state.roleAssigned = true;
@@ -1426,6 +1705,11 @@
             document.getElementById("zoneRadiusSlider").value = state.zoneRadiusM;
             document.getElementById("zoneRadiusText").textContent = `${Math.round(state.zoneRadiusM)}m`;
           }
+          if (typeof payload.catchRadiusM === "number") {
+            state.catchRadiusM = payload.catchRadiusM;
+            syncCatchRadiusUI();
+            updateProximityCatchUI();
+          }
           if (typeof payload.shrinking === "boolean") {
             state.shrinkEnabled = payload.shrinking;
             const b = document.getElementById("btnToggleShrink");
@@ -1444,6 +1728,8 @@
           target.lng = payload.lng;
           target.hasGps = true;
           renderPlayerMarkersOnMap();
+          updateProximityCatchUI();
+          renderRoster();
         });
 
         ch.on("broadcast", { event: "status_update" }, ({ payload }) => {
@@ -1455,6 +1741,35 @@
             renderPlayerMarkersOnMap();
             updateHud();
             if (state.isHost) checkWinConditions();
+          }
+        });
+
+        ch.on("broadcast", { event: "catch_request" }, ({ payload }) => {
+          if (!payload || payload.senderId === state.myId) return;
+          if (payload.runnerId === state.myId) {
+            const me = getMe();
+            if (me && me.status === "ALIVE") {
+              openCatchConfirmModal(payload);
+            }
+          }
+        });
+
+        ch.on("broadcast", { event: "catch_confirm" }, ({ payload }) => {
+          if (!payload || payload.senderId === state.myId) return;
+          if (state.pendingCatchSent && state.pendingCatchSent.requestId === payload.requestId) {
+            clearPendingCatchSent();
+          }
+          const target = state.players.find((p) => p.id === payload.runnerId);
+          if (target) {
+            triggerCatchEvent(target, payload.distanceM, payload.seekerName);
+          }
+        });
+
+        ch.on("broadcast", { event: "catch_reject" }, ({ payload }) => {
+          if (!payload || payload.senderId === state.myId) return;
+          if (payload.seekerId === state.myId && state.pendingCatchSent && state.pendingCatchSent.requestId === payload.requestId) {
+            clearPendingCatchSent(`❌ ${payload.runnerName || "도망자"}님이 잡기 요청을 거절했습니다. 다시 시도하거나 방장에게 요청하세요.`);
+            sound.playError();
           }
         });
 
@@ -1490,6 +1805,10 @@
           state.zoneRadiusM = p.zoneRadiusM;
           document.getElementById("zoneRadiusSlider").value = state.zoneRadiusM;
           document.getElementById("zoneRadiusText").textContent = `${Math.round(state.zoneRadiusM)}m`;
+        }
+        if (typeof p.catchRadiusM === "number") {
+          state.catchRadiusM = p.catchRadiusM;
+          syncCatchRadiusUI();
         }
         if (typeof p.shrinkEnabled === "boolean") state.shrinkEnabled = p.shrinkEnabled;
         if (Array.isArray(p.pendingRequests)) state.pendingRequests = p.pendingRequests;
@@ -1645,11 +1964,23 @@
           av.className = "avatar " + (p.status === "CAUGHT" ? "caught" : (p.role === "SEEK" ? "seek" : "run"));
           av.textContent = p.status === "CAUGHT" ? "✕" : (state.roleAssigned ? (p.role === "SEEK" ? "술" : "도") : "●");
 
-          let distText = "GPS 대기";
+          let distHtml = '<span>📍 GPS 대기</span>';
           if (p.hasGps) {
-            if (isMe) distText = "GPS 수신 중";
-            else if (me && me.hasGps) distText = `${haversineMeters(me.lat, me.lng, p.lat, p.lng)}m`;
-            else distText = "GPS 공유 중";
+            if (isMe) {
+              distHtml = '<span>📍 GPS 수신 중</span>';
+            } else if (me && me.hasGps) {
+              const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+              const isHiddenRunner = state.roleAssigned && state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE";
+              const visibleByPingOrProx = !isHiddenRunner || state.pingRevealTimer > 0 || d <= state.catchRadiusM;
+              if (visibleByPingOrProx) {
+                const nearCls = (isHiddenRunner && d <= state.catchRadiusM) ? " near" : "";
+                distHtml = `<span class="dist-chip${nearCls}">📍 ${d}m</span>`;
+              } else {
+                distHtml = '<span>📍 Ping 대기</span>';
+              }
+            } else {
+              distHtml = '<span>📍 GPS 공유 중</span>';
+            }
           }
 
           const chipClass = p.status === "ALIVE" ? "alive" : (p.status === "CAUGHT" ? "caught" : "seeker");
@@ -1659,7 +1990,7 @@
           info.className = "p-info";
           info.innerHTML = `
             <div class="p-name"><span>${p.name}</span>${isMe ? '<span class="p-me-tag">ME</span>' : ""}${p.isHostPlayer ? '<span class="p-host-tag">방장</span>' : ""}</div>
-            <div class="p-meta"><span class="status-chip ${chipClass}">${chipLabel}</span><span>📍 ${distText}</span></div>
+            <div class="p-meta"><span class="status-chip ${chipClass}">${chipLabel}</span>${distHtml}</div>
           `;
 
           const btns = document.createElement("div");
@@ -1740,6 +2071,7 @@
           pingIntervalSec: state.pingIntervalSec,
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
+          catchRadiusM: state.catchRadiusM,
           players: state.players
         });
 
@@ -1892,6 +2224,7 @@
                 sendBroadcast("zone_update", {
                   zoneAnchor: state.zoneAnchor,
                   zoneRadiusM: state.zoneRadiusM,
+                  catchRadiusM: state.catchRadiusM,
                   shrinking: state.shrinkEnabled
                 });
               }
@@ -1901,6 +2234,8 @@
 
             renderZoneOnMap();
             renderPlayerMarkersOnMap();
+            updateProximityCatchUI();
+            renderRoster();
             checkRealOutOfBounds();
 
             const now = Date.now();
@@ -1948,6 +2283,8 @@
         const totalRun = state.players.filter((p) => p.role === "RUN").length;
         document.getElementById("badgeAliveCount").textContent = `생존 ${alive} / ${totalRun}`;
         document.getElementById("badgeRadius").textContent = `존 ${Math.round(state.zoneRadiusM)}m`;
+        syncCatchRadiusUI();
+        updateProximityCatchUI();
         updatePresenceBadge();
       }
 
@@ -2182,6 +2519,77 @@
         if (state.gpsActive) stopGps(); else startGps();
       });
       document.getElementById("btnNoticeStartGps").addEventListener("click", startGps);
+
+      document.querySelectorAll("#catchRadiusChips .chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          if (!state.isHost) return;
+          state.catchRadiusM = Number(chip.dataset.m);
+          syncCatchRadiusUI();
+          updateProximityCatchUI();
+          sendBroadcast("zone_update", {
+            zoneAnchor: state.zoneAnchor,
+            zoneRadiusM: state.zoneRadiusM,
+            catchRadiusM: state.catchRadiusM,
+            shrinking: state.shrinkEnabled
+          });
+          showToast(`검거 반경이 ${state.catchRadiusM}m로 설정되었습니다.`);
+        });
+      });
+
+      document.getElementById("btnProximityCatch").addEventListener("click", () => {
+        if (state.pendingCatchSent || !state.proximityTargetId) return;
+        const target = state.players.find((p) => p.id === state.proximityTargetId);
+        if (!target || target.status !== "ALIVE") return;
+        const requestId = `cr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const distanceM = state.proximityTargetDist;
+        const payload = {
+          requestId,
+          seekerId: state.myId,
+          seekerName: state.myNickname || "술래",
+          runnerId: target.id,
+          runnerName: target.name,
+          distanceM,
+          ts: Date.now()
+        };
+        sendBroadcast("catch_request", payload);
+        state.pendingCatchSent = { ...payload, expiresAt: Date.now() + 20000 };
+        if (catchSentTick) clearInterval(catchSentTick);
+        catchSentTick = setInterval(updateProximityCatchUI, 500);
+        updateProximityCatchUI();
+        showToast(`${target.name}님에게 잡기 요청을 보냈습니다. 상대방 확인 대기 중...`);
+      });
+
+      document.getElementById("btnCatchAccept").addEventListener("click", () => {
+        const req = state.pendingCatchReceived;
+        if (!req) return;
+        closeCatchConfirmModal();
+        sendBroadcast("catch_confirm", {
+          requestId: req.requestId,
+          seekerId: req.seekerId,
+          seekerName: req.seekerName,
+          runnerId: req.runnerId,
+          runnerName: req.runnerName,
+          distanceM: req.distanceM
+        });
+        sendBroadcast("status_update", { id: req.runnerId, status: "CAUGHT" });
+        const me = getMe();
+        if (me) triggerCatchEvent(me, req.distanceM, req.seekerName);
+      });
+
+      document.getElementById("btnCatchReject").addEventListener("click", () => {
+        const req = state.pendingCatchReceived;
+        if (!req) return;
+        closeCatchConfirmModal();
+        sendBroadcast("catch_reject", {
+          requestId: req.requestId,
+          seekerId: req.seekerId,
+          seekerName: req.seekerName,
+          runnerId: req.runnerId,
+          runnerName: req.runnerName,
+          distanceM: req.distanceM
+        });
+        showToast("잡기 요청을 거절했습니다.");
+      });
       document.getElementById("btnTileTheme").addEventListener("click", toggleTileTheme);
 
       document.getElementById("btnCenterMe").addEventListener("click", () => {
@@ -2200,6 +2608,7 @@
         sendBroadcast("zone_update", {
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
+          catchRadiusM: state.catchRadiusM,
           shrinking: state.shrinkEnabled
         });
       });
@@ -2212,6 +2621,7 @@
         sendBroadcast("zone_update", {
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
+          catchRadiusM: state.catchRadiusM,
           shrinking: state.shrinkEnabled
         });
       });
