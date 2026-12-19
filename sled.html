@@ -7,145 +7,263 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js"></script>
   <style>
-    :root { --bg:#071224; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
-    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html, body {
-      margin:0; padding:0; width:100%; height:100%; overflow:hidden;
-      background:linear-gradient(180deg,#0c2240 0%,#06101e 100%);
-      color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    :root {
+      --sky-top: #1d9bf0;
+      --sky-bot: #d9f3ff;
+      --card: rgba(255, 255, 255, 0.92);
+      --line: rgba(14, 165, 233, 0.28);
+      --text: #0f172a;
+      --muted: #475569;
     }
-    button, input { font-family:inherit; }
-    .view { display:none; width:100%; height:100%; }
-    .view.active { display:flex; flex-direction:column; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, #1d9bf0 0%, #67c5ff 42%, #e0f6ff 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    button, input { font-family: inherit; }
+    .view { display: none; width: 100%; height: 100%; }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Bright Winter Daytime Lobby */
     .top-bar {
-      display:flex; align-items:center; justify-content:space-between; padding:11px 14px;
-      background:rgba(7,18,36,0.92); border-bottom:1px solid var(--line); flex-shrink:0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid rgba(56, 189, 248, 0.35);
+      flex-shrink: 0;
     }
     .back-link {
-      text-decoration:none; color:#cbd5e1; font-size:13px; font-weight:800;
-      padding:6px 10px; border-radius:10px; background:rgba(30,41,59,0.85); border:1px solid var(--line);
+      text-decoration: none; color: #0369a1; font-size: 13px; font-weight: 900;
+      padding: 6px 11px; border-radius: 999px;
+      background: #e0f2fe; border: 1.5px solid #7dd3fc;
     }
     .brand h1 {
-      margin:0; font-size:17px; font-weight:900;
-      background:linear-gradient(90deg,#7dd3fc,#f8fafc,#38bdf8);
-      -webkit-background-clip:text; background-clip:text; color:transparent;
+      margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -0.02em;
+      color: #0284c7;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9);
     }
     .rt-pill {
-      display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800;
-      padding:5px 9px; border-radius:999px; background:rgba(30,41,59,0.9); border:1px solid var(--line); color:#cbd5e1;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px;
+      background: #f0f9ff; border: 1.5px solid #bae6fd; color: #0369a1;
     }
-    .rt-dot { width:7px; height:7px; border-radius:50%; background:#64748b; }
-    .rt-dot.on { background:#22c55e; box-shadow:0 0 8px #22c55e; }
-    .rt-dot.mid { background:#f59e0b; }
-    .rt-dot.err { background:#ef4444; }
-    .setup-scroll { flex:1; overflow-y:auto; padding:14px 14px 28px; width:100%; max-width:520px; margin:0 auto; }
+    .rt-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .rt-dot.on { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.7); }
+    .rt-dot.mid { background: #f59e0b; }
+    .rt-dot.err { background: #ef4444; }
+
+    .setup-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 14px 28px;
+      width: 100%; max-width: 520px; margin: 0 auto; position: relative; z-index: 2;
+    }
     .card {
-      background:rgba(15,23,42,0.9); border:1px solid var(--line); border-radius:18px; padding:14px;
-      margin-bottom:12px; box-shadow:0 12px 28px rgba(0,0,0,0.34);
+      background: var(--card); border: 2px solid #bae6fd; border-radius: 22px;
+      padding: 15px; margin-bottom: 12px;
+      box-shadow: 0 12px 28px rgba(2, 132, 199, 0.16);
     }
-    .card-title { font-size:13.5px; font-weight:900; color:#e2e8f0; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
-    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:rgba(2,6,23,0.65); padding:4px; border-radius:12px; margin-bottom:12px; }
-    .tab-btn { padding:9px; border:0; border-radius:9px; background:transparent; color:var(--muted); font-size:13px; font-weight:800; cursor:pointer; }
-    .tab-btn.active { background:#1e293b; color:#f8fafc; }
+    .card-title {
+      font-size: 14px; font-weight: 900; color: #0c4a6e;
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #e0f2fe; padding: 4px; border-radius: 13px; margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px; border: 0; border-radius: 10px; background: transparent;
+      color: #0369a1; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #ffffff; color: #0284c7;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.16);
+    }
     .text-input {
-      width:100%; padding:11px 12px; border-radius:12px; border:1px solid var(--line);
-      background:rgba(2,6,23,0.72); color:#f8fafc; font-size:14px; font-weight:700; outline:none;
+      width: 100%; padding: 11px 13px; border-radius: 13px;
+      border: 2px solid #bae6fd; background: #f8fafc;
+      color: #0f172a; font-size: 14.5px; font-weight: 800; outline: none;
     }
-    .row-2 { display:grid; grid-template-columns:1fr auto; gap:8px; }
+    .text-input:focus { border-color: #0ea5e9; background: #fff; }
+    .row-2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     .btn-secondary {
-      width:100%; padding:11px 13px; border-radius:12px; border:1px solid rgba(125,211,252,0.45);
-      background:rgba(14,165,233,0.18); color:#e0f2fe; font-size:13px; font-weight:900; cursor:pointer; touch-action:manipulation;
+      width: 100%; padding: 11px 13px; border-radius: 14px;
+      border: 2px solid #38bdf8; background: linear-gradient(180deg, #e0f2fe, #bae6fd);
+      color: #0369a1; font-size: 13px; font-weight: 900; cursor: pointer; touch-action: manipulation;
     }
     .btn-gyro {
-      width:100%; padding:12px 13px; border-radius:12px; border:1px solid rgba(250,204,21,0.5);
-      background:rgba(250,204,21,0.16); color:#fef08a; font-size:13px; font-weight:900; cursor:pointer;
+      width: 100%; padding: 11px 13px; border-radius: 14px;
+      border: 2px solid #f59e0b; background: linear-gradient(180deg, #fef08a, #facc15);
+      color: #713f12; font-size: 13px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 4px 0 #d97706;
     }
+    .btn-gyro:active { transform: translateY(2px); box-shadow: 0 2px 0 #d97706; }
     .btn-primary {
-      width:100%; min-height:54px; padding:14px 16px; border-radius:16px; border:0;
-      background:linear-gradient(135deg,#38bdf8,#0284c7); color:#fff;
-      font-size:16px; font-weight:900; cursor:pointer; box-shadow:0 12px 26px rgba(14,165,233,0.35); touch-action:manipulation;
+      width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 18px;
+      border: 2px solid #0369a1;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #ffffff; font-size: 16.5px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 6px 0 #075985, 0 12px 24px rgba(2, 132, 199, 0.28);
+      touch-action: manipulation;
     }
-    .btn-primary:disabled { opacity:0.55; cursor:not-allowed; }
-    .btn-ghost { padding:5px 9px; border-radius:9px; border:1px solid var(--line); background:rgba(30,41,59,0.8); color:#cbd5e1; font-size:11.5px; font-weight:800; cursor:pointer; }
-    .room-box { margin-top:12px; padding:12px; border-radius:14px; background:rgba(2,6,23,0.58); border:1px solid var(--line); }
-    .room-code-big { font-size:28px; font-weight:900; letter-spacing:6px; color:#7dd3fc; }
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 3px 0 #075985; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+    .btn-ghost {
+      padding: 6px 10px; border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      background: rgba(15, 23, 42, 0.58); color: #fff;
+      font-size: 11.5px; font-weight: 900; cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .room-box {
+      margin-top: 12px; padding: 12px; border-radius: 16px;
+      background: #f0f9ff; border: 2px solid #bae6fd;
+    }
+    .room-code-big { font-size: 30px; font-weight: 900; letter-spacing: 6px; color: #0284c7; }
     .auto-approve-bar {
-      display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px;
-      padding:8px 10px; border-radius:10px; background:rgba(34,197,94,0.11); border:1px solid rgba(34,197,94,0.3);
-      font-size:11.5px; color:#bbf7d0; cursor:pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; padding: 8px 11px; border-radius: 12px;
+      background: #dcfce7; border: 1.5px solid #86efac;
+      font-size: 12px; font-weight: 800; color: #166534; cursor: pointer;
     }
     .wait-banner {
-      margin-top:12px; padding:12px; border-radius:12px; background:rgba(245,158,11,0.12);
-      border:1px solid rgba(245,158,11,0.35); color:#fde68a; font-size:12.5px;
+      margin-top: 12px; padding: 12px; border-radius: 13px;
+      background: #fef3c7; border: 1.5px solid #fcd34d;
+      color: #92400e; font-size: 12.5px; font-weight: 800;
     }
-    .member-list { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+    .member-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
     .member-row {
-      display:flex; align-items:center; justify-content:space-between; gap:8px;
-      padding:8px 10px; border-radius:10px; background:rgba(30,41,59,0.72); font-size:13px; font-weight:700;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; border-radius: 12px;
+      background: #ffffff; border: 1.5px solid #e0f2fe;
+      font-size: 13px; font-weight: 800; color: #0f172a;
     }
-    .mini-act { padding:5px 9px; border-radius:8px; border:0; font-size:11.5px; font-weight:800; cursor:pointer; }
-    .mini-act.ok { background:#22c55e; color:#052e16; }
-    .mini-act.no { background:#ef4444; color:#fff; }
-    .guide-list { margin:0; padding-left:18px; font-size:12.5px; color:#cbd5e1; line-height:1.6; }
+    .mini-act { padding: 5px 10px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 900; cursor: pointer; }
+    .mini-act.ok { background: #22c55e; color: #052e16; }
+    .mini-act.no { background: #ef4444; color: #fff; }
+    .guide-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #334155; line-height: 1.65; }
+    .guide-list code { background: #e0f2fe; color: #0369a1; padding: 1px 5px; border-radius: 6px; font-weight: 800; }
 
-    /* PLAY VIEW (Full-Screen 2.5D Canvas, zero left/right buttons!) */
-    .play-hud {
-      position:absolute; top:0; left:0; right:0; z-index:20;
-      display:flex; align-items:center; justify-content:space-between; gap:6px;
-      padding:10px 12px; pointer-events:none;
+    /* PLAY VIEW — Bright Arcade HUD (No PC direction buttons!) */
+    .canvas-wrap { position: relative; flex: 1; width: 100%; height: 100%; overflow: hidden; }
+    canvas#sledCanvas { width: 100%; height: 100%; display: block; }
+
+    .arcade-hud-left {
+      position: absolute; top: 10px; left: 10px; z-index: 25;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
     }
-    .hud-chip {
-      pointer-events:auto; display:inline-flex; align-items:center; gap:5px;
-      padding:5px 10px; border-radius:999px; background:rgba(2,6,23,0.72);
-      border:1px solid rgba(148,163,184,0.35); font-size:12px; font-weight:900; backdrop-filter:blur(6px);
+    .arcade-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px 4px 6px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.56); backdrop-filter: blur(4px);
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      color: #ffffff; font-size: 15px; font-weight: 900;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+      min-width: 104px;
     }
-    .canvas-wrap { position:relative; flex:1; width:100%; height:100%; }
-    canvas#sledCanvas { width:100%; height:100%; display:block; }
-    .tilt-meter {
-      position:absolute; bottom:18px; left:50%; transform:translateX(-50%); z-index:20;
-      padding:6px 14px; border-radius:999px; background:rgba(2,6,23,0.72);
-      border:1px solid rgba(125,211,252,0.45); font-size:12px; font-weight:800; color:#bae6fd;
-      display:flex; align-items:center; gap:8px; backdrop-filter:blur(6px);
+    .arcade-pill .ico {
+      width: 24px; height: 24px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
     }
+    .ico-crown { background: linear-gradient(180deg, #fde047, #f59e0b); border: 1.5px solid #fff; }
+    .ico-coin { background: linear-gradient(180deg, #fef08a, #eab308); border: 1.5px solid #fff; color: #713f12; font-weight: 900; }
+    .ico-dist { background: linear-gradient(180deg, #38bdf8, #0284c7); border: 1.5px solid #fff; }
+
+    .arcade-hud-right {
+      position: absolute; top: 10px; right: 10px; z-index: 25;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tilt-pill {
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.52); border: 1.5px solid rgba(255, 255, 255, 0.5);
+      color: #fef08a; font-size: 11.5px; font-weight: 900; pointer-events: none;
+    }
+
+    /* Bottom Golden Finish Gauge Bar (inspired by reference image) */
+    .bottom-progress-hud {
+      position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 25;
+      display: flex; align-items: center; gap: 10px; pointer-events: none;
+    }
+    .gauge-outer {
+      position: relative; flex: 1; height: 24px; border-radius: 999px;
+      background: #0c4a6e;
+      border: 3px solid #1e3a8a;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 2px 4px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 50%, #f59e0b 100%);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+    .gauge-label {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12.5px; font-weight: 900; color: #0c4a6e;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+    .gauge-marker {
+      position: absolute; top: 50%; left: 0%; transform: translate(-50%, -50%);
+      font-size: 26px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
+      transition: left 0.1s linear;
+      z-index: 2;
+    }
+
+    /* Bright Podium Overlay */
     .overlay {
-      position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center;
-      padding:20px; background:rgba(2,6,23,0.86); backdrop-filter:blur(8px);
+      position: fixed; inset: 0; z-index: 200; display: none;
+      align-items: center; justify-content: center; padding: 20px;
+      background: rgba(12, 74, 110, 0.55); backdrop-filter: blur(8px);
     }
-    .overlay.show { display:flex; }
+    .overlay.show { display: flex; }
     .overlay-card {
-      width:100%; max-width:360px; background:#0f172a; border:1px solid rgba(125,211,252,0.42);
-      border-radius:24px; padding:20px; text-align:center;
+      width: 100%; max-width: 360px; background: #ffffff;
+      border: 4px solid #38bdf8; border-radius: 28px; padding: 22px; text-align: center;
+      box-shadow: 0 24px 60px rgba(2, 132, 199, 0.35);
     }
     .rank-row {
-      display:flex; align-items:center; justify-content:space-between;
-      padding:9px 12px; border-radius:12px; background:rgba(30,41,59,0.84);
-      font-size:13px; font-weight:800; margin-bottom:6px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 14px; background: #f0f9ff;
+      border: 1.5px solid #bae6fd; font-size: 13.5px; font-weight: 900; margin-bottom: 6px;
+      color: #0c4a6e;
     }
-    .rank-row.first { background:linear-gradient(90deg,rgba(250,204,21,0.28),rgba(14,165,233,0.16)); border:1px solid rgba(250,204,21,0.6); color:#fef08a; }
+    .rank-row.first {
+      background: linear-gradient(90deg, #fef08a, #bae6fd);
+      border: 2px solid #f59e0b; color: #713f12;
+    }
     .toast {
-      position:fixed; top:56px; left:50%; transform:translate(-50%,-12px); z-index:260;
-      opacity:0; pointer-events:none; padding:9px 15px; border-radius:999px;
-      background:rgba(15,23,42,0.96); color:#f8fafc; border:1px solid rgba(125,211,252,0.5);
-      font-size:13px; font-weight:800; transition:all 0.2s ease; white-space:nowrap;
+      position: fixed; top: 58px; left: 50%; transform: translate(-50%, -12px); z-index: 260;
+      opacity: 0; pointer-events: none; padding: 9px 16px; border-radius: 999px;
+      background: #0c4a6e; color: #ffffff; border: 2px solid #7dd3fc;
+      font-size: 13px; font-weight: 900; transition: all 0.2s ease; white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
     }
-    .toast.show { opacity:1; transform:translate(-50%,0); }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
 <body>
+  <!-- LOBBY VIEW -->
   <section class="view active" id="viewSetup">
     <header class="top-bar">
       <a class="back-link" href="./index.html">← 게임 선택</a>
-      <div class="brand"><h1>펭귄 썰매 대회</h1></div>
+      <div class="brand"><h1>🐧 펭귄 썰매 대회</h1></div>
       <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
     </header>
+
     <div class="setup-scroll">
       <div class="card">
-        <div class="card-title"><span>📱 자이로 센서 준비 (모바일 전용)</span><span id="gyroStatus" style="font-size:11px;color:#fde047;">권한 확인 필요</span></div>
+        <div class="card-title">
+          <span>📱 자이로 센서 준비 (모바일 전용)</span>
+          <span id="gyroStatus" style="font-size:11px;color:#d97706;">권한 확인 필요</span>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button type="button" class="btn-gyro" id="btnReqGyro">🔓 자이로 권한 허용</button>
           <button type="button" class="btn-secondary" id="btnZeroGyro">🎯 현재 각도 영점 잡기</button>
         </div>
-        <div id="gyroReadout" style="font-size:11.5px;color:#94a3b8;margin-top:8px;text-align:center;">좌우 기울기(gamma): 0° · 영점: 0°</div>
+        <div id="gyroReadout" style="font-size:11.5px;color:#475569;margin-top:8px;text-align:center;font-weight:700;">좌우 기울기(gamma): 0° · 영점: 0°</div>
       </div>
 
       <div class="card">
@@ -155,11 +273,13 @@
           <button type="button" class="tab-btn" id="tabJoin">방 참가하기</button>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-          <span style="font-size:11.5px;font-weight:700;color:var(--muted);">내 닉네임</span>
+          <span style="font-size:11.5px;font-weight:800;color:var(--muted);">내 닉네임</span>
           <button type="button" id="btnSledAvatar"></button>
         </div>
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
-        <div id="createPanel" style="margin-top:10px;"><button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button></div>
+        <div id="createPanel" style="margin-top:10px;">
+          <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+        </div>
         <div id="joinPanel" style="display:none;margin-top:10px;">
           <div class="row-2">
             <input class="text-input" id="inpJoinCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리" />
@@ -169,15 +289,21 @@
         <div class="wait-banner" id="waitApprovalBanner" style="display:none;">⏳ 방장 승인 대기 중...</div>
         <div class="room-box" id="onlineRoomBox" style="display:none;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <div><div style="font-size:11px;color:var(--muted);">방 코드</div><div class="room-code-big" id="displayRoomCode">----</div></div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);font-weight:800;">방 코드 (친구에게 공유)</div>
+              <div class="room-code-big" id="displayRoomCode">----</div>
+            </div>
             <span class="rt-pill" id="onlineRoleBadge">방장</span>
           </div>
           <label class="auto-approve-bar" id="autoApproveWrap">
             <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
-            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#22c55e;" />
+            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#16a34a;" />
           </label>
-          <div id="pendingWrap" style="display:none;margin-top:10px;"><div style="font-size:11px;color:#fde68a;font-weight:800;">승인 대기</div><div class="member-list" id="pendingList"></div></div>
-          <div style="font-size:11px;color:var(--muted);margin-top:10px;">참가자 목록</div>
+          <div id="pendingWrap" style="display:none;margin-top:10px;">
+            <div style="font-size:11px;color:#b45309;font-weight:900;">승인 대기</div>
+            <div class="member-list" id="pendingList"></div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;font-weight:800;">참가자 목록</div>
           <div class="member-list" id="memberList"></div>
         </div>
       </div>
@@ -187,73 +313,104 @@
       <div class="card" style="margin-top:12px;">
         <div class="card-title"><span>📖 펭귄 썰매 규칙 안내</span></div>
         <ul class="guide-list">
-          <li><strong>모바일 자이로 전용</strong>: 좌/우 버튼 없이 휴대폰을 기울여(<code>gamma</code>) 얼음 하프파이프를 조향합니다.</li>
-          <li><strong>출발 전 영점 잡기</strong>: 편하게 들고 <code>🎯 현재 각도 영점 잡기</code>를 누르면 그 각도가 직진 기준이 됩니다.</li>
-          <li><strong>코스 기믹</strong>: 점프대(공중 점프 + 착지 가속), 스피드 패드(급가속), 장애물(버스·바위·눈사람 충돌 시 감속/튕김).</li>
-          <li><strong>목표</strong>: 자동 가속으로 약 45초 내외 결승선(<code>2200m</code>)을 가장 먼저 통과하세요! (최소 2명)</li>
+          <li><strong>모바일 자이로 전용</strong>: 좌/우 버튼 없이 휴대폰을 기울여(<code>gamma</code>) 햇빛 눈부신 설원 슬로프를 질주합니다.</li>
+          <li><strong>출발 전 영점 잡기</strong>: 편하게 들고 <code>🎯 현재 각도 영점 잡기</code>를 누르면 그 자세가 직진 기준이 됩니다.</li>
+          <li><strong>아이템 &amp; 블록 장애물</strong>: 황금 코인(<code>P</code>) 줄을 따라 먹고, 초록/시안 별 부스터로 가속하세요! 알록달록 장난감 블록에 부딪히면 눈먼지와 함께 잠시 감속됩니다.</li>
+          <li><strong>목표</strong>: 결승선(<code>2200m</code>)을 가장 먼저 통과하세요! (최소 2명 실제 멀티플레이)</li>
         </ul>
       </div>
     </div>
   </section>
 
+  <!-- PLAY VIEW (Full-Screen Bright 3D Rear-View Canvas, NO direction buttons) -->
   <section class="view" id="viewPlay">
     <div class="canvas-wrap">
-      <div class="play-hud">
-        <div style="display:flex;gap:6px;">
-          <span class="hud-chip" id="hudRank">1위</span>
-          <span class="hud-chip" id="hudDist">0m / 2200m</span>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <span class="hud-chip" id="hudSpeed">0 km/h</span>
-          <button type="button" class="btn-ghost" id="btnInGameZero">영점</button>
-          <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
+      <div class="arcade-hud-left">
+        <div class="arcade-pill"><span class="ico ico-crown">👑</span><span id="hudScore">0</span></div>
+        <div class="arcade-pill"><span class="ico ico-coin">P</span><span id="hudCoins">0</span></div>
+        <div class="arcade-pill"><span class="ico ico-dist">🏁</span><span id="hudRankDist">1위 · 0m</span></div>
+      </div>
+      <div class="arcade-hud-right">
+        <span class="tilt-pill" id="tiltLabel">0°</span>
+        <button type="button" class="btn-ghost" id="btnInGameZero">영점</button>
+        <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
+      </div>
+
+      <canvas id="sledCanvas"></canvas>
+
+      <div class="bottom-progress-hud">
+        <div class="gauge-outer">
+          <div class="gauge-fill" id="gaugeFill"></div>
+          <div class="gauge-label" id="gaugePct">0%</div>
+          <div class="gauge-marker" id="gaugeMarker">🛷</div>
         </div>
       </div>
-      <canvas id="sledCanvas"></canvas>
-      <div class="tilt-meter"><span id="tiltLabel">기울기 0°</span></div>
     </div>
   </section>
 
+  <!-- BRIGHT WINTER PODIUM OVERLAY -->
   <div class="overlay" id="resultOverlay">
     <div class="overlay-card">
-      <div style="font-size:40px;">🏆</div>
-      <h2 style="margin:4px 0;font-size:22px;color:#fef08a;" id="podiumTitle">완주!</h2>
-      <div id="podiumList" style="margin:14px 0;"></div>
+      <div style="font-size:44px;">🏆</div>
+      <h2 style="margin:4px 0 6px;font-size:24px;color:#0284c7;font-weight:900;" id="podiumTitle">완주!</h2>
+      <p style="margin:0 0 12px;font-size:12.5px;color:#475569;font-weight:700;" id="podiumSub">설원 레이스 최종 결과</p>
+      <div id="podiumList" style="margin:12px 0 16px;"></div>
       <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 경주하기</button>
       <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
     </div>
   </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
   (() => {
+    "use strict";
     if (localStorage.getItem("partyHubApproved") !== "true") { window.location.replace("./index.html"); return; }
     const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
     const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
     const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
     const GOAL_DIST = 2200;
-    const COLORS = ["#38bdf8","#fb7185","#34d399","#facc15","#a78bfa","#fb923c","#f472b6","#2dd4bf"];
+    const COLORS = ["#0284c7", "#ec4899", "#16a34a", "#f59e0b", "#8b5cf6", "#ef4444", "#0d9488", "#e11d48"];
+    const BLOCK_COLORS = [
+      { front: "#3b82f6", top: "#60a5fa", side: "#1d4ed8", stud: "#93c5fd" },
+      { front: "#facc15", top: "#fef08a", side: "#ca8a04", stud: "#fde047" },
+      { front: "#84cc16", top: "#bef264", side: "#4d7c0f", stud: "#a3e635" }
+    ];
 
     const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
     const myId = hubPlayerId || ("sled-" + Math.random().toString(36).slice(2, 9));
     const savedNick = localStorage.getItem("partyHubNickname") || "";
 
     const state = {
-      isHost:true, approved:false, autoApprove:true, roomCode:"", nickname:savedNick,
-      players:[], pending:[], running:false, finished:false, startAt:0,
+      isHost: true, approved: false, autoApprove: true, roomCode: "", nickname: savedNick,
+      players: [], pending: [], running: false, finished: false, startAt: 0,
       // Gyro
-      gyroOk:false, rawGamma:0, zeroGamma:0,
+      gyroOk: false, rawGamma: 0, zeroGamma: 0,
       // Local sled physics
-      x:0, vx:0, dist:0, speed:42, airZ:0, airVz:0, stunUntil:0, boostUntil:0,
-      objects:[], seed:1, rafId:null, lastFrame:0, syncTimer:null
+      x: 0, vx: 0, dist: 0, speed: 46, airZ: 0, airVz: 0,
+      coins: 0, score: 0, stunUntil: 0, boostUntil: 0,
+      objects: [], trees: [], particles: [], snow: [],
+      seed: 1, rafId: null, lastFrame: 0, syncTimer: null
     };
+
     const imgCache = new Map();
     let sbClient = null, channel = null, toastTimer = null;
 
-    function toast(msg) { const el=document.getElementById("toast"); el.textContent=msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),2200); }
-    function setRtBadge(k,t) { document.getElementById("rtDot").className="rt-dot"+(k?" "+k:""); document.getElementById("rtText").textContent=t; }
-    function getClient() { if(sbClient) return sbClient; if(window.supabase&&window.supabase.createClient) sbClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); return sbClient; }
-    function send(ev,p) { if(channel) channel.send({type:"broadcast",event:ev,payload:p}).catch(()=>{}); }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function setRtBadge(k, t) {
+      document.getElementById("rtDot").className = "rt-dot" + (k ? " " + k : "");
+      document.getElementById("rtText").textContent = t;
+    }
+    function getClient() {
+      if (sbClient) return sbClient;
+      if (window.supabase && window.supabase.createClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      return sbClient;
+    }
+    function send(ev, p) { if (channel) channel.send({ type: "broadcast", event: ev, payload: p }).catch(() => {}); }
 
     function getAvatarImg(dataUrl) {
       if (!dataUrl) return null;
@@ -261,13 +418,13 @@
       const im = new Image(); im.src = dataUrl; imgCache.set(dataUrl, im); return im;
     }
 
-    // Gyro setup (DeviceOrientationEvent gamma only, NO PC buttons)
+    // Gyro setup (DeviceOrientationEvent gamma only — NO PC buttons)
     function onOrientation(e) {
       if (typeof e.gamma === "number") {
         state.rawGamma = e.gamma;
         const rel = Math.round(state.rawGamma - state.zeroGamma);
         document.getElementById("gyroReadout").textContent = `좌우 기울기(gamma): ${Math.round(state.rawGamma)}° · 영점: ${Math.round(state.zeroGamma)}° (보정 ${rel}°)`;
-        document.getElementById("tiltLabel").textContent = `기울기 ${rel > 0 ? "+" : ""}${rel}°`;
+        document.getElementById("tiltLabel").textContent = `${rel > 0 ? "+" : ""}${rel}°`;
       }
     }
     async function requestGyro() {
@@ -279,7 +436,7 @@
         window.addEventListener("deviceorientation", onOrientation, true);
         state.gyroOk = true;
         document.getElementById("gyroStatus").textContent = "✅ 센서 활성화됨";
-        document.getElementById("gyroStatus").style.color = "#86efac";
+        document.getElementById("gyroStatus").style.color = "#16a34a";
         toast("자이로 센서가 활성화되었습니다!");
       } catch (_) {
         toast("이 기기/브라우저에서 자이로 센서를 사용할 수 없습니다.");
@@ -290,22 +447,72 @@
       toast(`🎯 영점 설정 완료 (${Math.round(state.zeroGamma)}°)`);
     }
 
-    // Seeded course generator so every phone shares identical ramps, speed pads & obstacles
-    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    // Seeded course generator so every phone shares identical coins, stars, ramps & toy blocks
+    function mulberry32(a) {
+      return () => {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
     function buildCourse(seed) {
       const rand = mulberry32(seed);
       const objs = [];
-      for (let d = 140; d < GOAL_DIST - 80; d += 72 + rand() * 55) {
-        const lane = (rand() * 2 - 1) * 0.78;
+      for (let d = 90; d < GOAL_DIST - 80; d += 58 + rand() * 32) {
+        const lane = (rand() * 2 - 1) * 0.72;
         const r = rand();
-        let type = "snowman";
-        if (r < 0.22) type = "ramp";
-        else if (r < 0.42) type = "pad";
-        else if (r < 0.62) type = "rock";
-        else if (r < 0.78) type = "bus";
-        objs.push({ d, x: lane, type, hit: false });
+        if (r < 0.34) {
+          // Curved line of 5 shiny golden coins
+          const drift = (rand() > 0.5 ? 1 : -1) * 0.08;
+          for (let k = 0; k < 5; k++) {
+            objs.push({ d: d + k * 14, x: Math.max(-0.78, Math.min(0.78, lane + drift * k)), type: "coin", hit: false });
+          }
+        } else if (r < 0.48) {
+          objs.push({ d, x: lane, type: rand() < 0.65 ? "star" : "ramp", hit: false });
+        } else {
+          // Toy block cluster (blue/yellow/green studded cube obstacles)
+          const count = rand() < 0.45 ? 2 : 1;
+          for (let k = 0; k < count; k++) {
+            const bx = k === 0 ? lane : (lane > 0 ? lane - 0.56 : lane + 0.56);
+            objs.push({
+              d: d + k * 8,
+              x: Math.max(-0.78, Math.min(0.78, bx)),
+              type: "block",
+              cIdx: Math.floor(rand() * BLOCK_COLORS.length),
+              hit: false
+            });
+          }
+        }
       }
-      return objs;
+      // Scenery: snowy pine trees & occasional cozy log cabins along both sides
+      const trees = [];
+      for (let d = 20; d < GOAL_DIST + 160; d += 26) {
+        trees.push({ d, side: -1, kind: rand() < 0.16 ? "cabin" : "pine", scale: 0.85 + rand() * 0.4 });
+        trees.push({ d: d + 12, side: 1, kind: rand() < 0.16 ? "cabin" : "pine", scale: 0.85 + rand() * 0.4 });
+      }
+      return { objs, trees };
+    }
+
+    function initSnow() {
+      state.snow = [];
+      for (let i = 0; i < 48; i++) {
+        state.snow.push({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 2.8, vy: 0.16 + Math.random() * 0.22, vx: (Math.random() - 0.5) * 0.05 });
+      }
+    }
+    initSnow();
+
+    function spawnBurst(x, y, col, count = 12, grav = 240) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 55 + Math.random() * 145;
+        state.particles.push({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+          r: 3 + Math.random() * 4.5, life: 0.45 + Math.random() * 0.25, maxLife: 0.7,
+          col, grav
+        });
+      }
     }
 
     // Lobby & Realtime
@@ -313,10 +520,10 @@
       document.getElementById("memberList").innerHTML = state.players.map((p, i) => `
         <div class="member-row">
           <span style="display:inline-flex;align-items:center;gap:6px;">
-            ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:22px;height:22px;border-color:${COLORS[i%COLORS.length]};" alt=""/>` : "🐧"}
-            ${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#7dd3fc;'>(나)</small>" : ""}
+            ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:24px;height:24px;border-color:${COLORS[i % COLORS.length]};" alt=""/>` : "🐧"}
+            ${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#0284c7;'>(나)</small>" : ""}
           </span>
-          <span style="width:12px;height:12px;border-radius:50%;background:${COLORS[i%COLORS.length]};"></span>
+          <span style="width:12px;height:12px;border-radius:50%;background:${COLORS[i % COLORS.length]};"></span>
         </div>`).join("");
       const pw = document.getElementById("pendingWrap"), pl = document.getElementById("pendingList");
       if (state.isHost && state.pending.length > 0) {
@@ -325,12 +532,13 @@
           const row = document.createElement("div"); row.className = "member-row";
           row.innerHTML = `<span>${req.name}</span><span style="display:flex;gap:5px;"><button type="button" class="mini-act ok">승인</button><button type="button" class="mini-act no">거절</button></span>`;
           row.querySelector(".ok").addEventListener("click", () => approveJoiner(req));
-          row.querySelector(".no").addEventListener("click", () => { state.pending = state.pending.filter(x=>x.id!==req.id); send("join_rejected",{targetId:req.id}); renderLobbyMembers(); });
+          row.querySelector(".no").addEventListener("click", () => { state.pending = state.pending.filter(x => x.id !== req.id); send("join_rejected", { targetId: req.id }); renderLobbyMembers(); });
           pl.appendChild(row);
         });
       } else pw.style.display = "none";
       updateStartBtn();
     }
+
     function updateStartBtn() {
       const inR = !!state.roomCode, btn = document.getElementById("btnStartGame"), aa = document.getElementById("autoApproveWrap");
       if (aa) aa.style.display = (inR && state.isHost) ? "flex" : "none";
@@ -339,300 +547,615 @@
       else if (!state.approved) { btn.disabled = true; btn.textContent = "⏳ 방장 승인 대기 중..."; }
       else { btn.disabled = true; btn.textContent = `⏳ 방장의 시작 대기 중 (${state.players.length}명)`; }
     }
-    function approveJoiner(req, silent=false) {
-      state.pending = state.pending.filter(x=>x.id!==req.id);
-      if (!state.players.some(p=>p.id===req.id)) state.players.push({ id:req.id, name:req.name||"참가자", photo:req.photo||"", isHost:false, x:0, dist:0, finishTime:null });
+
+    function approveJoiner(req, silent = false) {
+      state.pending = state.pending.filter(x => x.id !== req.id);
+      if (!state.players.some(p => p.id === req.id)) state.players.push({ id: req.id, name: req.name || "참가자", photo: req.photo || "", isHost: false, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 });
       renderLobbyMembers();
-      send("join_approved",{targetId:req.id,players:state.players});
-      send("state_sync",{players:state.players});
-      if(!silent) toast(`${req.name}님 승인 완료`);
+      send("join_approved", { targetId: req.id, players: state.players });
+      send("state_sync", { players: state.players });
+      if (!silent) toast(`${req.name}님 승인 완료`);
     }
+
     function disconnectRoom() {
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
-      if (channel && sbClient) try { sbClient.removeChannel(channel); } catch(_) {}
-      channel=null; state.roomCode=""; state.approved=false; state.players=[]; state.pending=[]; state.running=false;
-      setRtBadge("","연결 대기");
+      if (channel && sbClient) try { sbClient.removeChannel(channel); } catch (_) {}
+      channel = null; state.roomCode = ""; state.approved = false; state.players = []; state.pending = []; state.running = false;
+      setRtBadge("", "연결 대기");
     }
+
     function connectOnline(code, asHost, nick) {
       disconnectRoom();
-      const client = getClient(); if(!client){ setRtBadge("err","연결 실패"); return; }
-      setRtBadge("mid","연결 중...");
-      state.isHost=asHost; state.roomCode=code; state.nickname=nick||(asHost?"방장":"참가자"); state.approved=asHost;
-      if(asHost){
-        state.players=[{id:myId,name:state.nickname,photo:window.PartyHubAvatar?window.PartyHubAvatar.get():"",isHost:true,x:0,dist:0,finishTime:null}];
-        document.getElementById("onlineRoomBox").style.display="block"; document.getElementById("waitApprovalBanner").style.display="none";
+      const client = getClient(); if (!client) { setRtBadge("err", "연결 실패"); return; }
+      setRtBadge("mid", "연결 중...");
+      state.isHost = asHost; state.roomCode = code; state.nickname = nick || (asHost ? "방장" : "참가자"); state.approved = asHost;
+      if (asHost) {
+        state.players = [{ id: myId, name: state.nickname, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "", isHost: true, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 }];
+        document.getElementById("onlineRoomBox").style.display = "block"; document.getElementById("waitApprovalBanner").style.display = "none";
       } else {
-        document.getElementById("onlineRoomBox").style.display="none"; document.getElementById("waitApprovalBanner").style.display="block";
+        document.getElementById("onlineRoomBox").style.display = "none"; document.getElementById("waitApprovalBanner").style.display = "block";
       }
-      document.getElementById("displayRoomCode").textContent=code;
-      document.getElementById("onlineRoleBadge").textContent=asHost?"방장":"참가자";
+      document.getElementById("displayRoomCode").textContent = code;
+      document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyMembers();
-      channel=client.channel(`sled-room-${code}`,{config:{broadcast:{self:false},presence:{key:myId}}});
-      channel.on("presence",{event:"sync"},()=>{
-        if(!state.isHost) return;
-        const pres=channel.presenceState(); let ch=false;
-        Object.keys(pres).forEach(pid=>{ if(pid===myId) return; const e=pres[pid][0]||{}; if(!state.players.some(p=>p.id===pid)&&!state.pending.some(x=>x.id===pid)){ const req={id:pid,name:e.name||"참가자",photo:e.photo||""}; if(state.autoApprove){approveJoiner(req,true);} else {state.pending.push(req);ch=true;} } });
-        if(ch) renderLobbyMembers();
+      channel = client.channel(`sled-room-${code}`, { config: { broadcast: { self: false }, presence: { key: myId } } });
+      channel.on("presence", { event: "sync" }, () => {
+        if (!state.isHost) return;
+        const pres = channel.presenceState(); let ch = false;
+        Object.keys(pres).forEach(pid => { if (pid === myId) return; const e = pres[pid][0] || {}; if (!state.players.some(p => p.id === pid) && !state.pending.some(x => x.id === pid)) { const req = { id: pid, name: e.name || "참가자", photo: e.photo || "" }; if (state.autoApprove) { approveJoiner(req, true); } else { state.pending.push(req); ch = true; } } });
+        if (ch) renderLobbyMembers();
       });
-      channel.on("broadcast",{event:"state_request"},()=>{ if(state.isHost) send("state_sync",{players:state.players}); });
-      channel.on("broadcast",{event:"join_request"},({payload})=>{
-        if(!state.isHost||!payload||!payload.id) return;
-        if(state.players.some(p=>p.id===payload.id)){ send("join_approved",{targetId:payload.id,players:state.players}); return; }
-        if(!state.pending.some(x=>x.id===payload.id)){ const req={id:payload.id,name:payload.name||"참가자",photo:payload.photo||""}; if(state.autoApprove) approveJoiner(req,true); else {state.pending.push(req); renderLobbyMembers();} }
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.id) return;
+        if (state.players.some(p => p.id === payload.id)) { send("join_approved", { targetId: payload.id, players: state.players }); return; }
+        if (!state.pending.some(x => x.id === payload.id)) { const req = { id: payload.id, name: payload.name || "참가자", photo: payload.photo || "" }; if (state.autoApprove) approveJoiner(req, true); else { state.pending.push(req); renderLobbyMembers(); } }
       });
-      channel.on("broadcast",{event:"join_approved"},({payload})=>{
-        if(!payload||payload.targetId!==myId) return; state.approved=true; if(Array.isArray(payload.players)) state.players=payload.players;
-        document.getElementById("waitApprovalBanner").style.display="none"; document.getElementById("onlineRoomBox").style.display="block";
+      channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return; state.approved = true; if (Array.isArray(payload.players)) state.players = payload.players;
+        document.getElementById("waitApprovalBanner").style.display = "none"; document.getElementById("onlineRoomBox").style.display = "block";
         renderLobbyMembers(); toast("✅ 입장 승인 완료!");
       });
-      channel.on("broadcast",{event:"join_rejected"},({payload})=>{ if(!payload||payload.targetId!==myId) return; disconnectRoom(); toast("❌ 거절되었습니다."); });
-      channel.on("broadcast",{event:"state_sync"},({payload})=>{ if(!payload||(!state.approved&&!state.isHost)) return; if(Array.isArray(payload.players)){state.players=payload.players; renderLobbyMembers();} });
-      channel.on("broadcast",{event:"avatar_update"},({payload})=>{ if(!payload) return; const p=state.players.find(x=>x.id===payload.playerId); if(p){p.photo=payload.photo||""; renderLobbyMembers();} });
-      channel.on("broadcast",{event:"race_start"},({payload})=>{ if(!payload) return; startRaceLocal(payload); });
-      channel.on("broadcast",{event:"pos"},({payload})=>{
-        if(!payload||!payload.id) return;
-        const p=state.players.find(x=>x.id===payload.id);
-        if(p){ p.x=payload.x; p.dist=payload.dist; p.airZ=payload.airZ||0; if(payload.finishTime) p.finishTime=payload.finishTime; checkAllFinished(); }
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectRoom(); toast("❌ 거절되었습니다."); });
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => { if (!payload || (!state.approved && !state.isHost)) return; if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find(x => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "race_start" }, ({ payload }) => { if (!payload) return; startRaceLocal(payload); });
+      channel.on("broadcast", { event: "pos" }, ({ payload }) => {
+        if (!payload || !payload.id) return;
+        const p = state.players.find(x => x.id === payload.id);
+        if (p) {
+          p.x = payload.x; p.dist = payload.dist; p.airZ = payload.airZ || 0;
+          if (typeof payload.score === "number") p.score = payload.score;
+          if (typeof payload.coins === "number") p.coins = payload.coins;
+          if (payload.finishTime) p.finishTime = payload.finishTime;
+          checkAllFinished();
+        }
       });
-      channel.on("broadcast",{event:"back_lobby"},returnToLobbyLocal);
-      channel.subscribe((status)=>{
-        if(status==="SUBSCRIBED"){
-          setRtBadge("on","실시간 연결됨"); updateStartBtn();
-          try{channel.track({name:state.nickname,isHost:asHost,joinedAt:Date.now()});}catch(_){}
-          if(!asHost){
-            const req=()=>{ if(!channel||state.approved) return; send("join_request",{id:myId,name:state.nickname,photo:window.PartyHubAvatar?window.PartyHubAvatar.get():""}); send("state_request",{}); };
-            req(); setTimeout(req,400); setTimeout(req,1000); setTimeout(req,2200);
+      channel.on("broadcast", { event: "back_lobby" }, returnToLobbyLocal);
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRtBadge("on", "실시간 연결됨"); updateStartBtn();
+          try { channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() }); } catch (_) {}
+          if (!asHost) {
+            const req = () => { if (!channel || state.approved) return; send("join_request", { id: myId, name: state.nickname, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }); send("state_request", {}); };
+            req(); setTimeout(req, 400); setTimeout(req, 1000); setTimeout(req, 2200);
           }
         }
       });
     }
 
     function hostStartRace() {
-      if(!state.roomCode){ toast("먼저 방을 만들거나 참가해 주세요!"); return; }
-      if(state.pending.length>0) [...state.pending].forEach(r=>approveJoiner(r,true));
-      if(state.players.length<2){ toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
-      const payload = { players: state.players.map(p=>({...p,x:0,dist:0,airZ:0,finishTime:null})), seed: Math.floor(Math.random()*999999)+1, startAt: Date.now() };
+      if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
+      if (state.pending.length > 0) [...state.pending].forEach(r => approveJoiner(r, true));
+      if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
+      const payload = { players: state.players.map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 })), seed: Math.floor(Math.random() * 999999) + 1, startAt: Date.now() };
       send("race_start", payload);
       startRaceLocal(payload);
     }
 
     function startRaceLocal(payload) {
-      if(state.rafId) cancelAnimationFrame(state.rafId);
-      if(state.syncTimer) clearInterval(state.syncTimer);
-      state.players = (payload.players||[]).map(p=>({...p,x:0,dist:0,airZ:0,finishTime:null}));
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      if (state.syncTimer) clearInterval(state.syncTimer);
+      state.players = (payload.players || []).map(p => ({ ...p, x: 0, dist: 0, airZ: 0, finishTime: null, score: 0, coins: 0 }));
       state.seed = payload.seed || 42;
-      state.objects = buildCourse(state.seed);
-      state.running=true; state.finished=false; state.startAt=payload.startAt||Date.now();
-      state.x=0; state.vx=0; state.dist=0; state.speed=44; state.airZ=0; state.airVz=0; state.stunUntil=0; state.boostUntil=0;
+      const course = buildCourse(state.seed);
+      state.objects = course.objs;
+      state.trees = course.trees;
+      state.particles = [];
+      state.running = true; state.finished = false; state.startAt = payload.startAt || Date.now();
+      state.x = 0; state.vx = 0; state.dist = 0; state.speed = 46; state.airZ = 0; state.airVz = 0;
+      state.coins = 0; state.score = 0; state.stunUntil = 0; state.boostUntil = 0;
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewSetup").classList.remove("active");
       document.getElementById("viewPlay").classList.add("active");
       state.lastFrame = performance.now();
       state.rafId = requestAnimationFrame(loop);
-      state.syncTimer = setInterval(()=>{
-        if(!state.running) return;
-        const me = state.players.find(p=>p.id===myId);
-        send("pos",{id:myId,x:Number(state.x.toFixed(3)),dist:Math.round(state.dist),airZ:Number(state.airZ.toFixed(2)),finishTime:me?me.finishTime:null});
+      state.syncTimer = setInterval(() => {
+        if (!state.running) return;
+        const me = state.players.find(p => p.id === myId);
+        send("pos", { id: myId, x: Number(state.x.toFixed(3)), dist: Math.round(state.dist), airZ: Number(state.airZ.toFixed(2)), score: state.score, coins: state.coins, finishTime: me ? me.finishTime : null });
       }, 125);
     }
 
     function loop(now) {
-      if(!state.running) return;
-      const dt = Math.min(0.05, (now - state.lastFrame)/1000);
+      if (!state.running) return;
+      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
       state.lastFrame = now;
       const t = Date.now();
 
-      // Physics (pure gyro gamma steering)
+      const cv = document.getElementById("sledCanvas");
+      const w = cv.clientWidth || 360, h = cv.clientHeight || 640;
+
+      // Physics (pure gyro gamma steering — NO left/right buttons)
       if (!state.finished) {
         const tilt = Math.max(-35, Math.min(35, state.rawGamma - state.zeroGamma));
-        const steer = tilt / 26;
-        state.vx += steer * 3.8 * dt;
-        state.vx *= Math.pow(0.25, dt);
+        const steer = tilt / 25;
+        state.vx += steer * 4.0 * dt;
+        state.vx *= Math.pow(0.24, dt);
         state.x += state.vx * dt;
-        // Half-pipe wall friction & pull back toward center
-        if (Math.abs(state.x) > 0.92) {
-          state.x = Math.sign(state.x) * 0.92;
+        if (Math.abs(state.x) > 0.9) {
+          state.x = Math.sign(state.x) * 0.9;
           state.vx *= -0.3;
-          state.speed = Math.max(28, state.speed - 14 * dt);
+          state.speed = Math.max(28, state.speed - 12 * dt);
         } else {
-          state.vx -= state.x * 0.35 * dt;
+          state.vx -= state.x * 0.3 * dt;
         }
-        // Jump physics
+        // Jump arc
         if (state.airZ > 0 || state.airVz > 0) {
           state.airZ += state.airVz * dt;
           state.airVz -= 26 * dt;
           if (state.airZ <= 0) {
             state.airZ = 0; state.airVz = 0;
-            state.boostUntil = Math.max(state.boostUntil, t + 900); // Landing boost
+            state.boostUntil = Math.max(state.boostUntil, t + 900);
+            spawnBurst(w * 0.5 + state.x * w * 0.38, h - 115, "#ffffff", 14, 180);
           }
         }
-        const targetSpeed = t < state.stunUntil ? 24 : (t < state.boostUntil ? 72 : 52);
-        state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 3.2);
+        const targetSpeed = t < state.stunUntil ? 25 : (t < state.boostUntil ? 76 : 54);
+        state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 3.5);
         state.dist = Math.min(GOAL_DIST, state.dist + state.speed * dt);
+        state.score = Math.round(state.dist * 2 + state.coins * 30);
 
         // Collision checks
+        const myScreenX = w * 0.5 + state.x * w * 0.38;
+        const myScreenY = h - 120 - state.airZ * 26;
         for (const o of state.objects) {
-          if (o.hit || Math.abs(o.d - state.dist) > 5.5) continue;
-          if (Math.abs(o.x - state.x) < 0.22 && state.airZ < 0.6) {
+          if (o.hit || Math.abs(o.d - state.dist) > 6.5) continue;
+          const hitRad = o.type === "coin" ? 0.25 : 0.21;
+          if (Math.abs(o.x - state.x) < hitRad && (o.type === "coin" || state.airZ < 0.7)) {
             o.hit = true;
-            if (o.type === "ramp") { state.airVz = 10.5; if(navigator.vibrate) navigator.vibrate(25); toast("🛫 점프!"); }
-            else if (o.type === "pad") { state.boostUntil = t + 1400; if(navigator.vibrate) navigator.vibrate(30); toast("⚡ 스피드 부스트!"); }
-            else {
-              state.stunUntil = t + 950; state.speed = 20; state.vx = (state.x >= o.x ? 1 : -1) * 1.4;
-              if(navigator.vibrate) navigator.vibrate([70,40,70]);
-              toast(o.type==="bus"?"🚌 버스 충돌!":o.type==="rock"?"🪨 바위 충돌!":"⛄ 눈사람 충돌!");
+            if (o.type === "coin") {
+              state.coins += 1;
+              state.speed = Math.min(72, state.speed + 1.8);
+              spawnBurst(myScreenX, myScreenY - 12, "#fde047", 8, 160);
+              if (navigator.vibrate) navigator.vibrate(10);
+            } else if (o.type === "star") {
+              state.boostUntil = t + 1800;
+              state.coins += 3;
+              spawnBurst(myScreenX, myScreenY - 12, "#4ade80", 16, 120);
+              if (navigator.vibrate) navigator.vibrate(25);
+              toast("⭐ 별 부스터 가속!");
+            } else if (o.type === "ramp") {
+              state.airVz = 10.6;
+              spawnBurst(myScreenX, myScreenY + 10, "#e0f2fe", 12, 160);
+              if (navigator.vibrate) navigator.vibrate(22);
+              toast("🛫 점프!");
+            } else {
+              state.stunUntil = t + 850; state.speed = 22;
+              state.vx = (state.x >= o.x ? 1 : -1) * 1.4;
+              spawnBurst(myScreenX, myScreenY, "#ffffff", 16, 220);
+              if (navigator.vibrate) navigator.vibrate([60, 35, 60]);
+              toast("🧊 블록 충돌!");
             }
           }
         }
 
-        const me = state.players.find(p=>p.id===myId);
-        if (me) { me.x = state.x; me.dist = state.dist; me.airZ = state.airZ; }
+        const me = state.players.find(p => p.id === myId);
+        if (me) { me.x = state.x; me.dist = state.dist; me.airZ = state.airZ; me.score = state.score; me.coins = state.coins; }
         if (state.dist >= GOAL_DIST) {
           state.finished = true;
           if (me) me.finishTime = t - state.startAt;
-          send("pos",{id:myId,x:state.x,dist:GOAL_DIST,airZ:0,finishTime:me?me.finishTime:t-state.startAt});
+          send("pos", { id: myId, x: state.x, dist: GOAL_DIST, airZ: 0, score: state.score, coins: state.coins, finishTime: me ? me.finishTime : t - state.startAt });
           toast("🏁 결승선 통과!");
+          spawnBurst(w * 0.5, h * 0.25, "#fde047", 36, 180);
           checkAllFinished();
         }
       }
 
       // HUD
-      const sorted = [...state.players].sort((a,b)=>(a.finishTime||9e9)-(b.finishTime||9e9)||b.dist-a.dist);
-      const rank = sorted.findIndex(p=>p.id===myId)+1;
-      document.getElementById("hudRank").textContent = `${rank}위`;
-      document.getElementById("hudDist").textContent = `${Math.round(state.dist)}m / ${GOAL_DIST}m`;
-      document.getElementById("hudSpeed").textContent = `${Math.round(state.speed*2.1)} km/h`;
+      const sorted = [...state.players].sort((a, b) => (a.finishTime || 9e9) - (b.finishTime || 9e9) || b.dist - a.dist);
+      const rank = Math.max(1, sorted.findIndex(p => p.id === myId) + 1);
+      const pct = Math.min(100, Math.round((state.dist / GOAL_DIST) * 100));
+      document.getElementById("hudScore").textContent = String(state.score);
+      document.getElementById("hudCoins").textContent = String(state.coins);
+      document.getElementById("hudRankDist").textContent = `${rank}위 · ${Math.round(state.dist)}m`;
+      document.getElementById("gaugeFill").style.width = pct + "%";
+      document.getElementById("gaugePct").textContent = pct + "%";
+      document.getElementById("gaugeMarker").style.left = Math.max(3, Math.min(97, pct)) + "%";
 
-      renderCanvas();
+      renderCanvas(dt, now);
       state.rafId = requestAnimationFrame(loop);
     }
 
-    function renderCanvas() {
+    // ---- BRIGHT CARTOON 3D WINTER CANVAS RENDERER ----
+    function drawHotAirBalloon(ctx, x, y, s, now) {
+      ctx.save();
+      ctx.translate(x, y + Math.sin(now * 0.0012) * 5);
+      // Basket ropes
+      ctx.strokeStyle = "#92400e"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-10 * s, 26 * s); ctx.lineTo(-7 * s, 40 * s); ctx.moveTo(10 * s, 26 * s); ctx.lineTo(7 * s, 40 * s); ctx.stroke();
+      // Basket
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath(); ctx.roundRect(-10 * s, 39 * s, 20 * s, 12 * s, 3 * s); ctx.fill();
+      ctx.strokeStyle = "#92400e"; ctx.lineWidth = 1.5; ctx.stroke();
+      // Striped balloon envelope
+      const bands = ["#f472b6", "#c084fc", "#facc15", "#22c55e"];
+      ctx.beginPath(); ctx.arc(0, 0, 32 * s, 0, Math.PI * 2); ctx.fillStyle = bands[0]; ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = bands[1]; ctx.fillRect(-35 * s, -12 * s, 70 * s, 16 * s);
+      ctx.fillStyle = bands[2]; ctx.fillRect(-35 * s, 4 * s, 70 * s, 14 * s);
+      ctx.fillStyle = bands[3]; ctx.fillRect(-35 * s, 18 * s, 70 * s, 16 * s);
+      // Gloss highlight
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.beginPath(); ctx.ellipse(-10 * s, -10 * s, 8 * s, 18 * s, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawPine(ctx, x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Trunk
+      ctx.fillStyle = "#78350f"; ctx.fillRect(-5 * s, -10 * s, 10 * s, 14 * s);
+      // 3 layered pine tiers with bright snow caps
+      const tiers = [[-28, -10, 26], [-48, -28, 22], [-66, -46, 17]];
+      tiers.forEach(([top, bot, hw]) => {
+        ctx.fillStyle = "#166534";
+        ctx.beginPath(); ctx.moveTo(0, top * s); ctx.lineTo(-hw * s, bot * s); ctx.lineTo(hw * s, bot * s); ctx.closePath(); ctx.fill();
+        // Snow cap on top
+        ctx.fillStyle = "#f0f9ff";
+        ctx.beginPath();
+        ctx.moveTo(0, top * s);
+        ctx.lineTo(-hw * 0.52 * s, (top + (bot - top) * 0.45) * s);
+        ctx.lineTo(0, (top + (bot - top) * 0.34) * s);
+        ctx.lineTo(hw * 0.52 * s, (top + (bot - top) * 0.45) * s);
+        ctx.closePath(); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawCabin(ctx, x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Log wall
+      ctx.fillStyle = "#92400e";
+      ctx.beginPath(); ctx.roundRect(-28 * s, -32 * s, 56 * s, 34 * s, 3 * s); ctx.fill();
+      // Warm glowing windows
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(-20 * s, -22 * s, 12 * s, 12 * s);
+      ctx.fillRect(8 * s, -22 * s, 12 * s, 12 * s);
+      ctx.strokeStyle = "#78350f"; ctx.lineWidth = 1.6 * s;
+      ctx.strokeRect(-20 * s, -22 * s, 12 * s, 12 * s);
+      ctx.strokeRect(8 * s, -22 * s, 12 * s, 12 * s);
+      // Pitched snow-covered roof
+      ctx.fillStyle = "#78350f";
+      ctx.beginPath(); ctx.moveTo(0, -54 * s); ctx.lineTo(-34 * s, -28 * s); ctx.lineTo(34 * s, -28 * s); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.moveTo(0, -56 * s); ctx.lineTo(-34 * s, -30 * s); ctx.lineTo(-14 * s, -30 * s); ctx.lineTo(0, -44 * s); ctx.lineTo(14 * s, -30 * s); ctx.lineTo(34 * s, -30 * s); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawToyBlock(ctx, x, y, s, cIdx) {
+      const c = BLOCK_COLORS[cIdx % BLOCK_COLORS.length];
+      const sz = 28 * s;
+      ctx.save();
+      ctx.translate(x, y);
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(14,116,144,0.22)";
+      ctx.beginPath(); ctx.ellipse(0, 4 * s, sz * 0.72, sz * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      // 3D Cube Top face
+      ctx.fillStyle = c.top;
+      ctx.beginPath();
+      ctx.moveTo(-sz * 0.55, -sz * 0.85); ctx.lineTo(sz * 0.55, -sz * 0.85);
+      ctx.lineTo(sz * 0.72, -sz * 1.15); ctx.lineTo(-sz * 0.38, -sz * 1.15);
+      ctx.closePath(); ctx.fill();
+      // Cube side face
+      ctx.fillStyle = c.side;
+      ctx.beginPath();
+      ctx.moveTo(sz * 0.55, -sz * 0.85); ctx.lineTo(sz * 0.72, -sz * 1.15);
+      ctx.lineTo(sz * 0.72, -sz * 0.25); ctx.lineTo(sz * 0.55, 0);
+      ctx.closePath(); ctx.fill();
+      // Cube front face
+      ctx.fillStyle = c.front;
+      ctx.beginPath(); ctx.roundRect(-sz * 0.55, -sz * 0.85, sz * 1.1, sz * 0.88, 3 * s); ctx.fill();
+      // 4 LEGO-style round studs on front face
+      ctx.fillStyle = c.stud;
+      [[-0.24, -0.6], [0.24, -0.6], [-0.24, -0.25], [0.24, -0.25]].forEach(([ox, oy]) => {
+        ctx.beginPath(); ctx.arc(ox * sz, oy * sz, 4.2 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = c.side; ctx.lineWidth = 1.2 * s; ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawCoin(ctx, x, y, s, now) {
+      const r = 13 * s;
+      const wobble = Math.sin(now * 0.008 + x * 0.05) * 0.22 + 0.78;
+      ctx.save();
+      ctx.translate(x, y - 16 * s + Math.sin(now * 0.006) * 3 * s);
+      ctx.scale(wobble, 1);
+      ctx.fillStyle = "#ca8a04";
+      ctx.beginPath(); ctx.arc(1.5 * s, 1 * s, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2.4 * s; ctx.stroke();
+      ctx.fillStyle = "#a16207"; ctx.font = `900 ${Math.round(r * 1.25)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("P", 0, 1 * s);
+      ctx.restore();
+    }
+
+    function drawStarBoost(ctx, x, y, s, now) {
+      ctx.save();
+      ctx.translate(x, y - 18 * s + Math.sin(now * 0.009) * 4 * s);
+      ctx.rotate(Math.sin(now * 0.005) * 0.25);
+      const R = 16 * s, r = 7 * s;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? R : r;
+        const a = (Math.PI * i) / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#4ade80"; ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.2 * s; ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cute Rear-View Penguin Character with Aviator Helmet + Goggles + Sled + Optional Avatar Photo
+    function drawSled(ctx, x, y, s, color, photo, label, isMe, now) {
+      ctx.save();
+      // Ground shadow
+      ctx.fillStyle = "rgba(14, 116, 144, 0.25)";
+      ctx.beginPath(); ctx.ellipse(x, y + 20 * s, 26 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Puffy snow dust trail behind player's sled
+      if (isMe && state.airZ < 0.2) {
+        const puff = Math.sin(now * 0.025) * 3;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath(); ctx.arc(x - 10 * s, y + 23 * s + puff, 9 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 8 * s, y + 25 * s - puff, 8 * s, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y + 28 * s, 11 * s, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Lean slightly when turning
+      const lean = isMe ? Math.max(-0.22, Math.min(0.22, state.vx * 0.14)) : 0;
+      ctx.translate(x, y);
+      ctx.rotate(lean);
+
+      // Colorful inflatable sled tube
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.ellipse(0, 12 * s, 24 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 * s; ctx.stroke();
+
+      // Penguin body (royal blue back + cute orange flippers/feet)
+      ctx.fillStyle = "#1d4ed8";
+      ctx.beginPath(); ctx.roundRect(-12 * s, -12 * s, 24 * s, 24 * s, 10 * s); ctx.fill();
+      ctx.fillStyle = "#f97316"; // orange flippers peeking out
+      ctx.beginPath(); ctx.ellipse(-13 * s, 0, 4.5 * s, 7 * s, 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(13 * s, 0, 4.5 * s, 7 * s, -0.4, 0, Math.PI * 2); ctx.fill();
+
+      // Cute orange scarf tail fluttering
+      ctx.fillStyle = "#fb923c";
+      ctx.beginPath(); ctx.roundRect(-6 * s, -13 * s, 12 * s, 5 * s, 2 * s); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(4 * s, -11 * s); ctx.lineTo(14 * s, (-6 + Math.sin(now * 0.02) * 3) * s); ctx.lineTo(10 * s, -2 * s); ctx.lineTo(2 * s, -9 * s); ctx.closePath(); ctx.fill();
+
+      // Yellow aviator helmet with blue center stripe (iconic cartoon rear-view)
+      const hr = 18 * s;
+      const hy = -28 * s;
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(-5 * s, hy - hr, 10 * s, hr * 2);
+      ctx.restore();
+      // Orange goggle strap around back of helmet
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-hr, hy + 4 * s, hr * 2, 5.5 * s);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.6 * s;
+      ctx.beginPath(); ctx.arc(0, hy, hr, 0, Math.PI * 2); ctx.stroke();
+
+      // Optional player avatar photo displayed as a crisp circular medallion on the helmet
+      const im = getAvatarImg(photo);
+      if (im && im.complete && im.naturalWidth > 0) {
+        const mr = 11.5 * s;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, hy - 2 * s, mr, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(im, -mr, hy - 2 * s - mr, mr * 2, mr * 2);
+        ctx.restore();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.2 * s;
+        ctx.beginPath(); ctx.arc(0, hy - 2 * s, mr, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Opponent mini nickname pill
+      if (!isMe && label) {
+        ctx.rotate(-lean);
+        ctx.font = `bold ${Math.round(11 * s)}px sans-serif`;
+        const tw = Math.max(28, ctx.measureText(label).width + 10);
+        ctx.fillStyle = "rgba(15,23,42,0.75)";
+        ctx.beginPath(); ctx.roundRect(-tw / 2, hy - hr - 19 * s, tw, 15 * s, 7 * s); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, hy - hr - 11.5 * s);
+      }
+
+      ctx.restore();
+    }
+
+    function renderCanvas(dt, now) {
       const cv = document.getElementById("sledCanvas");
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = cv.clientWidth, h = cv.clientHeight;
-      if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+      const w = cv.clientWidth || 360, h = cv.clientHeight || 640;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const ctx = cv.getContext("2d");
       ctx.save(); ctx.scale(dpr, dpr);
 
-      // Sky gradient
-      const sky = ctx.createLinearGradient(0,0,0,h*0.36);
-      sky.addColorStop(0,"#0c2240"); sky.addColorStop(1,"#38bdf8");
-      ctx.fillStyle=sky; ctx.fillRect(0,0,w,h*0.36);
+      const hy = h * 0.27;
 
-      // Snow horizon
-      const hy = h*0.32;
-      const snow = ctx.createLinearGradient(0,hy,0,h);
-      snow.addColorStop(0,"#e0f2fe"); snow.addColorStop(1,"#94a3b8");
-      ctx.fillStyle=snow; ctx.fillRect(0,hy,w,h-hy);
+      // 1. Bright Sunny Winter Sky Gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, hy);
+      sky.addColorStop(0, "#1d9bf0");
+      sky.addColorStop(0.6, "#67c5ff");
+      sky.addColorStop(1, "#e0f6ff");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy + 10);
 
-      // 2.5D Half-pipe track polygon
-      const topHalf = w * 0.08, botHalf = w * 0.56;
-      ctx.fillStyle = "#bae6fd";
+      // Fluffy white clouds
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
+      [[0.18, 0.11, 34], [0.84, 0.08, 40], [0.55, 0.16, 28]].forEach(([px, py, rad]) => {
+        const cx = w * px, cy = h * py;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.6, 0, Math.PI * 2);
+        ctx.arc(cx - rad * 0.55, cy + 5, rad * 0.45, 0, Math.PI * 2);
+        ctx.arc(cx + rad * 0.55, cy + 6, rad * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Distant white mountain range
+      ctx.fillStyle = "#f0f9ff";
       ctx.beginPath();
-      ctx.moveTo(w/2-topHalf, hy); ctx.lineTo(w/2+topHalf, hy);
-      ctx.lineTo(w/2+botHalf, h); ctx.lineTo(w/2-botHalf, h);
-      ctx.closePath(); ctx.fill();
+      ctx.moveTo(0, hy);
+      ctx.lineTo(w * 0.16, hy - 38); ctx.lineTo(w * 0.34, hy - 8);
+      ctx.lineTo(w * 0.54, hy - 48); ctx.lineTo(w * 0.72, hy - 12);
+      ctx.lineTo(w * 0.9, hy - 42); ctx.lineTo(w, hy - 16);
+      ctx.lineTo(w, hy); ctx.closePath(); ctx.fill();
 
-      // Speed lane lines
-      ctx.strokeStyle = "rgba(14,165,233,0.45)"; ctx.lineWidth = 3;
-      const linePhase = (state.dist % 40) / 40;
-      for (let i=0;i<10;i++) {
-        const p = Math.pow(((i + 1 - linePhase) / 10), 2.1);
-        const y = hy + p * (h - hy);
-        const hw = topHalf + p * (botHalf - topHalf);
-        ctx.beginPath(); ctx.moveTo(w/2-hw, y); ctx.lineTo(w/2+hw, y); ctx.stroke();
+      // Festive colorful pennant garland strung across distant horizon
+      ctx.strokeStyle = "rgba(148,163,184,0.6)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(w * 0.1, hy - 10); ctx.quadraticCurveTo(w * 0.5, hy + 12, w * 0.9, hy - 10); ctx.stroke();
+      const flagCols = ["#f472b6", "#facc15", "#38bdf8", "#4ade80", "#c084fc"];
+      for (let i = 0; i < 12; i++) {
+        const u = (i + 0.5) / 12;
+        const fx = w * (0.1 + u * 0.8);
+        const fy = (hy - 10) + 4 * u * (1 - u) * 22;
+        ctx.fillStyle = flagCols[i % flagCols.length];
+        ctx.beginPath(); ctx.moveTo(fx - 5, fy); ctx.lineTo(fx + 5, fy); ctx.lineTo(fx, fy + 10); ctx.closePath(); ctx.fill();
       }
 
-      // Project helper
-      function proj(relD, lx) {
-        if (relD < -10 || relD > 220) return null;
-        const p = Math.pow(1 - relD / 220, 2.2);
-        const y = hy + p * (h - hy - 20);
+      // Floating striped hot air balloon
+      drawHotAirBalloon(ctx, w * 0.56, hy - 72, Math.min(1.05, w / 360), now);
+
+      // 2. Bright Snow Ground & 3D Glossy Half-Pipe Slope
+      const snowBg = ctx.createLinearGradient(0, hy, 0, h);
+      snowBg.addColorStop(0, "#ffffff");
+      snowBg.addColorStop(1, "#e0f2fe");
+      ctx.fillStyle = snowBg; ctx.fillRect(0, hy, w, h - hy);
+
+      const topHalf = w * 0.11, botHalf = w * 0.62;
+      const trackGrad = ctx.createLinearGradient(0, hy, w, hy);
+      trackGrad.addColorStop(0, "#bae6fd");
+      trackGrad.addColorStop(0.18, "#e0f6ff");
+      trackGrad.addColorStop(0.5, "#f8fcff");
+      trackGrad.addColorStop(0.82, "#e0f6ff");
+      trackGrad.addColorStop(1, "#bae6fd");
+      ctx.fillStyle = trackGrad;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 - topHalf, hy); ctx.lineTo(w / 2 + topHalf, hy);
+      ctx.lineTo(w / 2 + botHalf, h); ctx.lineTo(w / 2 - botHalf, h);
+      ctx.closePath(); ctx.fill();
+
+      // Subtle glossy speed stripes rushing down the slope
+      ctx.strokeStyle = "rgba(125,211,252,0.42)"; ctx.lineWidth = 2.5;
+      const phase = (state.dist % 38) / 38;
+      for (let i = 0; i < 8; i++) {
+        const p = Math.pow((i + 1 - phase) / 8, 2.2);
+        const y = hy + p * (h - hy);
         const hw = topHalf + p * (botHalf - topHalf);
-        return { x: w/2 + lx * hw, y, s: 0.25 + p * 1.15 };
+        ctx.beginPath(); ctx.moveTo(w / 2 - hw * 0.9, y); ctx.lineTo(w / 2 + hw * 0.9, y); ctx.stroke();
+      }
+
+      // Projection helper
+      function proj(relD, lx) {
+        if (relD < -12 || relD > 220) return null;
+        const p = Math.pow(1 - relD / 220, 2.15);
+        const y = hy + p * (h - hy - 10);
+        const hw = topHalf + p * (botHalf - topHalf);
+        return { x: w / 2 + lx * hw, y, s: 0.25 + p * 1.15 };
+      }
+
+      // 3. Roadside Snow-Capped Pine Trees & Cozy Log Cabins (far to near)
+      for (let i = state.trees.length - 1; i >= 0; i--) {
+        const tr = state.trees[i];
+        const rel = tr.d - state.dist;
+        if (rel < -10 || rel > 220) continue;
+        const pt = proj(rel, tr.side * 1.24);
+        if (!pt) continue;
+        if (tr.kind === "cabin") drawCabin(ctx, pt.x, pt.y, pt.s * tr.scale * 0.9);
+        else drawPine(ctx, pt.x, pt.y, pt.s * tr.scale);
       }
 
       // Finish line banner
-      const fRel = GOAL_DIST - state.dist;
-      const fp = proj(fRel, 0);
+      const fp = proj(GOAL_DIST - state.dist, 0);
       if (fp) {
-        ctx.fillStyle="#ef4444"; ctx.fillRect(w/2 - fp.s*140, fp.y - fp.s*34, fp.s*280, fp.s*18);
-        ctx.fillStyle="#fff"; ctx.font=`bold ${Math.round(fp.s*12)}px sans-serif`; ctx.textAlign="center";
-        ctx.fillText("FINISH", w/2, fp.y - fp.s*21);
+        ctx.fillStyle = "#ef4444"; ctx.fillRect(w / 2 - fp.s * 145, fp.y - fp.s * 40, fp.s * 290, fp.s * 20);
+        ctx.fillStyle = "#fff"; ctx.font = `900 ${Math.round(fp.s * 13)}px sans-serif`; ctx.textAlign = "center";
+        ctx.fillText("FINISH!", w / 2, fp.y - fp.s * 26);
       }
 
-      // Draw course objects (far to near)
-      for (let i=state.objects.length-1;i>=0;i--) {
+      // 4. Coins, Star Boosters, Ramps & Colorful Toy Block Obstacles (far to near)
+      for (let i = state.objects.length - 1; i >= 0; i--) {
         const o = state.objects[i];
+        if (o.hit && (o.type === "coin" || o.type === "star")) continue;
         const pt = proj(o.d - state.dist, o.x);
         if (!pt) continue;
-        ctx.font = `${Math.round(32 * pt.s)}px sans-serif`;
-        ctx.textAlign = "center";
-        const emo = o.type==="ramp"?"🟨":o.type==="pad"?"⚡":o.type==="bus"?"🚌":o.type==="rock"?"🪨":"⛄";
-        ctx.fillText(emo, pt.x, pt.y);
+        if (o.type === "coin") drawCoin(ctx, pt.x, pt.y, pt.s, now);
+        else if (o.type === "star") drawStarBoost(ctx, pt.x, pt.y, pt.s, now);
+        else if (o.type === "ramp") {
+          ctx.fillStyle = "#facc15"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * pt.s;
+          ctx.beginPath(); ctx.roundRect(pt.x - 24 * pt.s, pt.y - 10 * pt.s, 48 * pt.s, 14 * pt.s, 4 * pt.s); ctx.fill(); ctx.stroke();
+        } else {
+          drawToyBlock(ctx, pt.x, pt.y, pt.s, o.cIdx || 0);
+        }
       }
 
-      // Draw opponent sleds
+      // 5. Opponent Sleds on the same 3D slope
       state.players.forEach((p, idx) => {
         if (p.id === myId) return;
         const pt = proj(p.dist - state.dist, p.x);
         if (!pt) return;
-        drawSled(ctx, pt.x, pt.y - (p.airZ||0)*12*pt.s, pt.s*0.9, COLORS[idx%COLORS.length], p.photo, p.name);
+        drawSled(ctx, pt.x, pt.y - (p.airZ || 0) * 14 * pt.s, pt.s * 0.9, COLORS[idx % COLORS.length], p.photo, p.name, false, now);
       });
 
-      // Draw MY sled at bottom center
-      const myIdx = Math.max(0, state.players.findIndex(p=>p.id===myId));
+      // 6. Player Sled at bottom center
+      const myIdx = Math.max(0, state.players.findIndex(p => p.id === myId));
       const myPt = proj(0, state.x);
       if (myPt) {
-        drawSled(ctx, myPt.x, h - 92 - state.airZ * 26, 1.15, COLORS[myIdx%COLORS.length], state.players[myIdx]?.photo || "", "나");
+        drawSled(ctx, myPt.x, h - 104 - state.airZ * 26, 1.18, COLORS[myIdx % COLORS.length], state.players[myIdx]?.photo || "", "", true, now);
       }
+
+      // 7. Falling white snowflakes
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      for (const f of state.snow) {
+        f.x += f.vx * dt; f.y += f.vy * dt;
+        if (f.y > 1.05) { f.y = -0.05; f.x = Math.random(); }
+        if (f.x < -0.05) f.x = 1.05; if (f.x > 1.05) f.x = -0.05;
+        ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 8. Burst particles (coins, stars, snow puffs)
+      state.particles = state.particles.filter((pt) => {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += pt.grav * dt; pt.life -= dt;
+        if (pt.life <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.col;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        return true;
+      });
+
       ctx.restore();
     }
 
-    function drawSled(ctx, x, y, s, color, photo, label) {
-      // Shadow
-      ctx.fillStyle = "rgba(2,6,23,0.28)";
-      ctx.beginPath(); ctx.ellipse(x, y + 18*s, 22*s, 7*s, 0, 0, Math.PI*2); ctx.fill();
-      // Tube
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.ellipse(x, y + 8*s, 22*s, 11*s, 0, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2*s; ctx.stroke();
-      // Avatar circle or penguin
-      const r = 15 * s;
-      const im = getAvatarImg(photo);
-      if (im && im.complete && im.naturalWidth > 0) {
-        ctx.save(); ctx.beginPath(); ctx.arc(x, y - 10*s, r, 0, Math.PI*2); ctx.clip();
-        ctx.drawImage(im, x - r, y - 10*s - r, r*2, r*2); ctx.restore();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2*s; ctx.beginPath(); ctx.arc(x, y - 10*s, r, 0, Math.PI*2); ctx.stroke();
-      } else {
-        ctx.font = `${Math.round(28*s)}px sans-serif`; ctx.textAlign="center";
-        ctx.fillText("🐧", x, y);
-      }
-      ctx.fillStyle="#0f172a"; ctx.font=`bold ${Math.round(11*s)}px sans-serif`; ctx.textAlign="center";
-      ctx.fillText(label, x, y - 30*s);
-    }
-
     function checkAllFinished() {
-      if (state.players.length > 0 && state.players.every(p=>p.dist>=GOAL_DIST)) {
-        if(state.rafId){cancelAnimationFrame(state.rafId); state.rafId=null;}
-        if(state.syncTimer){clearInterval(state.syncTimer); state.syncTimer=null;}
-        const sorted=[...state.players].sort((a,b)=>(a.finishTime||9e9)-(b.finishTime||9e9));
-        document.getElementById("podiumList").innerHTML = sorted.map((p,i)=>`
-          <div class="rank-row${i===0?" first":""}">
-            <span style="display:inline-flex;align-items:center;gap:6px;">${i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+"위"} ${p.photo?`<img class="ph-avatar-circle" src="${p.photo}" style="width:22px;height:22px;" alt=""/>`:"🐧"} ${p.name}</span>
-            <span>${p.finishTime?(p.finishTime/1000).toFixed(2)+"초":"완주"}</span>
+      if (state.players.length > 0 && state.players.every(p => p.dist >= GOAL_DIST)) {
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+        if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+        const sorted = [...state.players].sort((a, b) => (a.finishTime || 9e9) - (b.finishTime || 9e9) || (b.score || 0) - (a.score || 0));
+        document.getElementById("podiumList").innerHTML = sorted.map((p, i) => `
+          <div class="rank-row${i === 0 ? " first" : ""}">
+            <span style="display:inline-flex;align-items:center;gap:6px;">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "위"} ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:24px;height:24px;" alt=""/>` : "🐧"} ${p.name}</span>
+            <span>${p.finishTime ? (p.finishTime / 1000).toFixed(2) + "초" : "완주"} · ${p.score || 0}점</span>
           </div>`).join("");
         document.getElementById("podiumTitle").textContent = `${sorted[0].name} 1등 우승!`;
-        document.getElementById("btnRestartMatch").style.display = state.isHost?"block":"none";
+        document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
         document.getElementById("resultOverlay").classList.add("show");
       }
     }
+
     function returnToLobbyLocal() {
-      if(state.rafId){cancelAnimationFrame(state.rafId); state.rafId=null;}
-      if(state.syncTimer){clearInterval(state.syncTimer); state.syncTimer=null;}
-      state.running=false;
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+      if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+      state.running = false;
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
       document.getElementById("viewSetup").classList.add("active");
@@ -644,102 +1167,34 @@
     if (window.PartyHubAvatar) {
       window.PartyHubAvatar.mountButton(document.getElementById("btnSledAvatar"));
       window.addEventListener("partyhub-avatar-changed", (ev) => {
-        const ph=ev.detail||""; const me=state.players.find(p=>p.id===myId); if(me){me.photo=ph; renderLobbyMembers();}
-        if(channel&&state.approved) send("avatar_update",{playerId:myId,photo:ph});
+        const ph = ev.detail || ""; const me = state.players.find(p => p.id === myId); if (me) { me.photo = ph; renderLobbyMembers(); }
+        if (channel && state.approved) send("avatar_update", { playerId: myId, photo: ph });
       });
     }
     document.getElementById("btnReqGyro").addEventListener("click", requestGyro);
     document.getElementById("btnZeroGyro").addEventListener("click", zeroGyro);
     document.getElementById("btnInGameZero").addEventListener("click", zeroGyro);
-    document.getElementById("tabCreate").addEventListener("click",()=>{document.getElementById("tabCreate").classList.add("active");document.getElementById("tabJoin").classList.remove("active");document.getElementById("createPanel").style.display="";document.getElementById("joinPanel").style.display="none";});
-    document.getElementById("tabJoin").addEventListener("click",()=>{document.getElementById("tabJoin").classList.add("active");document.getElementById("tabCreate").classList.remove("active");document.getElementById("createPanel").style.display="none";document.getElementById("joinPanel").style.display="";});
-    document.getElementById("btnCreateRoom").addEventListener("click",()=>connectOnline(String(Math.floor(1000+Math.random()*9000)),true,document.getElementById("inpNickname").value.trim()||"방장"));
-    document.getElementById("btnJoinRoom").addEventListener("click",()=>{const c=document.getElementById("inpJoinCode").value.trim(); if(!/^\d{4}$/.test(c)){toast("4자리 숫자 방 코드 입력");return;} connectOnline(c,false,document.getElementById("inpNickname").value.trim()||"참가자");});
-    document.getElementById("chkAutoApprove").addEventListener("change",(e)=>{state.autoApprove=!!e.target.checked; if(state.autoApprove&&state.isHost) [...state.pending].forEach(r=>approveJoiner(r,true));});
-    document.getElementById("btnStartGame").addEventListener("click",()=>{if(state.isHost) hostStartRace();});
-    document.getElementById("btnRestartMatch").addEventListener("click",()=>{if(state.isHost) hostStartRace();});
-    document.getElementById("btnBackToLobby").addEventListener("click",()=>{if(state.isHost) send("back_lobby",{}); returnToLobbyLocal();});
-    document.getElementById("btnExitLobby").addEventListener("click",()=>{if(state.isHost) send("back_lobby",{}); returnToLobbyLocal();});
+    document.getElementById("tabCreate").addEventListener("click", () => { document.getElementById("tabCreate").classList.add("active"); document.getElementById("tabJoin").classList.remove("active"); document.getElementById("createPanel").style.display = ""; document.getElementById("joinPanel").style.display = "none"; });
+    document.getElementById("tabJoin").addEventListener("click", () => { document.getElementById("tabJoin").classList.add("active"); document.getElementById("tabCreate").classList.remove("active"); document.getElementById("createPanel").style.display = "none"; document.getElementById("joinPanel").style.display = ""; });
+    document.getElementById("btnCreateRoom").addEventListener("click", () => connectOnline(String(Math.floor(1000 + Math.random() * 9000)), true, document.getElementById("inpNickname").value.trim() || "방장"));
+    document.getElementById("btnJoinRoom").addEventListener("click", () => { const c = document.getElementById("inpJoinCode").value.trim(); if (!/^\d{4}$/.test(c)) { toast("4자리 숫자 방 코드 입력"); return; } connectOnline(c, false, document.getElementById("inpNickname").value.trim() || "참가자"); });
+    document.getElementById("chkAutoApprove").addEventListener("change", (e) => { state.autoApprove = !!e.target.checked; if (state.autoApprove && state.isHost) [...state.pending].forEach(r => approveJoiner(r, true)); });
+    document.getElementById("btnStartGame").addEventListener("click", () => { if (state.isHost) hostStartRace(); });
+    document.getElementById("btnRestartMatch").addEventListener("click", () => { if (state.isHost) hostStartRace(); });
+    document.getElementById("btnBackToLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
+    document.getElementById("btnExitLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
 
     // Hub Gate Logout & check_status
-    function hubForceLogout(msg){ localStorage.removeItem("partyHubApproved"); try{toast(msg);alert(msg);}catch(_){} window.location.replace("./index.html"); }
-    function attachGateLogoutWatcher(){
-      if(!hubPlayerId) return; if(!window.supabase||!window.supabase.createClient){setTimeout(attachGateLogoutWatcher,600);return;}
-      try{ const gc=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); const ch=gc.channel("hub-room-GATE",{config:{broadcast:{self:false}}}); ch.on("broadcast",{event:"force_logout"},({payload})=>{if(payload&&payload.playerId===hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다.");}); ch.subscribe(); }catch(_){}
+    function hubForceLogout(msg) { localStorage.removeItem("partyHubApproved"); try { toast(msg); alert(msg); } catch (_) {} window.location.replace("./index.html"); }
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return; if (!window.supabase || !window.supabase.createClient) { setTimeout(attachGateLogoutWatcher, 600); return; }
+      try { const gc = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); const ch = gc.channel("hub-room-GATE", { config: { broadcast: { self: false } } }); ch.on("broadcast", { event: "force_logout" }, ({ payload }) => { if (payload && payload.playerId === hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다."); }); ch.subscribe(); } catch (_) {}
     }
-    async function checkHubStatusOnLoad(){
-      if(localStorage.getItem("partyHubApproved")!=="true"||!hubPlayerId) return;
-      try{ const r=await fetch(HUB_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"check_status",playerId:hubPlayerId})}); if(!r.ok) return; const d=await r.json(); if(d&&(d.status==="revoked"||d.status==="rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다."); }catch(_){}
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try { const r = await fetch(HUB_API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_status", playerId: hubPlayerId }) }); if (!r.ok) return; const d = await r.json(); if (d && (d.status === "revoked" || d.status === "rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다."); } catch (_) {}
     }
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
-  })();
-  </script>
-
-  <canvas id="sledFxCanvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:120;"></canvas>
-  <script>
-  (() => {
-    const c = document.getElementById("sledFxCanvas");
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    let W = 0, H = 0, flakes = [], sparks = [];
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth; H = window.innerHeight;
-      c.width = W * dpr; c.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (!flakes.length) {
-        for (let i = 0; i < 42; i++) {
-          flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1.5 + Math.random() * 2.8, vy: 1.2 + Math.random() * 2.4, vx: (Math.random() - 0.5) * 0.8 });
-        }
-      }
-    }
-    window.addEventListener("resize", resize); resize();
-    const resEl = document.getElementById("resultOverlay");
-    if (resEl && window.MutationObserver) {
-      let shown = false;
-      new MutationObserver(() => {
-        const nowShow = resEl.classList.contains("show");
-        if (nowShow && !shown) {
-          const cols = ["#38bdf8", "#fde047", "#ffffff", "#f472b6", "#34d399"];
-          for (let i = 0; i < 40; i++) {
-            sparks.push({ x: W * 0.5 + (Math.random() - 0.5) * W * 0.6, y: H * 0.16, vx: (Math.random() - 0.5) * 180, vy: -70 + Math.random() * 80, r: 4 + Math.random() * 3, life: 2.2, maxLife: 2.2, col: cols[i % cols.length] });
-          }
-        }
-        shown = nowShow;
-      }).observe(resEl, { attributes: true, attributeFilter: ["class"] });
-    }
-    let last = performance.now();
-    function tick(now) {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      ctx.clearRect(0, 0, W, H);
-      // Drifting snow flakes
-      ctx.fillStyle = "rgba(255,255,255,0.68)";
-      for (const f of flakes) {
-        f.x += f.vx; f.y += f.vy;
-        if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
-        if (f.x < -6) f.x = W + 6; if (f.x > W + 6) f.x = -6;
-        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
-      }
-      // Subtle high-speed edge wind lines during active play
-      const playOn = document.getElementById("viewPlay") && document.getElementById("viewPlay").classList.contains("active");
-      if (playOn) {
-        ctx.strokeStyle = "rgba(186,230,253,0.28)"; ctx.lineWidth = 1.6;
-        for (let i = 0; i < 6; i++) {
-          const sx = i % 2 === 0 ? 12 + (i * 11) % 36 : W - 12 - (i * 11) % 36;
-          const sy = ((now * 0.65 + i * 130) % (H + 60)) - 30;
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + 28); ctx.stroke();
-        }
-      }
-      sparks = sparks.filter((sp) => {
-        sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 200 * dt; sp.life -= dt;
-        if (sp.life <= 0) return false;
-        ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
-        ctx.fillStyle = sp.col; ctx.fillRect(sp.x, sp.y, sp.r * 1.4, sp.r);
-        ctx.globalAlpha = 1; return true;
-      });
-      requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
   })();
   </script>
 </body>

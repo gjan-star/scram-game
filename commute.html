@@ -828,7 +828,7 @@
       const myRank = sorted.findIndex((p) => p.id === myId) + 1;
       document.getElementById("hudRank").textContent = `${myRank}위`;
 
-      drawCommuteScene(dt, t);
+      try { drawCommuteScene(dt, t); } catch (err) { console.error("commute render error:", err); }
       state.rafId = requestAnimationFrame(raceLoop);
     }
 
@@ -936,6 +936,21 @@
       cCanvas.width = Math.round(cW * dpr);
       cCanvas.height = Math.round(cH * dpr);
       cCtx = cCanvas.getContext("2d");
+      if (cCtx && typeof cCtx.roundRect !== "function") {
+        cCtx.roundRect = function(x, y, w, h, r) {
+          const rad = Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+          this.moveTo(x + rad, y);
+          this.lineTo(x + w - rad, y);
+          this.arc(x + w - rad, y + rad, rad, -Math.PI / 2, 0);
+          this.lineTo(x + w, y + h - rad);
+          this.arc(x + w - rad, y + h - rad, rad, 0, Math.PI / 2);
+          this.lineTo(x + rad, y + h);
+          this.arc(x + rad, y + h - rad, rad, Math.PI / 2, Math.PI);
+          this.lineTo(x, y + rad);
+          this.arc(x + rad, y + rad, rad, Math.PI, Math.PI * 1.5);
+          this.closePath();
+        };
+      }
       cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener("resize", () => { if (state.running) resizeCommuteCanvas(); });
@@ -955,7 +970,7 @@
       if (img) {
         ctx.save();
         ctx.clip();
-        ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+        try { ctx.drawImage(img, x - r, y - r, r * 2, r * 2); } catch (_) { ctx.fillStyle = teamColor || '#38bdf8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
         ctx.restore();
       } else {
         ctx.fillStyle = teamColor || "#38bdf8";
@@ -1251,10 +1266,10 @@
         }
         // Tree
         cCtx.fillStyle = "#78350f"; cCtx.fillRect(x + 106, roadY - 40, 6, 20);
-        cCtx.fillStyle = "#15803d"; cCtx.beginPath(); ctx.arc(x + 109, roadY - 48, 16, 0, Math.PI * 2); ctx.fill();
+        cCtx.fillStyle = "#15803d"; cCtx.beginPath(); cCtx.arc(x + 109, roadY - 48, 16, 0, Math.PI * 2); cCtx.fill();
         // Streetlamp
         cCtx.fillStyle = "#475569"; cCtx.fillRect(x + 140, roadY - 72, 4, 52);
-        cCtx.fillStyle = "#fef08a"; cCtx.beginPath(); ctx.arc(x + 142, roadY - 72, 5, 0, Math.PI * 2); ctx.fill();
+        cCtx.fillStyle = "#fef08a"; cCtx.beginPath(); cCtx.arc(x + 142, roadY - 72, 5, 0, Math.PI * 2); cCtx.fill();
       }
 
       // 4. Sidewalk & Foreground Asphalt Road (1.0x parallax)
@@ -1306,7 +1321,8 @@
       }
 
       // Depth-sorted runners (all players visible in the same world!)
-      const ordered = [...state.players].sort((a, b) => (a.id === myId ? 1 : b.id === myId ? -1 : 0));
+      const safePlayers = state.players.length ? state.players : [{ id: myId, name: state.nickname || "나", avatar: "🏃", photo: (window.PartyHubAvatar && window.PartyHubAvatar.get()) || "", dist: state.myDist, status: state.myStatus, statusKind: state.myStatusKind }];
+      const ordered = [...safePlayers].sort((a, b) => (a.id === myId ? 1 : b.id === myId ? -1 : 0));
       ordered.forEach((p, idx) => {
         const isMe = p.id === myId;
         const rawX = myScreenX + ((p.dist || 0) - state.cameraDist) * pxPerM;
