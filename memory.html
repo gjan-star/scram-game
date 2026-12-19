@@ -3,20 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>ECHO MEMORY · 순서 기억 테이블 게임</title>
+  <title>ECHO MEMORY · 1인 1타일 서바이벌 기억 게임</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #070b14;
       --panel: #111827;
-      --panel-2: #0f172a;
       --line: rgba(148, 163, 184, 0.22);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --good: #22c55e;
-      --warn: #f59e0b;
-      --bad: #ef4444;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -28,11 +24,9 @@
     }
     button, input { font-family: inherit; }
 
-    /* Views */
     .view { display: none; width: 100%; height: 100%; }
     .view.active { display: flex; flex-direction: column; }
 
-    /* Top Header (Setup) */
     .top-bar {
       display: flex; align-items: center; justify-content: space-between;
       padding: 12px 14px;
@@ -48,7 +42,6 @@
       background: rgba(30, 41, 59, 0.85);
       border: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 8px; }
     .brand h1 {
       margin: 0; font-size: 17px; font-weight: 900; letter-spacing: 0.4px;
       background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6);
@@ -66,7 +59,6 @@
     .rt-dot.mid { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
     .rt-dot.err { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
 
-    /* Setup Scroll Area */
     .setup-scroll {
       flex: 1; overflow-y: auto; padding: 14px 14px 28px;
       width: 100%; max-width: 520px; margin: 0 auto;
@@ -117,23 +109,38 @@
       box-shadow: 0 12px 28px rgba(139, 92, 246, 0.35);
       touch-action: manipulation; position: relative; z-index: 5;
     }
-    .btn-primary:disabled {
-      opacity: 0.55; cursor: not-allowed; box-shadow: none;
-    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
     .btn-ghost {
-      padding: 6px 10px; border-radius: 9px;
-      border: 1px solid var(--line); background: rgba(30, 41, 59, 0.7);
-      color: #cbd5e1; font-size: 12px; font-weight: 800; cursor: pointer;
+      padding: 5px 9px; border-radius: 9px;
+      border: 1px solid var(--line); background: rgba(30, 41, 59, 0.78);
+      color: #cbd5e1; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+
+    /* 1-Player 1-Tile Selector (12 unique options) */
+    .combo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .combo-btn {
+      padding: 9px 4px; border-radius: 13px; border: 2px solid transparent;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      color: #fff; font-size: 11px; font-weight: 900; cursor: pointer;
+      position: relative; opacity: 0.84; transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .combo-btn * { pointer-events: none; }
+    .combo-btn.selected {
+      opacity: 1; border-color: #fff; transform: scale(1.03);
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.45), 0 8px 18px rgba(0,0,0,0.4);
+    }
+    .combo-btn.taken { opacity: 0.35; }
+    .taken-tag {
+      position: absolute; top: 3px; right: 4px;
+      font-size: 9px; font-weight: 900; background: rgba(0,0,0,0.62);
+      padding: 1px 4px; border-radius: 4px;
     }
 
     .room-box {
       margin-top: 12px; padding: 12px; border-radius: 14px;
       background: rgba(2, 6, 23, 0.58); border: 1px solid var(--line);
     }
-    .room-code-big {
-      font-size: 28px; font-weight: 900; letter-spacing: 6px;
-      color: #38bdf8; line-height: 1.1;
-    }
+    .room-code-big { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #38bdf8; line-height: 1.1; }
     .auto-approve-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       margin-top: 10px; padding: 8px 10px; border-radius: 10px;
@@ -152,153 +159,188 @@
       background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);
       font-size: 13px; font-weight: 700;
     }
-    .pair-badges { display: inline-flex; align-items: center; gap: 4px; }
+    .id-badge {
+      width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1.5px solid rgba(255,255,255,0.45);
+    }
     .mini-swatch {
-      width: 22px; height: 22px; border-radius: 7px;
+      width: 18px; height: 18px; border-radius: 6px;
       display: inline-flex; align-items: center; justify-content: center;
       border: 1px solid rgba(255,255,255,0.35);
     }
-    .mini-act {
-      padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 800; cursor: pointer;
-    }
+    .mini-act { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .mini-act.ok { background: #22c55e; color: #052e16; }
     .mini-act.no { background: #ef4444; color: #fff; }
 
-    .guide-list {
-      margin: 0; padding-left: 18px;
-      font-size: 12.5px; color: #cbd5e1; line-height: 1.65;
-    }
+    .guide-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #cbd5e1; line-height: 1.65; }
     .guide-list li { margin-bottom: 4px; }
-    .best-badge {
-      font-size: 11.5px; font-weight: 900; color: #fde047;
-      padding: 3px 8px; border-radius: 999px;
-      background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.35);
-    }
 
-    /* PLAY VIEW: Exact MESCLA 2 giant half-tiles */
+    /* PLAY VIEW: Single Full-Screen Tile per Phone */
     .play-hud {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px 10px;
-      background: rgba(2, 6, 23, 0.92);
+      padding: 7px 10px;
+      background: rgba(2, 6, 23, 0.94);
       border-bottom: 1px solid var(--line);
       flex-shrink: 0;
     }
     .hud-chip {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 5px 9px; border-radius: 999px;
-      background: rgba(30, 41, 59, 0.88);
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
       border: 1px solid var(--line);
-      font-size: 12px; font-weight: 900; white-space: nowrap;
+      font-size: 11.5px; font-weight: 900; white-space: nowrap;
     }
-    .hud-chip.watch { border-color: #f59e0b; color: #fde68a; background: rgba(245,158,11,0.16); }
-    .hud-chip.play { border-color: #22c55e; color: #bbf7d0; background: rgba(34,197,94,0.16); }
-    .hud-chip.fail { border-color: #ef4444; color: #fecaca; background: rgba(239,68,68,0.18); }
+    .hud-chip.call { border-color: #a78bfa; color: #ddd6fe; background: rgba(139,92,246,0.22); }
+    .hud-chip.watch { border-color: #f59e0b; color: #fde68a; background: rgba(245,158,11,0.18); }
+    .hud-chip.play { border-color: #22c55e; color: #bbf7d0; background: rgba(34,197,94,0.18); }
+    .hud-chip.fail { border-color: #ef4444; color: #fecaca; background: rgba(239,68,68,0.22); }
+    .hud-chip.out { border-color: #64748b; color: #cbd5e1; background: rgba(100,116,139,0.28); }
+
+    /* Turn Order Strip */
+    .order-strip {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px; overflow-x: auto;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .order-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 8px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      font-size: 11.5px; font-weight: 800; color: #e2e8f0;
+      white-space: nowrap; flex-shrink: 0;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .order-chip.active {
+      border-color: #fde047; color: #fef9c3;
+      background: rgba(250, 204, 21, 0.18);
+      transform: scale(1.04);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+    }
+    .order-chip.out {
+      opacity: 0.42; text-decoration: line-through;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
 
     .status-strip {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 6px 12px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.82);
       border-bottom: 1px solid var(--line);
       font-size: 12.5px; font-weight: 800; color: #e2e8f0;
       flex-shrink: 0;
     }
-    .step-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
-    .s-dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: rgba(148, 163, 184, 0.3);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
+    .step-dots { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 50%; }
+    .s-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(148, 163, 184, 0.3); }
     .s-dot.done { background: #22c55e; }
     .s-dot.cur { background: #facc15; transform: scale(1.25); box-shadow: 0 0 8px #facc15; }
 
+    /* Single Giant Tile Filling Screen */
     .board-wrap {
-      flex: 1; padding: 10px; display: flex; min-height: 0;
-      position: relative;
+      flex: 1; padding: 12px; display: flex; min-height: 0; position: relative;
     }
-    .big-phone-board {
-      flex: 1; display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr;
-      gap: 10px; width: 100%; height: 100%;
-    }
-    @media (orientation: landscape) {
-      .big-phone-board {
-        grid-template-columns: 1fr 1fr; grid-template-rows: 1fr;
-      }
-    }
-    .half-tile {
+    .single-tile {
       position: relative; width: 100%; height: 100%;
-      border: 3px solid rgba(255, 255, 255, 0.2);
-      border-radius: 26px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      border: 4px solid rgba(255, 255, 255, 0.22); border-radius: 32px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
       color: #fff; cursor: pointer; user-select: none; touch-action: manipulation;
       transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-      filter: brightness(0.72) saturate(0.88);
+      filter: brightness(0.74) saturate(0.9);
       overflow: hidden;
     }
-    .half-tile.watch-dim {
-      filter: brightness(0.46) saturate(0.7);
-    }
-    .half-tile.lit {
-      filter: brightness(1.32) saturate(1.25);
-      border-color: #ffffff;
-      transform: scale(0.985);
-      box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.8), 0 0 42px rgba(255, 255, 255, 0.9), inset 0 0 36px rgba(255, 255, 255, 0.55);
+    .single-tile.watch-dim { filter: brightness(0.45) saturate(0.72); }
+    .single-tile.lit {
+      filter: brightness(1.36) saturate(1.28);
+      border-color: #ffffff; transform: scale(0.985);
+      box-shadow: 0 0 0 6px rgba(255,255,255,0.88), 0 0 54px rgba(255,255,255,0.95), inset 0 0 48px rgba(255,255,255,0.58);
       z-index: 3;
     }
-    .half-tile.playable:active {
-      transform: scale(0.96);
-    }
-    .half-tile.wrong-flash {
+    .single-tile.playable:active { transform: scale(0.965); }
+    .single-tile.wrong-flash {
       animation: wrongShake 0.35s ease;
-      box-shadow: 0 0 0 5px #ef4444, inset 0 0 50px rgba(239, 68, 68, 0.85);
+      box-shadow: 0 0 0 6px #ef4444, inset 0 0 65px rgba(239, 68, 68, 0.9);
     }
     @keyframes wrongShake {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-8px); }
-      40% { transform: translateX(8px); }
+      20% { transform: translateX(-9px); }
+      40% { transform: translateX(9px); }
       60% { transform: translateX(-6px); }
       80% { transform: translateX(6px); }
     }
-    .g-ico { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35)); pointer-events: none; }
-    .g-lbl { font-size: 26px; font-weight: 900; letter-spacing: 0.4px; text-shadow: 0 3px 12px rgba(0,0,0,0.45); pointer-events: none; }
+    .g-ico { filter: drop-shadow(0 10px 22px rgba(0,0,0,0.38)); pointer-events: none; }
+    .g-lbl { font-size: 38px; font-weight: 900; letter-spacing: 0.5px; text-shadow: 0 4px 16px rgba(0,0,0,0.45); pointer-events: none; }
     .g-sub {
-      font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 999px;
-      background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255,255,255,0.28);
+      font-size: 15px; font-weight: 800; padding: 6px 16px; border-radius: 999px;
+      background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.3);
       pointer-events: none;
     }
     .watch-step-badge {
-      position: absolute; top: 14px; right: 14px;
-      min-width: 34px; height: 34px; padding: 0 9px; border-radius: 999px;
-      background: rgba(0, 0, 0, 0.58); border: 2px solid #fff;
-      font-size: 15px; font-weight: 900; display: none;
+      position: absolute; top: 20px; right: 20px;
+      min-width: 44px; height: 44px; padding: 0 12px; border-radius: 999px;
+      background: rgba(0,0,0,0.62); border: 2.5px solid #fff;
+      font-size: 20px; font-weight: 900; display: none;
       align-items: center; justify-content: center; pointer-events: none;
     }
-    .half-tile.lit .watch-step-badge { display: flex; }
+    .single-tile.lit .watch-step-badge { display: flex; }
 
-    /* Overlay (Game Over / Round Fail) */
+    /* CALL Spotlight Banner */
+    .call-banner {
+      position: absolute; inset: 16px; z-index: 40;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; border-radius: 30px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 2.5px solid rgba(250, 204, 21, 0.78);
+      backdrop-filter: blur(10px);
+      text-align: center; padding: 24px;
+      pointer-events: none;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .call-banner.show { display: flex; }
+    .call-icon-lg {
+      width: 112px; height: 112px; border-radius: 30px;
+      display: flex; align-items: center; justify-content: center;
+      border: 3.5px solid #fff;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.5);
+    }
+    .call-tag {
+      font-size: 13px; font-weight: 900; color: #fde047;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.16); border: 1px solid rgba(250, 204, 21, 0.45);
+    }
+    .call-name { font-size: 28px; font-weight: 900; color: #fff; }
+    .call-meta { font-size: 14px; font-weight: 800; color: #cbd5e1; }
+
+    /* Winner Overlay */
     .overlay {
       position: fixed; inset: 0; z-index: 200;
       display: none; align-items: center; justify-content: center;
-      padding: 20px; background: rgba(2, 6, 23, 0.84); backdrop-filter: blur(8px);
+      padding: 20px; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(8px);
     }
     .overlay.show { display: flex; }
     .overlay-card {
       width: 100%; max-width: 360px;
-      background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 22px; padding: 20px; text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      background: #0f172a; border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 24px; padding: 22px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
-    .overlay-card h2 { margin: 0 0 8px; font-size: 22px; font-weight: 900; }
-    .stat-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 16px;
+    .win-badge {
+      width: 92px; height: 92px; border-radius: 26px; margin: 0 auto 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 3px solid #fde047;
+      box-shadow: 0 0 32px rgba(250, 204, 21, 0.45);
     }
+    .overlay-card h2 { margin: 0 0 6px; font-size: 24px; font-weight: 900; color: #fef08a; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 16px; }
     .stat-box {
       padding: 12px; border-radius: 14px;
-      background: rgba(30, 41, 59, 0.8); border: 1px solid var(--line);
+      background: rgba(30, 41, 59, 0.82); border: 1px solid var(--line);
     }
-    .stat-num { font-size: 24px; font-weight: 900; color: #38bdf8; }
+    .stat-num { font-size: 22px; font-weight: 900; color: #38bdf8; }
     .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
 
-    /* Toast */
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 16px);
       z-index: 260; opacity: 0; pointer-events: none;
@@ -306,22 +348,18 @@
       background: rgba(15, 23, 42, 0.96); color: #f8fafc;
       border: 1px solid rgba(56, 189, 248, 0.5);
       font-size: 13px; font-weight: 800; transition: all 0.2s ease;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
-      white-space: nowrap;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45); white-space: nowrap;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    /* Floating Pop */
     .floating-pop {
       position: fixed; z-index: 220; pointer-events: none;
-      font-size: 22px; font-weight: 900;
-      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
-      transform: translate(-50%, -50%);
-      animation: popUp 0.62s ease-out forwards;
+      font-size: 28px; font-weight: 900; text-shadow: 0 4px 12px rgba(0,0,0,0.65);
+      transform: translate(-50%, -50%); animation: popUp 0.62s ease-out forwards;
     }
     @keyframes popUp {
       0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
-      100% { opacity: 0; transform: translate(-50%, -135%) scale(1.25); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
   </style>
 </head>
@@ -330,18 +368,13 @@
   <section class="view active" id="viewSetup">
     <header class="top-bar">
       <a class="back-link" href="./index.html">← 게임 선택</a>
-      <div class="brand">
-        <h1>ECHO MEMORY</h1>
-      </div>
+      <div class="brand"><h1>ECHO MEMORY</h1></div>
       <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
     </header>
 
     <div class="setup-scroll">
       <div class="card">
-        <div class="card-title">
-          <span>🌐 멀티플레이 방 연결</span>
-          <span class="best-badge" id="lobbyBestBadge">최고 R0</span>
-        </div>
+        <div class="card-title"><span>🌐 멀티플레이 방 연결</span></div>
 
         <div class="tabs">
           <button type="button" class="tab-btn active" id="tabCreate">방 만들기 (방장)</button>
@@ -386,71 +419,86 @@
             <div class="member-list" id="pendingList"></div>
           </div>
 
-          <div style="font-size:11px;color:var(--muted);margin-top:10px;">참가자 &amp; 내 폰 타일 2개</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;">진행 순서 &amp; 참가자 타일 (1인 1타일 · 최대 12명 비중복)</div>
           <div class="member-list" id="memberList"></div>
         </div>
+      </div>
+
+      <!-- 1-Player 1-Tile Selector -->
+      <div class="card">
+        <div class="card-title">
+          <span>🎨 내 타일 1개 선택 (내 폰 화면 전체 표시)</span>
+          <span id="mySelectedLabel" style="font-size:11.5px;color:#fde047;">사과</span>
+        </div>
+        <div class="combo-grid" id="comboGrid"></div>
       </div>
 
       <button type="button" class="btn-primary" id="btnStartGame">🎮 방을 만들거나 참가 후 시작</button>
 
       <div class="card" style="margin-top:12px;">
-        <div class="card-title">
-          <span>📖 순서 기억(에코) 규칙 안내</span>
-        </div>
+        <div class="card-title"><span>📖 1인 1타일 서바이벌 규칙</span></div>
         <ul class="guide-list">
-          <li><strong>멀티플레이 전용</strong>: 모든 참여 폰을 테이블 위에 펼쳐 놓고 <strong>하나의 기억판</strong>으로 함께 플레이합니다. (싱글/AI 없음)</li>
-          <li><strong>폰당 2개 대형 타일</strong>: 각 폰은 서로 다른 2개의 고유 색·아이콘 타일(상/하 또는 좌/우)을 가집니다.</li>
-          <li><strong>시연 단계 (WATCH)</strong>: 매 라운드마다 전체 참여 폰의 타일 중 1개가 순서에 추가됩니다. 모든 폰이 순서대로 번쩍이는 타일과 <strong>단계 번호</strong>를 기억하세요!</li>
-          <li><strong>입력 단계 (PLAY)</strong>: 기억한 순서대로 테이블 위의 실제 폰 타일을 직접 터치하세요. 정답이면 즉시 다음 단계로, 오답이면 팀 목숨이 1개 줄어듭니다.</li>
-          <li><strong>가속 &amp; 목숨</strong>: 라운드가 올라갈수록 시연 속도가 점점 빨라집니다. 팀 목숨 3개를 모두 잃기 전까지 <strong>최고 라운드</strong>에 도전하세요!</li>
+          <li><strong>1인 1타일 · 한 화면 1타일</strong>: 로비에서 고른 <strong>딱 1가지 색상·아이콘</strong>이 내 폰 화면 전체에 꽉 차게 표시됩니다. (최대 12명 비중복, 싱글/AI 없음)</li>
+          <li><strong>차례 공개 &amp; 준비</strong>: 매 턴 시작 전 다음 차례 사용자의 <strong>타일·닉네임</strong>을 크게 보여주고 준비시킵니다.</li>
+          <li><strong>매 턴 완전 새 랜덤 시퀀스</strong>: 이전 턴 시퀀스를 누적하거나 재사용하지 않고, <strong>사용자마다 완전히 독립된 새 랜덤 시퀀스</strong>를 뽑아 시연합니다. 턴이 길어질수록 길이와 속도가 올라갑니다.</li>
+          <li><strong>지목 → 시연 → 플레이</strong>: 시연이 끝나면 지목된 사용자가 테이블 위 폰들의 타일을 순서대로 터치합니다.</li>
+          <li><strong>실패 시 탈락</strong>: 오답을 누르면 해당 차례 플레이어가 탈락합니다. 탈락한 폰도 계속 테이블의 타일 1개로 유지되며, <strong>최후의 1명</strong>이 우승합니다!</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <!-- PLAY VIEW (2 Giant Half-Tiles per Phone) -->
+  <!-- PLAY VIEW (Single Giant Tile Filling Screen) -->
   <section class="view" id="viewPlay">
     <div class="play-hud">
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span class="hud-chip" id="hudRound">R1</span>
-        <span class="hud-chip watch" id="hudPhase">👀 시연 중</span>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span class="hud-chip" id="hudMyId">ID</span>
+        <span class="hud-chip" id="hudTurn">T1</span>
+        <span class="hud-chip call" id="hudPhase">준비</span>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span class="hud-chip" id="hudLives">❤️❤️❤️</span>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span class="hud-chip out" id="hudElimBadge" style="display:none;">탈락 · 타일 유지</span>
         <span class="hud-chip" id="hudSpeed">0.70s</span>
         <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
       </div>
     </div>
 
+    <div class="order-strip" id="orderStrip"></div>
+
     <div class="status-strip">
-      <span id="statusMessage">시퀀스를 잘 기억하세요!</span>
+      <span id="statusMessage">준비 중...</span>
       <div class="step-dots" id="stepDots"></div>
     </div>
 
     <div class="board-wrap" id="boardWrap">
-      <div class="big-phone-board" id="bigPhoneBoard">
-        <button type="button" class="half-tile" id="half0"></button>
-        <button type="button" class="half-tile" id="half1"></button>
+      <button type="button" class="single-tile" id="singleTile"></button>
+
+      <div class="call-banner" id="callBanner">
+        <div class="call-tag" id="callTag">다음 차례 · 준비!</div>
+        <div class="call-icon-lg" id="callIconLg"></div>
+        <div class="call-name" id="callName">- 차례!</div>
+        <div class="call-meta" id="callMeta">새 랜덤 시퀀스 3칸</div>
       </div>
     </div>
   </section>
 
-  <!-- GAME OVER OVERLAY -->
+  <!-- WINNER OVERLAY -->
   <div class="overlay" id="resultOverlay">
     <div class="overlay-card">
-      <h2 id="resultTitle">게임 종료!</h2>
-      <p style="margin:0;font-size:13px;color:#cbd5e1;" id="resultSub">팀 목숨을 모두 사용했습니다.</p>
+      <div class="win-badge" id="winBadge"></div>
+      <h2 id="resultTitle">👑 우승!</h2>
+      <p style="margin:0;font-size:13.5px;color:#e2e8f0;font-weight:700;" id="resultSub">최후의 생존자</p>
       <div class="stat-grid">
         <div class="stat-box">
-          <div class="stat-num" id="statFinalRound">R1</div>
-          <div class="stat-lbl">달성 라운드</div>
+          <div class="stat-num" id="statTurns">0턴</div>
+          <div class="stat-lbl">진행 턴 수</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" id="statBestRound" style="color:#fde047;">R1</div>
-          <div class="stat-lbl">팀 최고 기록</div>
+          <div class="stat-num" id="statMaxLen" style="color:#fde047;">3칸</div>
+          <div class="stat-lbl">최대 시퀀스 길이</div>
         </div>
       </div>
-      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 도전하기</button>
+      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 시작하기</button>
       <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
     </div>
   </div>
@@ -459,7 +507,6 @@
 
   <script>
   (() => {
-    // Hub Telegram Gate Check (redirect if not approved)
     if (localStorage.getItem("partyHubApproved") !== "true") {
       window.location.replace("./index.html");
       return;
@@ -468,10 +515,8 @@
     const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
     const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
     const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
-    const BEST_KEY = "echoMemoryBestRound";
-    const MAX_LIVES = 3;
 
-    // 16 distinct vibrant color + icon definitions (up to 8 phones x 2 unique tiles)
+    // 12 unique vibrant tiles (1 player = 1 tile -> up to 12 players with zero overlap!)
     const PALETTE = [
       { id: 0, name: "사과", bg: "linear-gradient(135deg,#ef4444,#b91c1c)", color: "#fca5a5", freq: 261.63, path: '<path d="M12 6c2.5-3 6-2 6 2 0 5-4 10-6 11-2-1-6-6-6-11 0-4 3.5-5 6-2z" fill="#fff"/>' },
       { id: 1, name: "물방울", bg: "linear-gradient(135deg,#0ea5e9,#0369a1)", color: "#7dd3fc", freq: 293.66, path: '<path d="M12 3c4.5 6 7 9.5 7 13a7 7 0 01-14 0c0-3.5 2.5-7 7-13z" fill="#fff"/>' },
@@ -487,11 +532,10 @@
       { id: 11, name: "음표", bg: "linear-gradient(135deg,#14b8a6,#0f766e)", color: "#5eead4", freq: 783.99, path: '<path d="M9 18a2.5 2.5 0 11-2-2.4V5l12-2v10.5a2.5 2.5 0 11-2-2.4V6.2l-8 1.3V18z" fill="#fff"/>' }
     ];
 
-    function iconSvg(pal, size = 70) {
+    function iconSvg(pal, size = 120) {
       return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${pal.path}</svg>`;
     }
 
-    // Web Audio synth (distinct musical tone per tile)
     class SFX {
       constructor() { this.ctx = null; }
       ensure() {
@@ -513,10 +557,15 @@
         o.connect(g); g.connect(c.destination);
         o.start(now); o.stop(now + dur + 0.02);
       }
-      tile(pal) { this.tone(pal ? pal.freq : 440, 0.22, "triangle", 0.19); }
-      ok() { this.tone(523.25, 0.11, "triangle", 0.14); setTimeout(() => this.tone(783.99, 0.15, "triangle", 0.14), 90); }
-      wrong() { this.tone(160, 0.28, "sawtooth", 0.18); }
-      over() { this.tone(240, 0.16, "sawtooth", 0.15); setTimeout(() => this.tone(150, 0.28, "sawtooth", 0.15), 140); }
+      tile(pal) { this.tone(pal ? pal.freq : 440, 0.22, "triangle", 0.2); }
+      call() { this.tone(440, 0.1, "triangle", 0.14); setTimeout(() => this.tone(587.33, 0.14, "triangle", 0.14), 100); }
+      ok() { this.tone(523.25, 0.1, "triangle", 0.14); setTimeout(() => this.tone(783.99, 0.16, "triangle", 0.14), 90); }
+      elim() { this.tone(180, 0.26, "sawtooth", 0.18); setTimeout(() => this.tone(125, 0.34, "sawtooth", 0.16), 140); }
+      win() {
+        this.tone(523.25, 0.12, "triangle", 0.16);
+        setTimeout(() => this.tone(659.25, 0.12, "triangle", 0.16), 110);
+        setTimeout(() => this.tone(783.99, 0.22, "triangle", 0.16), 220);
+      }
     }
     const sfx = new SFX();
 
@@ -530,17 +579,20 @@
       autoApprove: true,
       roomCode: "",
       nickname: savedNick,
-      players: [],        // { id, name, isHost, tileIds: [a, b] }
-      pending: [],        // { id, name }
+      myTileId: 0,
+      players: [],        // { id, name, isHost, tileId, eliminated: false }
+      pending: [],        // { id, name, tileId }
+      turnOrder: [],      // array of playerIds
+      activeTurnIdx: 0,
+      turnNumber: 1,
+      maxSeqLen: 3,
+      lastSeqKey: "",     // prevents repeating identical sequence on consecutive turns
       running: false,
-      phase: "lobby",     // "lobby" | "watch" | "play" | "fail" | "over"
-      round: 1,
-      lives: MAX_LIVES,
-      sequence: [],       // [{ playerId, halfIdx, palId }]
-      stepIndex: 0,       // current input step during PLAY
+      phase: "lobby",     // "lobby" | "call" | "watch" | "play" | "fail" | "win"
+      sequence: [],       // array of playerIds representing each phone's single tile
+      stepIndex: 0,
       stepMs: 700,
-      bestRound: Number(localStorage.getItem(BEST_KEY) || "0"),
-      watchTimers: [],
+      timers: [],
       seenTapIds: new Set()
     };
 
@@ -573,47 +625,71 @@
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
     }
 
-    function clearWatchTimers() {
-      state.watchTimers.forEach((t) => clearTimeout(t));
-      state.watchTimers = [];
+    function clearTimers() {
+      state.timers.forEach((t) => clearTimeout(t));
+      state.timers = [];
     }
 
-    function assignTilePairs() {
-      state.players.forEach((p, idx) => {
-        const a = (idx * 2) % PALETTE.length;
-        const b = (idx * 2 + 1) % PALETTE.length;
-        p.tileIds = [a, b];
-      });
+    function getPlayer(id) {
+      return state.players.find((p) => p.id === id) || null;
     }
 
-    function getMyPlayer() {
-      return state.players.find((p) => p.id === myId) || null;
+    function getActivePlayer() {
+      const pid = state.turnOrder[state.activeTurnIdx];
+      return getPlayer(pid) || null;
     }
 
-    function updateBestBadge() {
-      document.getElementById("lobbyBestBadge").textContent = `최고 R${state.bestRound}`;
+    function getAlivePlayers() {
+      return state.turnOrder.map(getPlayer).filter((p) => p && !p.eliminated);
     }
 
-    function saveBestRound(r) {
-      if (r > state.bestRound) {
-        state.bestRound = r;
-        localStorage.setItem(BEST_KEY, String(r));
-        updateBestBadge();
+    function pickFreeTileId(preferred) {
+      if (typeof preferred === "number" && !state.players.some((p) => p.tileId === preferred)) {
+        return preferred;
       }
+      const free = PALETTE.find((pl) => !state.players.some((p) => p.tileId === pl.id));
+      return free ? free.id : (typeof preferred === "number" ? preferred % PALETTE.length : 0);
+    }
+
+    function renderTileSelector() {
+      const grid = document.getElementById("comboGrid");
+      grid.innerHTML = "";
+      PALETTE.forEach((pal) => {
+        const owner = state.players.find((p) => p.tileId === pal.id && p.id !== myId);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "combo-btn" + (state.myTileId === pal.id ? " selected" : "") + (owner ? " taken" : "");
+        btn.style.background = pal.bg;
+        btn.innerHTML = `${owner ? `<span class="taken-tag">${owner.name}</span>` : ""}${iconSvg(pal, 26)}<span>${pal.name}</span>`;
+        btn.addEventListener("click", () => {
+          state.myTileId = pal.id;
+          const me = getPlayer(myId);
+          if (me) me.tileId = pal.id;
+          document.getElementById("mySelectedLabel").textContent = pal.name;
+          renderTileSelector();
+          renderLobbyMembers();
+          if (channel && state.approved) {
+            send("tile_select", { playerId: myId, tileId: pal.id });
+            if (state.isHost) broadcastStateSync();
+          }
+        });
+        grid.appendChild(btn);
+      });
+      const selPal = PALETTE[state.myTileId] || PALETTE[0];
+      document.getElementById("mySelectedLabel").textContent = selPal.name;
     }
 
     function renderLobbyMembers() {
       const list = document.getElementById("memberList");
-      list.innerHTML = state.players.map((p) => {
-        const ids = p.tileIds || [0, 1];
-        const p0 = PALETTE[ids[0] % PALETTE.length];
-        const p1 = PALETTE[ids[1] % PALETTE.length];
+      list.innerHTML = state.players.map((p, i) => {
+        const pal = PALETTE[(p.tileId ?? i) % PALETTE.length];
         return `<div class="member-row">
-          <span>${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#38bdf8;'>(나)</small>" : ""}</span>
-          <span class="pair-badges">
-            <span class="mini-swatch" style="background:${p0.bg};" title="${p0.name}">${iconSvg(p0, 13)}</span>
-            <span class="mini-swatch" style="background:${p1.bg};" title="${p1.name}">${iconSvg(p1, 13)}</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <span style="font-size:11px;color:#94a3b8;width:18px;">${i + 1}.</span>
+            <span class="id-badge" style="background:${pal.bg};">${iconSvg(pal, 15)}</span>
+            <span>${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#38bdf8;'>(나)</small>" : ""}</span>
           </span>
+          <span style="font-size:11.5px;font-weight:800;color:${pal.color};">${pal.name}</span>
         </div>`;
       }).join("");
 
@@ -653,11 +729,9 @@
       } else if (state.isHost) {
         btn.disabled = false;
         const count = state.players.length;
-        if (state.pending.length > 0) {
-          btn.textContent = `🎮 에코 시작! (승인 ${count} + 대기 ${state.pending.length}명 자동합류)`;
-        } else {
-          btn.textContent = `🎮 에코 시작! (${count}명 준비 완료)`;
-        }
+        btn.textContent = state.pending.length > 0
+          ? `🎮 서바이벌 시작! (승인 ${count} + 대기 ${state.pending.length}명 자동합류)`
+          : `🎮 서바이벌 시작! (${count}명 준비 완료)`;
       } else if (!state.approved) {
         btn.disabled = true;
         btn.textContent = "⏳ 방장 승인 대기 중...";
@@ -669,17 +743,16 @@
 
     function broadcastStateSync() {
       if (!state.isHost) return;
-      assignTilePairs();
       send("state_sync", { players: state.players });
     }
 
     function approveJoiner(req, silent = false) {
       state.pending = state.pending.filter((x) => x.id !== req.id);
       if (!state.players.some((p) => p.id === req.id)) {
-        state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileIds: [0, 1] });
+        const tileId = pickFreeTileId(req.tileId);
+        state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileId, eliminated: false });
       }
-      assignTilePairs();
-      // Optimistic same-tick UI update
+      renderTileSelector();
       renderLobbyMembers();
       send("join_approved", { targetId: req.id, players: state.players });
       broadcastStateSync();
@@ -694,7 +767,7 @@
     }
 
     function disconnectRoom() {
-      clearWatchTimers();
+      clearTimers();
       if (channel && sbClient) {
         try { sbClient.removeChannel(channel); } catch (_) {}
       }
@@ -722,8 +795,7 @@
       state.approved = asHost;
 
       if (asHost) {
-        state.players = [{ id: myId, name: state.nickname, isHost: true, tileIds: [0, 1] }];
-        assignTilePairs();
+        state.players = [{ id: myId, name: state.nickname, isHost: true, tileId: state.myTileId, eliminated: false }];
         document.getElementById("onlineRoomBox").style.display = "block";
         document.getElementById("waitApprovalBanner").style.display = "none";
       } else {
@@ -732,6 +804,7 @@
       }
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
+      renderTileSelector();
       renderLobbyMembers();
 
       channel = client.channel(`memory-room-${code}`, {
@@ -746,7 +819,7 @@
           if (pid === myId) return;
           const entry = pres[pid][0] || {};
           if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
-            const req = { id: pid, name: entry.name || "참가자" };
+            const req = { id: pid, name: entry.name || "참가자", tileId: typeof entry.tileId === "number" ? entry.tileId : 1 };
             if (state.autoApprove) {
               approveJoiner(req, true);
               toast(`⚡ ${req.name}님이 자동 입장했습니다.`);
@@ -756,10 +829,7 @@
             }
           }
         });
-        if (changed) {
-          sfx.ok();
-          renderLobbyMembers();
-        }
+        if (changed) { sfx.ok(); renderLobbyMembers(); }
       });
 
       channel.on("broadcast", { event: "state_request" }, () => {
@@ -773,7 +843,7 @@
           return;
         }
         if (!state.pending.some((x) => x.id === payload.id)) {
-          const req = { id: payload.id, name: payload.name || "참가자" };
+          const req = { id: payload.id, name: payload.name || "참가자", tileId: typeof payload.tileId === "number" ? payload.tileId : 1 };
           if (state.autoApprove) {
             approveJoiner(req, true);
             sfx.ok();
@@ -790,9 +860,14 @@
       channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
         if (!payload || payload.targetId !== myId) return;
         state.approved = true;
-        if (Array.isArray(payload.players)) state.players = payload.players;
+        if (Array.isArray(payload.players)) {
+          state.players = payload.players;
+          const me = getPlayer(myId);
+          if (me && typeof me.tileId === "number") state.myTileId = me.tileId;
+        }
         document.getElementById("waitApprovalBanner").style.display = "none";
         document.getElementById("onlineRoomBox").style.display = "block";
+        renderTileSelector();
         renderLobbyMembers();
         sfx.ok();
         toast("✅ 입장 승인 완료!");
@@ -802,7 +877,7 @@
         if (!payload || payload.targetId !== myId) return;
         document.getElementById("waitApprovalBanner").style.display = "none";
         disconnectRoom();
-        sfx.wrong();
+        sfx.elim();
         toast("❌ 방장이 입장을 거절했습니다.");
       });
 
@@ -810,11 +885,22 @@
         if (!payload || (!state.approved && !state.isHost)) return;
         if (Array.isArray(payload.players)) {
           state.players = payload.players;
+          renderTileSelector();
           renderLobbyMembers();
         }
       });
 
-      channel.on("broadcast", { event: "round_start" }, ({ payload }) => {
+      channel.on("broadcast", { event: "tile_select" }, ({ payload }) => {
+        if (!payload) return;
+        const p = getPlayer(payload.playerId);
+        if (p && typeof payload.tileId === "number") {
+          p.tileId = payload.tileId;
+          renderTileSelector();
+          renderLobbyMembers();
+        }
+      });
+
+      channel.on("broadcast", { event: "turn_start" }, ({ payload }) => {
         if (!payload) return;
         if (!state.approved && !state.isHost) {
           if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
@@ -823,31 +909,35 @@
             document.getElementById("onlineRoomBox").style.display = "block";
           } else return;
         }
-        applyRoundStart(payload);
+        applyTurnStart(payload);
       });
 
       channel.on("broadcast", { event: "tap_event" }, ({ payload }) => {
         if (!payload || !state.running) return;
         if (payload.tapId && state.seenTapIds.has(payload.tapId)) return;
         if (payload.tapId) state.seenTapIds.add(payload.tapId);
-        handleRemoteTapResult(payload);
+        handleTapResult(payload);
       });
 
-      channel.on("broadcast", { event: "back_lobby" }, () => {
-        returnToLobbyLocal();
+      channel.on("broadcast", { event: "game_win" }, ({ payload }) => {
+        if (!payload) return;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        showWinnerOverlay(payload.winnerId, payload.turns, payload.maxLen);
       });
+
+      channel.on("broadcast", { event: "back_lobby" }, () => returnToLobbyLocal());
 
       channel.subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setRtBadge("on", "실시간 연결됨");
           updateStartButton();
           try {
-            channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() });
+            channel.track({ name: state.nickname, tileId: state.myTileId, isHost: asHost, joinedAt: Date.now() });
           } catch (_) {}
           if (!asHost) {
             const reqJoin = () => {
               if (!channel || state.approved) return;
-              send("join_request", { id: myId, name: state.nickname });
+              send("join_request", { id: myId, name: state.nickname, tileId: state.myTileId });
               send("state_request", {});
             };
             reqJoin();
@@ -865,18 +955,30 @@
       });
     }
 
-    // ---- GAME LOGIC (Sequence Memory / Echo Mode ONLY) ----
-    function calcStepMs(round) {
-      // Smoothly accelerates from 700ms down to 310ms
-      return Math.max(310, Math.round(700 - (round - 1) * 38));
+    // ---- 1-PLAYER 1-TILE TURN-BASED SURVIVAL (Fresh Random Sequence Every Turn!) ----
+    function calcSeqLength(turnNumber) {
+      return Math.min(10, 3 + Math.floor((turnNumber - 1) / 2));
+    }
+    function calcStepMs(turnNumber) {
+      return Math.max(300, Math.round(700 - (turnNumber - 1) * 32));
     }
 
-    function pickNextStep() {
-      const players = state.players;
-      const p = players[Math.floor(Math.random() * players.length)];
-      const halfIdx = Math.random() < 0.5 ? 0 : 1;
-      const palId = (p.tileIds || [0, 1])[halfIdx];
-      return { playerId: p.id, halfIdx, palId };
+    // Generates a completely independent fresh random sequence of playerIds (never reuses prior sequence)
+    function generateFreshSequence(len) {
+      const ids = state.players.map((p) => p.id);
+      let seq = [];
+      for (let attempt = 0; attempt < 8; attempt++) {
+        seq = [];
+        for (let i = 0; i < len; i++) {
+          seq.push(ids[Math.floor(Math.random() * ids.length)]);
+        }
+        const key = seq.join("|");
+        if (key !== state.lastSeqKey || ids.length < 2) {
+          state.lastSeqKey = key;
+          break;
+        }
+      }
+      return seq;
     }
 
     function hostStartNewMatch() {
@@ -884,99 +986,150 @@
         toast("먼저 방을 만들거나 참가해 주세요!");
         return;
       }
-      if (!state.players.some((p) => p.id === myId)) {
-        state.players.unshift({ id: myId, name: state.nickname || "방장", isHost: true, tileIds: [0, 1] });
+      if (!getPlayer(myId)) {
+        state.players.unshift({ id: myId, name: state.nickname || "방장", isHost: true, tileId: state.myTileId, eliminated: false });
       }
       if (state.pending.length > 0) {
         state.pending.forEach((req) => {
-          if (!state.players.some((p) => p.id === req.id)) {
-            state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileIds: [0, 1] });
+          if (!getPlayer(req.id)) {
+            state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileId: pickFreeTileId(req.tileId), eliminated: false });
           }
         });
         state.pending = [];
       }
       if (state.players.length < 2) {
-        toast("실제 멀티플레이 전용입니다. 친구 1명 이상 입장 후 시작하세요!");
+        toast("실제 멀티플레이 전용입니다. 최소 2명 이상 입장 후 시작하세요!");
         return;
       }
-      assignTilePairs();
-      state.round = 1;
-      state.lives = MAX_LIVES;
-      state.sequence = [pickNextStep()];
-      state.stepMs = calcStepMs(1);
-      const payload = {
-        players: state.players,
-        round: state.round,
-        lives: state.lives,
-        sequence: state.sequence,
-        stepMs: state.stepMs,
-        startWatchAt: Date.now() + 700
-      };
-      send("round_start", payload);
-      applyRoundStart(payload);
-    }
 
-    function hostAdvanceRound() {
-      state.round += 1;
-      saveBestRound(state.round);
-      state.sequence.push(pickNextStep());
-      state.stepMs = calcStepMs(state.round);
-      const payload = {
-        players: state.players,
-        round: state.round,
-        lives: state.lives,
-        sequence: state.sequence,
-        stepMs: state.stepMs,
-        startWatchAt: Date.now() + 900
-      };
-      send("round_start", payload);
-      applyRoundStart(payload);
-    }
-
-    function hostReplayCurrentRound() {
-      state.stepMs = calcStepMs(state.round);
-      const payload = {
-        players: state.players,
-        round: state.round,
-        lives: state.lives,
-        sequence: state.sequence,
-        stepMs: state.stepMs,
-        startWatchAt: Date.now() + 950
-      };
-      send("round_start", payload);
-      applyRoundStart(payload);
-    }
-
-    function renderMyHalfTiles() {
-      const me = getMyPlayer() || state.players[0];
-      const ids = me && me.tileIds ? me.tileIds : [0, 1];
-      [0, 1].forEach((idx) => {
-        const btn = document.getElementById("half" + idx);
-        const pal = PALETTE[ids[idx] % PALETTE.length];
-        btn.style.background = pal.bg;
-        btn.dataset.palId = String(pal.id);
-        const sub = state.phase === "watch" ? "시연 대기" : state.phase === "play" ? "순서대로 터치!" : "대기 중";
-        btn.innerHTML = `<span class="watch-step-badge" id="badge${idx}"></span><div class="g-ico">${iconSvg(pal, 80)}</div><div class="g-lbl">${pal.name}</div><div class="g-sub">${sub}</div>`;
-        btn.classList.toggle("watch-dim", state.phase === "watch");
-        btn.classList.toggle("playable", state.phase === "play");
+      // Ensure unique 1-to-1 tile assignment for up to 12 players
+      const used = new Set();
+      state.players.forEach((p) => {
+        p.eliminated = false;
+        if (used.has(p.tileId)) {
+          const free = PALETTE.find((pl) => !used.has(pl.id));
+          if (free) p.tileId = free.id;
+        }
+        used.add(p.tileId);
+        if (p.id === myId) state.myTileId = p.tileId;
       });
+
+      const order = state.players.map((p) => p.id);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      state.turnOrder = order;
+      state.activeTurnIdx = 0;
+      state.turnNumber = 1;
+      state.maxSeqLen = 3;
+      state.lastSeqKey = "";
+
+      hostDispatchTurn(0);
+    }
+
+    function hostDispatchTurn(turnIdx) {
+      const alive = getAlivePlayers();
+      if (alive.length <= 1) {
+        const winner = alive[0] || state.players[0];
+        const winPayload = {
+          winnerId: winner ? winner.id : myId,
+          players: state.players,
+          turns: state.turnNumber,
+          maxLen: state.maxSeqLen
+        };
+        send("game_win", winPayload);
+        showWinnerOverlay(winPayload.winnerId, winPayload.turns, winPayload.maxLen);
+        return;
+      }
+
+      const len = calcSeqLength(state.turnNumber);
+      state.maxSeqLen = Math.max(state.maxSeqLen, len);
+      const stepMs = calcStepMs(state.turnNumber);
+      const sequence = generateFreshSequence(len);
+      const callMs = 1600;
+      const startWatchAt = Date.now() + callMs;
+
+      const payload = {
+        players: state.players,
+        turnOrder: state.turnOrder,
+        activeTurnIdx: turnIdx,
+        turnNumber: state.turnNumber,
+        maxSeqLen: state.maxSeqLen,
+        sequence,
+        stepMs,
+        startWatchAt
+      };
+      send("turn_start", payload);
+      applyTurnStart(payload);
+    }
+
+    function hostAdvanceToNextAlive() {
+      const alive = getAlivePlayers();
+      if (alive.length <= 1) {
+        hostDispatchTurn(state.activeTurnIdx);
+        return;
+      }
+      const n = state.turnOrder.length;
+      let nextIdx = state.activeTurnIdx;
+      for (let tries = 0; tries < n; tries++) {
+        nextIdx = (nextIdx + 1) % n;
+        const p = getPlayer(state.turnOrder[nextIdx]);
+        if (p && !p.eliminated) break;
+      }
+      state.turnNumber += 1;
+      state.activeTurnIdx = nextIdx;
+      hostDispatchTurn(nextIdx);
+    }
+
+    function renderOrderStrip() {
+      const strip = document.getElementById("orderStrip");
+      const activeId = state.turnOrder[state.activeTurnIdx];
+      strip.innerHTML = state.turnOrder.map((pid, idx) => {
+        const p = getPlayer(pid);
+        if (!p) return "";
+        const pal = PALETTE[(p.tileId ?? idx) % PALETTE.length];
+        const cls = "order-chip" + (pid === activeId && !p.eliminated ? " active" : "") + (p.eliminated ? " out" : "");
+        return `<span class="${cls}">
+          <span class="mini-swatch" style="background:${pal.bg};">${iconSvg(pal, 11)}</span>
+          <span>${p.eliminated ? "✗ " : (pid === activeId ? "▶ " : "")}${p.name}</span>
+        </span>`;
+      }).join("");
+    }
+
+    function renderMySingleTile() {
+      const btn = document.getElementById("singleTile");
+      const me = getPlayer(myId) || state.players[0];
+      const pal = PALETTE[(me ? me.tileId : state.myTileId) % PALETTE.length];
+      const isDim = state.phase === "watch" || state.phase === "call";
+      btn.style.background = pal.bg;
+      btn.dataset.tileId = String(pal.id);
+      const sub = state.phase === "call"
+        ? "다음 차례 준비 중..."
+        : state.phase === "watch"
+        ? "내 타일이 번쩍이면 기억!"
+        : state.phase === "play"
+        ? "순서대로 터치!"
+        : "대기 중";
+      btn.innerHTML = `<span class="watch-step-badge" id="stepBadge"></span><div class="g-ico">${iconSvg(pal, 128)}</div><div class="g-lbl">${pal.name}</div><div class="g-sub">${sub}</div>`;
+      btn.classList.toggle("watch-dim", isDim);
+      btn.classList.toggle("playable", state.phase === "play");
     }
 
     function updatePlayHud() {
-      document.getElementById("hudRound").textContent = `R${state.round}`;
-      document.getElementById("hudLives").textContent = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, MAX_LIVES - state.lives));
+      const me = getPlayer(myId);
+      const myPal = PALETTE[(me ? me.tileId : state.myTileId) % PALETTE.length];
+      document.getElementById("hudMyId").innerHTML = `<span class="mini-swatch" style="background:${myPal.bg};width:15px;height:15px;">${iconSvg(myPal, 9)}</span> ${myPal.name}`;
+      document.getElementById("hudTurn").textContent = `T${state.turnNumber}`;
       document.getElementById("hudSpeed").textContent = `${(state.stepMs / 1000).toFixed(2)}s`;
+      document.getElementById("hudElimBadge").style.display = (me && me.eliminated) ? "inline-flex" : "none";
 
       const pEl = document.getElementById("hudPhase");
-      if (state.phase === "watch") {
-        pEl.className = "hud-chip watch"; pEl.textContent = "👀 시연 중";
-      } else if (state.phase === "play") {
-        pEl.className = "hud-chip play"; pEl.textContent = "👆 입력 차례";
-      } else if (state.phase === "fail") {
-        pEl.className = "hud-chip fail"; pEl.textContent = "💥 오답!";
-      } else {
-        pEl.className = "hud-chip"; pEl.textContent = "대기";
-      }
+      if (state.phase === "call") { pEl.className = "hud-chip call"; pEl.textContent = "📣 준비"; }
+      else if (state.phase === "watch") { pEl.className = "hud-chip watch"; pEl.textContent = "👀 시연"; }
+      else if (state.phase === "play") { pEl.className = "hud-chip play"; pEl.textContent = "👆 플레이"; }
+      else if (state.phase === "fail") { pEl.className = "hud-chip fail"; pEl.textContent = "💀 탈락!"; }
+      else { pEl.className = "hud-chip"; pEl.textContent = "대기"; }
 
       const dots = document.getElementById("stepDots");
       dots.innerHTML = state.sequence.map((_, i) => {
@@ -989,113 +1142,132 @@
       }).join("");
     }
 
-    function flashTile(halfIdx, durationMs, stepNumber = null) {
-      const btn = document.getElementById("half" + halfIdx);
-      const badge = document.getElementById("badge" + halfIdx);
-      const pal = PALETTE[Number(btn.dataset.palId || 0) % PALETTE.length];
+    function flashMyTile(durationMs, stepNumber = null) {
+      const btn = document.getElementById("singleTile");
+      const badge = document.getElementById("stepBadge");
+      const pal = PALETTE[Number(btn.dataset.tileId || 0) % PALETTE.length];
       if (badge && stepNumber !== null) badge.textContent = String(stepNumber);
       btn.classList.remove("watch-dim");
       btn.classList.add("lit");
       sfx.tile(pal);
       if (navigator.vibrate) navigator.vibrate(25);
-      const t = setTimeout(() => {
+      state.timers.push(setTimeout(() => {
         btn.classList.remove("lit");
-        if (state.phase === "watch") btn.classList.add("watch-dim");
-      }, durationMs);
-      state.watchTimers.push(t);
+        if (state.phase === "watch" || state.phase === "call") btn.classList.add("watch-dim");
+      }, durationMs));
     }
 
-    function applyRoundStart(payload) {
-      clearWatchTimers();
+    function applyTurnStart(payload) {
+      clearTimers();
       if (Array.isArray(payload.players)) state.players = payload.players;
-      state.round = payload.round || 1;
-      state.lives = typeof payload.lives === "number" ? payload.lives : MAX_LIVES;
+      if (Array.isArray(payload.turnOrder)) state.turnOrder = payload.turnOrder;
+      state.activeTurnIdx = payload.activeTurnIdx || 0;
+      state.turnNumber = payload.turnNumber || 1;
+      state.maxSeqLen = Math.max(state.maxSeqLen, payload.maxSeqLen || (payload.sequence || []).length);
       state.sequence = Array.isArray(payload.sequence) ? payload.sequence : [];
-      state.stepMs = payload.stepMs || calcStepMs(state.round);
+      state.stepMs = payload.stepMs || calcStepMs(state.turnNumber);
       state.stepIndex = 0;
-      state.phase = "watch";
+      state.phase = "call";
       state.running = true;
       state.seenTapIds.clear();
-      saveBestRound(state.round);
 
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewSetup").classList.remove("active");
       document.getElementById("viewPlay").classList.add("active");
-      document.getElementById("statusMessage").textContent = `라운드 ${state.round} 시연 준비...`;
 
-      renderMyHalfTiles();
+      const active = getActivePlayer();
+      const activePal = PALETTE[(active ? active.tileId : 0) % PALETTE.length];
+      document.getElementById("callTag").textContent = active && active.id === myId ? "🔥 내 차례 · 준비!" : "다음 차례 · 준비!";
+      document.getElementById("callIconLg").style.background = activePal.bg;
+      document.getElementById("callIconLg").innerHTML = iconSvg(activePal, 64);
+      document.getElementById("callName").textContent = `${active ? active.name : "플레이어"} (${activePal.name})`;
+      document.getElementById("callMeta").textContent = `새 랜덤 시퀀스 ${state.sequence.length}칸 · ${(state.stepMs / 1000).toFixed(2)}s 속도`;
+      document.getElementById("callBanner").classList.add("show");
+      document.getElementById("statusMessage").textContent = `📣 ${active ? active.name : ""} 준비!`;
+      sfx.call();
+
+      renderOrderStrip();
+      renderMySingleTile();
       updatePlayHud();
 
-      const delayStart = Math.max(150, (payload.startWatchAt || Date.now() + 500) - Date.now());
-      const gapMs = Math.max(140, Math.round(state.stepMs * 0.28));
-      const litMs = Math.max(200, state.stepMs - gapMs);
+      const delayWatch = Math.max(250, (payload.startWatchAt || Date.now() + 1500) - Date.now());
+      const gapMs = Math.max(130, Math.round(state.stepMs * 0.28));
+      const litMs = Math.max(190, state.stepMs - gapMs);
 
-      state.sequence.forEach((step, idx) => {
-        const at = delayStart + idx * state.stepMs;
-        state.watchTimers.push(setTimeout(() => {
-          if (!state.running) return;
-          const owner = state.players.find((p) => p.id === step.playerId);
-          document.getElementById("statusMessage").textContent =
-            step.playerId === myId
-              ? `👀 ${idx + 1}/${state.sequence.length} · 내 폰 타일!`
-              : `👀 ${idx + 1}/${state.sequence.length} · ${owner ? owner.name : "다른 폰"} 차례`;
-          if (step.playerId === myId) {
-            flashTile(step.halfIdx, litMs, idx + 1);
-          }
-        }, at));
-      });
-
-      const playStartAt = delayStart + state.sequence.length * state.stepMs + 160;
-      state.watchTimers.push(setTimeout(() => {
+      state.timers.push(setTimeout(() => {
         if (!state.running) return;
-        state.phase = "play";
-        state.stepIndex = 0;
-        renderMyHalfTiles();
+        document.getElementById("callBanner").classList.remove("show");
+        state.phase = "watch";
+        renderMySingleTile();
         updatePlayHud();
-        document.getElementById("statusMessage").textContent = `👆 순서대로 터치! (1 / ${state.sequence.length})`;
-      }, playStartAt));
+
+        state.sequence.forEach((targetPid, idx) => {
+          state.timers.push(setTimeout(() => {
+            if (!state.running) return;
+            const targetP = getPlayer(targetPid);
+            const targetPal = PALETTE[(targetP ? targetP.tileId : 0) % PALETTE.length];
+            document.getElementById("statusMessage").textContent =
+              targetPid === myId
+                ? `👀 ${idx + 1}/${state.sequence.length} · 내 타일!`
+                : `👀 ${idx + 1}/${state.sequence.length} · ${targetPal.name} (${targetP ? targetP.name : ""})`;
+            if (targetPid === myId) {
+              flashMyTile(litMs, idx + 1);
+            }
+          }, idx * state.stepMs));
+        });
+
+        const playDelay = state.sequence.length * state.stepMs + 140;
+        state.timers.push(setTimeout(() => {
+          if (!state.running) return;
+          state.phase = "play";
+          state.stepIndex = 0;
+          renderMySingleTile();
+          updatePlayHud();
+          document.getElementById("statusMessage").textContent =
+            `👆 ${active ? active.name : ""} 터치 시작! (1 / ${state.sequence.length})`;
+        }, playDelay));
+      }, delayWatch));
     }
 
     function popText(x, y, txt, color) {
       const d = document.createElement("div");
       d.className = "floating-pop";
       d.textContent = txt;
-      d.style.left = x + "px";
-      d.style.top = y + "px";
-      d.style.color = color;
+      d.style.left = x + "px"; d.style.top = y + "px"; d.style.color = color;
       document.body.appendChild(d);
       setTimeout(() => d.remove(), 640);
     }
 
-    function onHalfTap(e, halfIdx) {
+    function onTileTap(e) {
       if (!state.running || state.phase !== "play") return;
       e.preventDefault();
-      const expected = state.sequence[state.stepIndex];
-      if (!expected) return;
+      const expectedPid = state.sequence[state.stepIndex];
+      if (!expectedPid) return;
 
       const x = e.clientX || window.innerWidth / 2;
       const y = e.clientY || window.innerHeight / 2;
-      const ok = (expected.playerId === myId && expected.halfIdx === halfIdx);
+      const ok = (expectedPid === myId);
       const tapId = `${myId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       state.seenTapIds.add(tapId);
 
+      const active = getActivePlayer();
       const payload = {
         tapId,
-        playerId: myId,
-        halfIdx,
+        phoneId: myId,
         ok,
         stepIndex: state.stepIndex,
-        nextLives: ok ? state.lives : Math.max(0, state.lives - 1)
+        eliminatedId: ok ? null : (active ? active.id : null)
       };
 
       send("tap_event", payload);
-      handleRemoteTapResult(payload, x, y);
+      handleTapResult(payload, x, y);
     }
 
-    function handleRemoteTapResult(payload, popX = null, popY = null) {
+    function handleTapResult(payload, popX = null, popY = null) {
+      const active = getActivePlayer();
       if (payload.ok) {
-        if (payload.playerId === myId) {
-          flashTile(payload.halfIdx, 200);
+        if (payload.phoneId === myId) {
+          flashMyTile(190);
           if (popX !== null) popText(popX, popY, `✓ ${payload.stepIndex + 1}`, "#86efac");
         } else {
           sfx.ok();
@@ -1105,74 +1277,79 @@
 
         if (state.stepIndex >= state.sequence.length) {
           state.phase = "watch";
-          document.getElementById("statusMessage").textContent = `🎉 라운드 ${state.round} 클리어! 다음 라운드...`;
           sfx.ok();
+          document.getElementById("statusMessage").textContent = `🎉 ${active ? active.name : ""} 성공! 다음 차례...`;
+          toast(`🎉 ${active ? active.name : ""} 성공!`);
           if (state.isHost) {
-            state.watchTimers.push(setTimeout(hostAdvanceRound, 800));
+            state.timers.push(setTimeout(hostAdvanceToNextAlive, 850));
           }
         } else {
-          document.getElementById("statusMessage").textContent = `👆 순서대로 터치! (${state.stepIndex + 1} / ${state.sequence.length})`;
+          document.getElementById("statusMessage").textContent =
+            `👆 ${active ? active.name : ""} 입력 중! (${state.stepIndex + 1} / ${state.sequence.length})`;
         }
       } else {
-        // Wrong tap!
-        state.lives = typeof payload.nextLives === "number" ? payload.nextLives : Math.max(0, state.lives - 1);
+        const target = getPlayer(payload.eliminatedId) || active;
+        if (target) target.eliminated = true;
         state.phase = "fail";
-        sfx.wrong();
-        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-        if (payload.playerId === myId) {
-          const btn = document.getElementById("half" + payload.halfIdx);
+        sfx.elim();
+        if (navigator.vibrate) navigator.vibrate([130, 60, 130]);
+        if (payload.phoneId === myId) {
+          const btn = document.getElementById("singleTile");
           btn.classList.remove("wrong-flash");
           void btn.offsetWidth;
           btn.classList.add("wrong-flash");
-          if (popX !== null) popText(popX, popY, "✗ 오답!", "#fca5a5");
+          if (popX !== null) popText(popX, popY, "✗ 탈락!", "#fca5a5");
         }
+        renderOrderStrip();
         updatePlayHud();
+        document.getElementById("statusMessage").textContent =
+          `💀 ${target ? target.name : ""} 탈락! (타일 역할 계속 유지)`;
+        toast(`💀 ${target ? target.name : ""} 탈락!`);
 
-        if (state.lives <= 0) {
-          showGameOver();
-        } else {
-          document.getElementById("statusMessage").textContent = `💥 오답! 남은 목숨 ${state.lives}개 · 다시 시연합니다`;
-          if (state.isHost) {
-            state.watchTimers.push(setTimeout(hostReplayCurrentRound, 1100));
-          }
+        if (state.isHost) {
+          state.timers.push(setTimeout(hostAdvanceToNextAlive, 1300));
         }
       }
     }
 
-    function showGameOver() {
-      clearWatchTimers();
+    function showWinnerOverlay(winnerId, turns, maxLen) {
+      clearTimers();
       state.running = false;
-      state.phase = "over";
-      sfx.over();
-      saveBestRound(state.round);
-      document.getElementById("statFinalRound").textContent = `R${state.round}`;
-      document.getElementById("statBestRound").textContent = `R${state.bestRound}`;
-      document.getElementById("resultTitle").textContent = `라운드 ${state.round} 종료!`;
-      document.getElementById("resultSub").textContent = state.isHost
-        ? "목숨을 모두 사용했습니다. 다시 도전할까요?"
-        : "목숨을 모두 사용했습니다. 방장이 재시작할 수 있어요.";
+      state.phase = "win";
+      document.getElementById("callBanner").classList.remove("show");
+      sfx.win();
+
+      const winner = getPlayer(winnerId) || getAlivePlayers()[0] || state.players[0];
+      const pal = PALETTE[(winner ? winner.tileId : 0) % PALETTE.length];
+      document.getElementById("winBadge").style.background = pal.bg;
+      document.getElementById("winBadge").innerHTML = iconSvg(pal, 54);
+      document.getElementById("resultTitle").textContent = `👑 ${winner ? winner.name : "우승자"} 우승!`;
+      document.getElementById("resultSub").textContent = `최후의 1인으로 살아남았습니다! (${pal.name})`;
+      document.getElementById("statTurns").textContent = `${turns}턴`;
+      document.getElementById("statMaxLen").textContent = `${maxLen}칸`;
       document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
       document.getElementById("resultOverlay").classList.add("show");
     }
 
     function returnToLobbyLocal() {
-      clearWatchTimers();
+      clearTimers();
       state.running = false;
       state.phase = "lobby";
+      document.getElementById("callBanner").classList.remove("show");
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
       document.getElementById("viewSetup").classList.add("active");
+      state.players.forEach((p) => { p.eliminated = false; });
+      renderTileSelector();
       renderLobbyMembers();
     }
 
-    // Bind Giant 2 Half-Tile Buttons
-    [0, 1].forEach((idx) => {
-      document.getElementById("half" + idx).addEventListener("pointerdown", (e) => onHalfTap(e, idx));
-    });
+    // Bind Single Giant Tile
+    document.getElementById("singleTile").addEventListener("pointerdown", onTileTap);
 
-    // Lobby UI Controls
+    // Lobby controls
     document.getElementById("inpNickname").value = savedNick;
-    updateBestBadge();
+    renderTileSelector();
 
     document.getElementById("tabCreate").addEventListener("click", () => {
       document.getElementById("tabCreate").classList.add("active");
