@@ -112,10 +112,11 @@
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .btn-primary {
-      width: 100%; padding: 14px 16px; border-radius: 15px; border: none;
+      width: 100%; min-height: 54px; padding: 15px 16px; border-radius: 15px; border: none;
       background: linear-gradient(135deg, #ff3b5c 0%, #ff8a00 55%, #0ea5e9 100%);
-      color: #fff; font-size: 16px; font-weight: 900; cursor: pointer;
+      color: #fff; font-size: 16.5px; font-weight: 900; cursor: pointer;
       box-shadow: 0 10px 26px rgba(255, 59, 92, 0.35);
+      touch-action: manipulation; position: relative; z-index: 5;
     }
     .btn-primary:active { transform: scale(0.98); }
     .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -399,6 +400,11 @@
             <span class="rt-badge" id="onlineRoleBadge">방장</span>
           </div>
 
+          <label id="autoApproveWrap" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(34,197,94,0.10);border:1px solid rgba(34,197,94,0.28);font-size:11.5px;color:#bbf7d0;cursor:pointer;user-select:none;">
+            <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
+            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#22c55e;cursor:pointer;" />
+          </label>
+
           <div id="pendingWrap" style="display:none; margin-top:10px;">
             <div style="font-size:11px;font-weight:800;color:#fde68a;">승인 대기 요청</div>
             <div id="pendingList"></div>
@@ -561,6 +567,7 @@
     const state = {
       isHost: true,
       approved: false,
+      autoApprove: true,
       roomCode: "",
       nickname: "",
       myColorId: 0,
@@ -606,11 +613,26 @@
       return sbClient;
     }
 
+    // Auto-approve toggle handler
+    document.addEventListener("change", (ev) => {
+      if (ev.target && ev.target.id === "chkAutoApprove") {
+        state.autoApprove = !!ev.target.checked;
+        if (state.autoApprove && state.isHost && state.pending.length > 0) {
+          const batch = [...state.pending];
+          batch.forEach((req) => approveJoiner(req, true));
+          toast(`⚡ 대기 중인 ${batch.length}명을 즉시 자동 승인했습니다.`);
+        } else {
+          toast(state.autoApprove ? "⚡ 자동 승인 켜짐 (즉시 입장)" : "🔒 수동 승인 모드로 전환됨");
+        }
+      }
+    });
+
     function disconnectRoom() {
       if (channel && sbClient) {
         try { sbClient.removeChannel(channel); } catch (_) {}
       }
       channel = null;
+      state.roomCode = "";
       state.approved = false;
       state.players = [];
       state.pending = [];
@@ -705,24 +727,32 @@
     }
 
     function updateHostSettingLocks() {
+      const inRoom = !!state.roomCode;
       const canEdit = state.isHost;
       document.getElementById("settingsLockTag").textContent = canEdit ? "방장 제어 가능" : "방장 전용";
+      const aaWrap = document.getElementById("autoApproveWrap");
+      if (aaWrap) aaWrap.style.display = (inRoom && state.isHost) ? "flex" : "none";
       document.querySelectorAll("#modeChips .chip, #durChips .chip").forEach((b) => {
-        b.disabled = !canEdit && !!channel;
+        b.disabled = !canEdit && inRoom;
       });
       const startBtn = document.getElementById("btnStartGame");
-      if (!channel) {
+      const totalReady = state.players.length + (state.isHost ? state.pending.length : 0);
+      if (!inRoom) {
         startBtn.disabled = false;
         startBtn.textContent = "🎮 방을 만들거나 참가 후 시작";
       } else if (state.isHost) {
-        startBtn.disabled = state.players.length < 1;
-        startBtn.textContent = `🎮 게임 시작! (${state.players.length}명 접속)`;
+        startBtn.disabled = false;
+        if (state.pending.length > 0) {
+          startBtn.textContent = `🎮 게임 시작! (승인 ${state.players.length} + 대기 ${state.pending.length}명 자동합류)`;
+        } else {
+          startBtn.textContent = `🎮 게임 시작! (${totalReady}명 준비 완료)`;
+        }
       } else if (!state.approved) {
         startBtn.disabled = true;
-        startBtn.textContent = "⏳ 방장 승인 대기 중...";
+        startBtn.textContent = "⏳ 방장 승인 대기 중... (방장이 승인하거나 시작하면 입장)";
       } else {
         startBtn.disabled = true;
-        startBtn.textContent = "⏳ 방장의 시작을 기다리는 중...";
+        startBtn.textContent = `⏳ 방장의 시작을 기다리는 중... (${state.players.length}명 접속)`;
       }
     }
 
@@ -735,22 +765,23 @@
       });
     }
 
-    function approveJoiner(req) {
+    function approveJoiner(req, silent = false) {
       state.pending = state.pending.filter((x) => x.id !== req.id);
       if (!state.players.some((p) => p.id === req.id)) {
-        // Assign requested color if free, else pick first free
-        let cid = req.colorId;
+        let cid = typeof req.colorId === "number" ? req.colorId : 1;
         if (state.players.some((p) => p.colorId === cid)) {
           const free = PALETTE.find((pl) => !state.players.some((p) => p.colorId === pl.id));
           cid = free ? free.id : 0;
         }
-        state.players.push({ id: req.id, name: req.name, colorId: cid, score: 0, isHost: false });
+        state.players.push({ id: req.id, name: req.name || "참가자", colorId: cid, score: 0, isHost: false });
       }
-      send("join_approved", { targetId: req.id, players: state.players, mode: state.mode, durationSec: state.durationSec });
-      broadcastStateSync();
+      // Optimistic same-tick UI update (enables Start button immediately)
       renderComboSelector();
       renderLobbyMembers();
-      toast(`${req.name}님을 승인했습니다.`);
+      // Then fire network broadcasts without blocking UI
+      send("join_approved", { targetId: req.id, players: state.players, mode: state.mode, durationSec: state.durationSec });
+      broadcastStateSync();
+      if (!silent) toast(`${req.name}님을 승인했습니다.`);
     }
 
     function rejectJoiner(req) {
@@ -787,13 +818,58 @@
         config: { broadcast: { self: false }, presence: { key: myId } }
       });
 
-      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
-        if (!state.isHost || !payload || !payload.id) return;
-        if (!state.pending.some((x) => x.id === payload.id) && !state.players.some((x) => x.id === payload.id)) {
-          state.pending.push({ id: payload.id, name: payload.name || "참가자", colorId: typeof payload.colorId === "number" ? payload.colorId : 0 });
+      channel.on("presence", { event: "sync" }, () => {
+        if (!state.isHost) return;
+        const pres = channel.presenceState();
+        let changed = false;
+        Object.keys(pres).forEach((pid) => {
+          if (pid === myId) return;
+          const entry = pres[pid][0] || {};
+          if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
+            const req = {
+              id: pid,
+              name: entry.name || "참가자",
+              colorId: typeof entry.colorId === "number" ? entry.colorId : 1
+            };
+            if (state.autoApprove) {
+              approveJoiner(req, true);
+              toast(`⚡ ${req.name}님이 자동 입장했습니다.`);
+            } else {
+              state.pending.push(req);
+              changed = true;
+            }
+          }
+        });
+        if (changed) {
           sfx.hit();
           renderLobbyMembers();
-          toast(`🔔 ${payload.name}님이 입장 승인을 요청했습니다.`);
+        }
+      });
+
+      channel.on("broadcast", { event: "state_request" }, () => {
+        if (state.isHost) broadcastStateSync();
+      });
+
+      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.id) return;
+        const already = state.players.some((p) => p.id === payload.id);
+        if (already) {
+          // Guest may have missed previous join_approved; re-send immediately
+          send("join_approved", { targetId: payload.id, players: state.players, mode: state.mode, durationSec: state.durationSec });
+          return;
+        }
+        if (!state.pending.some((x) => x.id === payload.id)) {
+          const req = { id: payload.id, name: payload.name || "참가자", colorId: typeof payload.colorId === "number" ? payload.colorId : 0 };
+          if (state.autoApprove) {
+            approveJoiner(req, true);
+            sfx.hit();
+            toast(`⚡ ${req.name}님이 자동 입장했습니다.`);
+          } else {
+            state.pending.push(req);
+            sfx.hit();
+            renderLobbyMembers();
+            toast(`🔔 ${req.name}님이 입장 승인을 요청했습니다.`);
+          }
         }
       });
 
@@ -846,7 +922,16 @@
       });
 
       channel.on("broadcast", { event: "game_start" }, ({ payload }) => {
-        if (!payload || (!state.approved && !state.isHost)) return;
+        if (!payload) return;
+        if (!state.approved && !state.isHost) {
+          if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+          } else {
+            return;
+          }
+        }
         state.mode = payload.mode || "rush";
         state.durationSec = payload.durationSec || 60;
         state.startAt = payload.startAt || Date.now();
@@ -870,17 +955,28 @@
         if (state.running) finishGame();
       });
 
-      channel.subscribe(async (status) => {
+      channel.subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setRtBadge("on", "실시간 연결됨");
-          await channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() });
+          // Update Host Start button immediately on same tick; track presence in parallel (non-blocking)
+          updateHostSettingLocks();
+          try {
+            channel.track({ name: state.nickname, colorId: state.myColorId, isHost: asHost, joinedAt: Date.now() });
+          } catch (_) {}
           if (!asHost) {
-            send("join_request", { id: myId, name: state.nickname, colorId: state.myColorId });
-            toast(`방 ${code}에 입장 승인을 요청했습니다.`);
+            const reqJoin = () => {
+              if (!channel || state.approved) return;
+              send("join_request", { id: myId, name: state.nickname, colorId: state.myColorId });
+              send("state_request", {});
+            };
+            reqJoin();
+            setTimeout(reqJoin, 400);
+            setTimeout(reqJoin, 1000);
+            setTimeout(reqJoin, 2200);
+            toast(`방 ${code}에 입장 요청을 보냈습니다.`);
           } else {
             toast(`방 ${code} 생성 완료!`);
           }
-          updateHostSettingLocks();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           setRtBadge("err", "연결 실패");
           toast("실시간 방 연결에 실패했습니다.");
@@ -1061,7 +1157,30 @@
 
     function startMatchLocal(isHostStart) {
       if (isHostStart) {
-        state.players.forEach((p) => { p.score = 0; });
+        // Ensure Host is always in state.players
+        if (!state.players.some((p) => p.id === myId)) {
+          state.players.unshift({ id: myId, name: state.nickname || "방장", colorId: state.myColorId, score: 0, isHost: true });
+        }
+        // Auto-approve any pending joiners so 2-player tests never stall
+        if (state.pending.length > 0) {
+          state.pending.forEach((req) => {
+            if (!state.players.some((p) => p.id === req.id)) {
+              state.players.push({ id: req.id, name: req.name || "참가자", colorId: req.colorId, score: 0, isHost: false });
+            }
+          });
+          state.pending = [];
+        }
+        // Resolve duplicate color/icon combos automatically without blocking start
+        const used = new Set();
+        state.players.forEach((p) => {
+          if (used.has(p.colorId)) {
+            const free = PALETTE.find((pl) => !used.has(pl.id));
+            if (free) p.colorId = free.id;
+          }
+          used.add(p.colorId);
+          if (p.id === myId) state.myColorId = p.colorId;
+          p.score = 0;
+        });
         state.startAt = Date.now();
         state.endAt = state.startAt + state.durationSec * 1000;
         send("game_start", {
