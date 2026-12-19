@@ -342,6 +342,7 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
+  <script src="./avatar.js"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -372,7 +373,7 @@
           <button class="seg-btn" id="tabJoin">🔑 방 참가하기 (참가자)</button>
         </div>
 
-        <div class="field-label">내 닉네임</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;"><span class="field-label" style="margin:0;">내 닉네임</span><button type="button" id="btnMesclaAvatar"></button></div>
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력 (예: 민수)" />
 
         <div id="createPanel" style="margin-top:10px;">
@@ -627,6 +628,25 @@
       }
     });
 
+
+    if (window.PartyHubAvatar) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnMesclaAvatar"));
+      window.addEventListener("partyhub-avatar-changed", (ev) => {
+        const av = ev.detail || "";
+        const me = state.players.find((p) => p.id === myId);
+        if (me) { me.avatar = av; renderLobbyMembers(); }
+        if (channel && state.approved) send("avatar_update", { playerId: myId, avatar: av });
+      });
+    }
+    function _attachMesclaAvListener() {
+      if (!channel) return;
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => {
+        if (!payload) return;
+        const p = state.players.find((x) => x.id === payload.playerId);
+        if (p) { p.avatar = payload.avatar || ""; renderLobbyMembers(); if (state.running) renderScoreboard(); }
+      });
+    }
+    const _origMesclaDisc = disconnectRoom;
     function disconnectRoom() {
       if (channel && sbClient) {
         try { sbClient.removeChannel(channel); } catch (_) {}
@@ -773,7 +793,7 @@
           const free = PALETTE.find((pl) => !state.players.some((p) => p.colorId === pl.id));
           cid = free ? free.id : 0;
         }
-        state.players.push({ id: req.id, name: req.name || "참가자", colorId: cid, score: 0, isHost: false });
+        state.players.push({ id: req.id, name: req.name || "참가자", colorId: cid, score: 0, isHost: false, avatar: req.avatar || "" });
       }
       // Optimistic same-tick UI update (enables Start button immediately)
       renderComboSelector();
@@ -802,7 +822,7 @@
       state.approved = asHost;
 
       if (asHost) {
-        state.players = [{ id: myId, name: state.nickname, colorId: state.myColorId, score: 0, isHost: true }];
+        state.players = [{ id: myId, name: state.nickname, colorId: state.myColorId, score: 0, isHost: true, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
         document.getElementById("onlineRoomBox").style.display = "block";
         document.getElementById("waitApprovalBanner").style.display = "none";
       } else {
@@ -859,7 +879,7 @@
           return;
         }
         if (!state.pending.some((x) => x.id === payload.id)) {
-          const req = { id: payload.id, name: payload.name || "참가자", colorId: typeof payload.colorId === "number" ? payload.colorId : 0 };
+          const req = { id: payload.id, name: payload.name || "참가자", colorId: typeof payload.colorId === "number" ? payload.colorId : 0, avatar: payload.avatar || "" };
           if (state.autoApprove) {
             approveJoiner(req, true);
             sfx.hit();
@@ -981,7 +1001,7 @@
           if (!asHost) {
             const reqJoin = () => {
               if (!channel || state.approved) return;
-              send("join_request", { id: myId, name: state.nickname, colorId: state.myColorId });
+              send("join_request", { id: myId, name: state.nickname, colorId: state.myColorId, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" });
               send("state_request", {});
             };
             reqJoin();
@@ -1085,7 +1105,7 @@
       strip.innerHTML = sorted.map((p) => {
         const pal = PALETTE[p.colorId % PALETTE.length];
         return `<span class="sb-chip${p.id === myId ? " me" : ""}" style="border-color:${pal.color};">
-          <span class="sb-ico" style="background:${pal.bg};">${iconSvg(pal, 13)}</span>
+          ${p.avatar ? `<span style="position:relative;display:inline-flex;"><img class="ph-avatar-circle" src="${p.avatar}" style="width:20px;height:20px;border-color:${pal.color};" alt=""/><span style="position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border-radius:50%;background:${pal.bg};display:flex;align-items:center;justify-content:center;">${iconSvg(pal, 7)}</span></span>` : `<span class="sb-ico" style="background:${pal.bg};">${iconSvg(pal, 13)}</span>`}
           <span>${p.name}</span>
           <span class="sb-score" style="color:${pal.color};">${p.score}</span>
         </span>`;

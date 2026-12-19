@@ -755,6 +755,7 @@
       border-color: rgba(255, 42, 75, 0.55);
     }
   </style>
+  <script src="./avatar.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -3012,6 +3013,30 @@
       attachGateLogoutWatcher();
       checkHubStatusOnLoad();
     }
+  })();
+  </script>
+
+  <script>
+  (() => {
+    function mountScramAvatar() {
+      if (!window.PartyHubAvatar) return;
+      if (document.getElementById("btnScramAvatar")) return;
+      const host = document.querySelector(".gate-card") || document.body;
+      const bar = document.createElement("div");
+      bar.style.cssText = "display:flex;justify-content:flex-end;margin:6px 0;";
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.id = "btnScramAvatar";
+      bar.appendChild(btn);
+      if (host === document.body) {
+        bar.style.cssText = "position:fixed;top:10px;right:10px;z-index:1200;";
+        document.body.appendChild(bar);
+      } else {
+        host.insertBefore(bar, host.firstChild);
+      }
+      window.PartyHubAvatar.mountButton(btn);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountScramAvatar);
+    else mountScramAvatar();
   })();
   </script>
 </body>

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>송년회 추첨기 4종 · 파티 게임 허브</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./avatar.js"></script>
+  <style>
+    :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body {
+      margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+      background:radial-gradient(circle at 20% 0%,#31102f 0%,#0b1120 46%,#050811 100%);
+      color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    }
+    button, input, textarea { font-family:inherit; }
+    .app { display:flex; flex-direction:column; width:100%; height:100%; }
+    .top-bar {
+      display:flex; align-items:center; justify-content:space-between; padding:11px 14px;
+      background:rgba(15,23,42,0.92); border-bottom:1px solid var(--line); flex-shrink:0;
+    }
+    .back-link {
+      text-decoration:none; color:#cbd5e1; font-size:13px; font-weight:800;
+      padding:6px 10px; border-radius:10px; background:rgba(30,41,59,0.85); border:1px solid var(--line);
+    }
+    .brand h1 {
+      margin:0; font-size:17px; font-weight:900;
+      background:linear-gradient(90deg,#facc15,#fb7185,#a78bfa);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+    .scroll { flex:1; overflow-y:auto; padding:12px 14px 28px; width:100%; max-width:540px; margin:0 auto; }
+    .card {
+      background:rgba(17,24,39,0.9); border:1px solid var(--line); border-radius:18px;
+      padding:13px; margin-bottom:12px; box-shadow:0 12px 28px rgba(0,0,0,0.32);
+    }
+    .mode-tabs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+    .mode-tab {
+      padding:9px 4px; border-radius:12px; border:1px solid var(--line);
+      background:rgba(15,23,42,0.85); color:#cbd5e1; font-size:11.5px; font-weight:900; cursor:pointer;
+    }
+    .mode-tab.active {
+      background:linear-gradient(135deg,#f59e0b,#ec4899); color:#fff; border-color:rgba(255,255,255,0.4);
+    }
+    .stage-wrap {
+      position:relative; width:100%; aspect-ratio:1/1; max-height:360px; margin:0 auto 10px;
+      background:rgba(2,6,23,0.75); border:1px solid var(--line); border-radius:18px; overflow:hidden;
+    }
+    canvas#drawCanvas { width:100%; height:100%; display:block; }
+    .btn-primary {
+      width:100%; min-height:50px; padding:12px 16px; border-radius:14px; border:0;
+      background:linear-gradient(135deg,#facc15,#f97316,#ec4899); color:#0f172a;
+      font-size:15.5px; font-weight:900; cursor:pointer; touch-action:manipulation;
+    }
+    .btn-primary:disabled { opacity:0.55; cursor:not-allowed; }
+    .btn-secondary {
+      padding:9px 12px; border-radius:11px; border:1px solid rgba(56,189,248,0.45);
+      background:rgba(14,165,233,0.16); color:#e0f2fe; font-size:12.5px; font-weight:800; cursor:pointer;
+    }
+    textarea {
+      width:100%; min-height:68px; padding:9px 11px; border-radius:12px;
+      border:1px solid var(--line); background:rgba(2,6,23,0.75); color:#f8fafc;
+      font-size:13px; font-weight:700; resize:vertical; outline:none;
+    }
+    .room-row { display:grid; grid-template-columns:1fr auto auto; gap:6px; margin-top:8px; }
+    .text-input {
+      padding:9px 10px; border-radius:10px; border:1px solid var(--line);
+      background:rgba(2,6,23,0.72); color:#f8fafc; font-size:13px; font-weight:700; outline:none;
+    }
+    .overlay {
+      position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center;
+      padding:20px; background:rgba(2,6,23,0.86); backdrop-filter:blur(8px);
+    }
+    .overlay.show { display:flex; }
+    .overlay-card {
+      width:100%; max-width:340px; background:#0f172a; border:2px solid rgba(250,204,21,0.65);
+      border-radius:24px; padding:24px; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.65);
+    }
+    .win-name { font-size:30px; font-weight:900; color:#fef08a; margin:8px 0 4px; }
+    .toast {
+      position:fixed; top:56px; left:50%; transform:translate(-50%,-12px); z-index:260;
+      opacity:0; pointer-events:none; padding:9px 15px; border-radius:999px;
+      background:rgba(15,23,42,0.96); color:#f8fafc; border:1px solid rgba(250,204,21,0.5);
+      font-size:13px; font-weight:800; transition:all 0.2s ease; white-space:nowrap;
+    }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top-bar">
+      <a class="back-link" href="./index.html">← 게임 선택</a>
+      <div class="brand"><h1>송년회 추첨기</h1></div>
+      <button type="button" id="btnDrawAvatar"></button>
+    </header>
+
+    <div class="scroll">
+      <div class="mode-tabs" id="modeTabs">
+        <button type="button" class="mode-tab active" data-mode="roulette">🎡 룰렛</button>
+        <button type="button" class="mode-tab" data-mode="domino">🁣 도미노</button>
+        <button type="button" class="mode-tab" data-mode="marble">🔮 구슬</button>
+        <button type="button" class="mode-tab" data-mode="race">🏃 레이스</button>
+      </div>
+
+      <div class="card">
+        <div class="stage-wrap"><canvas id="drawCanvas" width="360" height="360"></canvas></div>
+        <button type="button" class="btn-primary" id="btnStartDraw">🎲 추첨 시작!</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:13px;font-weight:900;">📝 참가자 목록 (쉼표 또는 줄바꿈 구분)</span>
+          <span id="countLabel" style="font-size:11.5px;color:#fde047;font-weight:800;">0명</span>
+        </div>
+        <textarea id="inpNames" placeholder="민수, 영희, 철수, 지민, 수현">민수, 영희, 철수, 지민, 수현, 동현</textarea>
+        <div style="font-size:11px;color:#94a3b8;margin-top:8px;">선택 사항: 실시간 방(`draw-room-코드`)에 연결하면 입장한 친구들이 자동 추가됩니다.</div>
+        <div class="room-row">
+          <input class="text-input" id="inpRoomCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리 (선택)" />
+          <button type="button" class="btn-secondary" id="btnHostRoom">방 생성</button>
+          <button type="button" class="btn-secondary" id="btnJoinRoom">참가</button>
+        </div>
+      </div>
+
+      <div class="card" style="font-size:12px;color:#cbd5e1;line-height:1.6;">
+        <strong>📖 추첨기 4종 안내</strong><br/>
+        • <strong>룰렛</strong>: 원형 돌림판 회전 후 상단 화살표에 멈춘 사람 당첨<br/>
+        • <strong>도미노</strong>: 원형 도미노가 하나씩 쓰러지며 <strong>마지막 1명</strong> 당첨<br/>
+        • <strong>구슬</strong>: 핀·회전 십자가 장애물을 통과해 먼저 도착한 1등 당첨<br/>
+        • <strong>레이스</strong>: 아바타들이 달려 결승선을 먼저 통과한 1등 당첨
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="winOverlay">
+    <div class="overlay-card">
+      <div style="font-size:44px;" id="winIcon">🎉</div>
+      <div style="font-size:13px;font-weight:800;color:#94a3b8;">🎊 당첨을 축하합니다! 🎊</div>
+      <div class="win-name" id="winName">-</div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:16px;" id="winModeLabel">-</div>
+      <button type="button" class="btn-primary" id="btnRedraw">🔁 다시 추첨하기</button>
+      <button type="button" class="btn-secondary" id="btnCloseWin" style="width:100%;margin-top:8px;">닫기</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    if (localStorage.getItem("partyHubApproved") !== "true") { window.location.replace("./index.html"); return; }
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const COLORS = ["#ef4444","#0ea5e9","#22c55e","#f59e0b","#a855f7","#ec4899","#06b6d4","#eab308","#6366f1","#14b8a6"];
+
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+    const myNick = localStorage.getItem("partyHubNickname") || "참가자";
+    let mode = "roulette", busy = false, rafId = null, sbClient = null, channel = null, toastTimer = null;
+    const roomPhotos = new Map();
+
+    function toast(m) { const el=document.getElementById("toast"); el.textContent=m; el.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),2200); }
+    function getNames() {
+      const raw = document.getElementById("inpNames").value;
+      const arr = raw.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
+      document.getElementById("countLabel").textContent = `${arr.length}명`;
+      return arr;
+    }
+    function stopAnim() { if(rafId){ cancelAnimationFrame(rafId); rafId=null; } busy=false; document.getElementById("btnStartDraw").disabled=false; }
+
+    function showWinner(name, label) {
+      stopAnim();
+      const ph = roomPhotos.get(name) || (name === myNick && window.PartyHubAvatar ? window.PartyHubAvatar.get() : "");
+      document.getElementById("winIcon").innerHTML = ph
+        ? `<img class="ph-avatar-circle" src="${ph}" style="width:74px;height:74px;border:3px solid #fde047;" alt=""/>`
+        : "🎉";
+      document.getElementById("winName").textContent = name;
+      document.getElementById("winModeLabel").textContent = label;
+      document.getElementById("winOverlay").classList.add("show");
+    }
+
+    const cv = document.getElementById("drawCanvas"), ctx = cv.getContext("2d");
+
+    // 1. Roulette
+    function drawWheel(names, angle) {
+      const W=cv.width, H=cv.height, cx=W/2, cy=H/2, r=146;
+      ctx.clearRect(0,0,W,H);
+      if(!names.length) return;
+      const step = Math.PI*2 / names.length;
+      names.forEach((n,i)=>{
+        const a0 = angle + i*step, a1 = a0 + step;
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,a1); ctx.closePath();
+        ctx.fillStyle = COLORS[i%COLORS.length]; ctx.fill();
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.translate(cx,cy); ctx.rotate(a0+step/2);
+        ctx.fillStyle="#fff"; ctx.font="bold 14px sans-serif"; ctx.textAlign="right";
+        ctx.fillText(n.slice(0,7), r-14, 5); ctx.restore();
+      });
+      ctx.fillStyle="#f8fafc"; ctx.beginPath(); ctx.arc(cx,cy,18,0,Math.PI*2); ctx.fill();
+      // Top pointer
+      ctx.fillStyle="#facc15"; ctx.beginPath(); ctx.moveTo(cx, 26); ctx.lineTo(cx-12, 6); ctx.lineTo(cx+12, 6); ctx.closePath(); ctx.fill();
+    }
+    function runRoulette(names) {
+      busy=true; let angle=0, vel=0.38+Math.random()*0.22;
+      const tick=()=>{
+        angle+=vel; vel*=0.985;
+        drawWheel(names, angle);
+        if(vel<0.003){
+          const step=Math.PI*2/names.length;
+          const norm = ((-Math.PI/2 - angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+          const idx = Math.floor(norm / step) % names.length;
+          showWinner(names[idx], "🎡 룰렛 추첨 결과"); return;
+        }
+        rafId=requestAnimationFrame(tick);
+      };
+      rafId=requestAnimationFrame(tick);
+    }
+
+    // 2. Domino (circle of dominoes falling until 1 last standing winner)
+    function runDomino(names) {
+      busy=true;
+      const fallen = new Set();
+      const order = names.map((_,i)=>i);
+      for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+      const winnerIdx = order.pop();
+      let step=0, lastT=performance.now();
+      const W=cv.width, H=cv.height, cx=W/2, cy=H/2, r=122;
+      const draw=()=>{
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle="#94a3b8"; ctx.font="bold 12px sans-serif"; ctx.textAlign="center";
+        ctx.fillText(`남은 도미노: ${names.length - fallen.size}개`, cx, cy);
+        names.forEach((n,i)=>{
+          const a = -Math.PI/2 + (i*Math.PI*2/names.length);
+          const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
+          const isDown=fallen.has(i);
+          ctx.save(); ctx.translate(x,y); ctx.rotate(a+Math.PI/2 + (isDown?1.15:0));
+          ctx.fillStyle = isDown?"rgba(71,85,105,0.55)":COLORS[i%COLORS.length];
+          ctx.fillRect(-13,-22,26,44);
+          ctx.strokeStyle = isDown?"#475569":"#fff"; ctx.lineWidth=1.5; ctx.strokeRect(-13,-22,26,44);
+          ctx.restore();
+          ctx.fillStyle=isDown?"#64748b":"#f8fafc"; ctx.font="bold 11px sans-serif"; ctx.textAlign="center";
+          ctx.fillText(n.slice(0,4), x, y+34);
+        });
+      };
+      const tick=(now)=>{
+        if(now-lastT > Math.max(240, 620 - names.length*15)){
+          lastT=now;
+          if(step<order.length){ fallen.add(order[step++]); }
+          else { draw(); showWinner(names[winnerIdx], "🁣 도미노 최후의 1명!"); return; }
+        }
+        draw(); rafId=requestAnimationFrame(tick);
+      };
+      rafId=requestAnimationFrame(tick);
+    }
+
+    // 3. Marble Race (pegs + rotating crossbar)
+    function runMarble(names) {
+      busy=true;
+      const W=cv.width, H=cv.height;
+      const balls = names.map((n,i)=>({ name:n, color:COLORS[i%COLORS.length], x:60+(i+0.5)*((W-120)/names.length), y:22, vx:(Math.random()-0.5)*1.6, vy:0.5+Math.random()*0.6 }));
+      let crossAngle = 0;
+      const pegs=[];
+      for(let row=0;row<4;row++){ for(let col=0;col<5;col++){ pegs.push({x:58+col*61+(row%2?30:0), y:78+row*58}); } }
+      const tick=()=>{
+        ctx.clearRect(0,0,W,H); crossAngle+=0.055;
+        // Finish line
+        ctx.fillStyle="#ef4444"; ctx.fillRect(0,H-24,W,6);
+        ctx.fillStyle="#facc15"; ctx.font="bold 11px sans-serif"; ctx.textAlign="center"; ctx.fillText("FINISH",W/2,H-28);
+        // Rotating crossbar
+        ctx.save(); ctx.translate(W/2, H/2+24); ctx.rotate(crossAngle);
+        ctx.fillStyle="#38bdf8"; ctx.fillRect(-75,-6,150,12); ctx.fillRect(-6,-75,12,150); ctx.restore();
+        // Pegs
+        ctx.fillStyle="#cbd5e1"; pegs.forEach(pg=>{ ctx.beginPath(); ctx.arc(pg.x,pg.y,5,0,Math.PI*2); ctx.fill(); });
+        // Balls
+        for(const b of balls){
+          b.vy+=0.09; b.x+=b.vx; b.y+=b.vy;
+          if(b.x<16||b.x>W-16) b.vx*=-0.8;
+          for(const pg of pegs){
+            const dx=b.x-pg.x, dy=b.y-pg.y, dist=Math.hypot(dx,dy);
+            if(dist<17&&dist>0.1){ b.vx=(dx/dist)*2.3+(Math.random()-0.5)*0.6; b.vy=Math.max(0.6,(dy/dist)*1.8); }
+          }
+          // Crossbar bump
+          if(Math.hypot(b.x-W/2, b.y-(H/2+24))<62) b.vx += Math.sin(crossAngle)*0.35;
+          ctx.fillStyle=b.color; ctx.beginPath(); ctx.arc(b.x,b.y,12,0,Math.PI*2); ctx.fill();
+          ctx.strokeStyle="#fff"; ctx.lineWidth=1.5; ctx.stroke();
+          ctx.fillStyle="#fff"; ctx.font="bold 10px sans-serif"; ctx.textAlign="center"; ctx.fillText(b.name.slice(0,3),b.x,b.y+3.5);
+          if(b.y>=H-24){ showWinner(b.name, "🔮 구슬 레이스 1등!"); return; }
+        }
+        rafId=requestAnimationFrame(tick);
+      };
+      rafId=requestAnimationFrame(tick);
+    }
+
+    // 4. Mini Race
+    function runMiniRace(names) {
+      busy=true;
+      const W=cv.width, H=cv.height;
+      const runners = names.map((n,i)=>({ name:n, color:COLORS[i%COLORS.length], x:28 }));
+      const tick=()=>{
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle="#ef4444"; ctx.fillRect(W-34,0,4,H);
+        const laneH = Math.min(46, (H-20)/runners.length);
+        for(let i=0;i<runners.length;i++){
+          const r=runners[i];
+          r.x += 0.8 + Math.random()*3.2;
+          const y=18+i*laneH+laneH/2;
+          ctx.fillStyle="rgba(30,41,59,0.75)"; ctx.fillRect(14,y-14,W-48,28);
+          ctx.fillStyle=r.color; ctx.fillRect(14,y-14,Math.max(8,r.x-14),28);
+          ctx.fillStyle="#fff"; ctx.font="bold 12px sans-serif"; ctx.textAlign="left";
+          ctx.fillText(r.name, 20, y+4);
+          ctx.font="20px sans-serif"; ctx.fillText("🏃", r.x-6, y+6);
+          if(r.x>=W-34){ showWinner(r.name, "🏃 미니 추첨 레이스 1등!"); return; }
+        }
+        rafId=requestAnimationFrame(tick);
+      };
+      rafId=requestAnimationFrame(tick);
+    }
+
+    function previewStatic() {
+      const names = getNames();
+      if (mode === "roulette") drawWheel(names, -Math.PI/2);
+      else {
+        ctx.clearRect(0,0,cv.width,cv.height);
+        ctx.fillStyle="#cbd5e1"; ctx.font="bold 16px sans-serif"; ctx.textAlign="center";
+        const lbl = mode==="domino"?"🁣 도미노 추첨 준비됨":mode==="marble"?"🔮 구슬 레이스 준비됨":"🏃 미니 추첨 레이스 준비됨";
+        ctx.fillText(lbl, cv.width/2, cv.height/2);
+        ctx.fillStyle="#94a3b8"; ctx.font="12px sans-serif";
+        ctx.fillText(`${names.length}명 참가 · 아래 버튼으로 시작`, cv.width/2, cv.height/2+24);
+      }
+    }
+
+    function startDraw() {
+      const names = getNames();
+      if (names.length < 2) { toast("최소 2명 이상 이름을 입력해 주세요!"); return; }
+      stopAnim();
+      document.getElementById("btnStartDraw").disabled = true;
+      if (mode === "roulette") runRoulette(names);
+      else if (mode === "domino") runDomino(names);
+      else if (mode === "marble") runMarble(names);
+      else runMiniRace(names);
+    }
+
+    // Optional live room sync (auto-adds joined players to name box)
+    function connectDrawRoom(code, asHost) {
+      if (!/^\d{4}$/.test(code)) { toast("4자리 숫자 방 코드 입력"); return; }
+      if (!window.supabase || !window.supabase.createClient) { toast("Supabase 로드 실패"); return; }
+      if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      if (channel) { try{sbClient.removeChannel(channel);}catch(_){} }
+      channel = sbClient.channel(`draw-room-${code}`, { config: { broadcast: { self: false } } });
+      channel.on("broadcast", { event: "join" }, ({ payload }) => {
+        if (!payload || !payload.name) return;
+        if (payload.photo) roomPhotos.set(payload.name, payload.photo);
+        const cur = getNames();
+        if (!cur.includes(payload.name)) {
+          cur.push(payload.name);
+          document.getElementById("inpNames").value = cur.join(", ");
+          previewStatic();
+          toast(`👋 ${payload.name}님 자동 추가!`);
+        }
+      });
+      channel.subscribe((s) => {
+        if (s === "SUBSCRIBED") {
+          toast(`방 ${code} 연결 완료!`);
+          if (!asHost) {
+            channel.send({ type:"broadcast", event:"join", payload:{ name: myNick, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" } }).catch(()=>{});
+          }
+        }
+      });
+    }
+
+    // Bindings
+    if (window.PartyHubAvatar) window.PartyHubAvatar.mountButton(document.getElementById("btnDrawAvatar"));
+    document.querySelectorAll(".mode-tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        stopAnim();
+        document.querySelectorAll(".mode-tab").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active"); mode = b.dataset.mode; previewStatic();
+      });
+    });
+    document.getElementById("inpNames").addEventListener("input", () => { if(!busy) previewStatic(); });
+    document.getElementById("btnStartDraw").addEventListener("click", startDraw);
+    document.getElementById("btnRedraw").addEventListener("click", () => { document.getElementById("winOverlay").classList.remove("show"); startDraw(); });
+    document.getElementById("btnCloseWin").addEventListener("click", () => document.getElementById("winOverlay").classList.remove("show"));
+    document.getElementById("btnHostRoom").addEventListener("click", () => {
+      const code = String(Math.floor(1000 + Math.random()*9000));
+      document.getElementById("inpRoomCode").value = code;
+      connectDrawRoom(code, true);
+    });
+    document.getElementById("btnJoinRoom").addEventListener("click", () => connectDrawRoom(document.getElementById("inpRoomCode").value.trim(), false));
+    previewStatic();
+
+    // Hub Gate Logout & check_status
+    function hubForceLogout(msg){ localStorage.removeItem("partyHubApproved"); try{toast(msg);alert(msg);}catch(_){} window.location.replace("./index.html"); }
+    function attachGateLogoutWatcher(){
+      if(!hubPlayerId) return; if(!window.supabase||!window.supabase.createClient){setTimeout(attachGateLogoutWatcher,600);return;}
+      try{ const gc=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); const ch=gc.channel("hub-room-GATE",{config:{broadcast:{self:false}}}); ch.on("broadcast",{event:"force_logout"},({payload})=>{if(payload&&payload.playerId===hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다.");}); ch.subscribe(); }catch(_){}
+    }
+    async function checkHubStatusOnLoad(){
+      if(localStorage.getItem("partyHubApproved")!=="true"||!hubPlayerId) return;
+      try{ const r=await fetch(HUB_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"check_status",playerId:hubPlayerId})}); if(!r.ok) return; const d=await r.json(); if(d&&(d.status==="revoked"||d.status==="rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다."); }catch(_){}
+    }
+    attachGateLogoutWatcher(); checkHubStatusOnLoad();
+  })();
+  </script>
+</body>
+</html>

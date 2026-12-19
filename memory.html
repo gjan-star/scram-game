@@ -362,6 +362,7 @@
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
   </style>
+  <script src="./avatar.js"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -381,7 +382,7 @@
           <button type="button" class="tab-btn" id="tabJoin">방 참가하기</button>
         </div>
 
-        <div class="field-label">내 닉네임</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;"><span class="field-label" style="margin:0;">내 닉네임</span><button type="button" id="btnMemAvatar"></button></div>
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
 
         <div id="createPanel" style="margin-top:10px;">
@@ -686,7 +687,7 @@
         return `<div class="member-row">
           <span style="display:inline-flex;align-items:center;gap:8px;">
             <span style="font-size:11px;color:#94a3b8;width:18px;">${i + 1}.</span>
-            <span class="id-badge" style="background:${pal.bg};">${iconSvg(pal, 15)}</span>
+            ${p.avatar ? `<span style="position:relative;display:inline-flex;"><img class="ph-avatar-circle" src="${p.avatar}" style="width:26px;height:26px;border-color:${pal.color};" alt=""/><span style="position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:${pal.bg};display:flex;align-items:center;justify-content:center;">${iconSvg(pal, 8)}</span></span>` : `<span class="id-badge" style="background:${pal.bg};">${iconSvg(pal, 15)}</span>`}
             <span>${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#38bdf8;'>(나)</small>" : ""}</span>
           </span>
           <span style="font-size:11.5px;font-weight:800;color:${pal.color};">${pal.name}</span>
@@ -750,7 +751,7 @@
       state.pending = state.pending.filter((x) => x.id !== req.id);
       if (!state.players.some((p) => p.id === req.id)) {
         const tileId = pickFreeTileId(req.tileId);
-        state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileId, eliminated: false });
+        state.players.push({ id: req.id, name: req.name || "참가자", isHost: false, tileId, eliminated: false, avatar: req.avatar || "" });
       }
       renderTileSelector();
       renderLobbyMembers();
@@ -795,7 +796,7 @@
       state.approved = asHost;
 
       if (asHost) {
-        state.players = [{ id: myId, name: state.nickname, isHost: true, tileId: state.myTileId, eliminated: false }];
+        state.players = [{ id: myId, name: state.nickname, isHost: true, tileId: state.myTileId, eliminated: false, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
         document.getElementById("onlineRoomBox").style.display = "block";
         document.getElementById("waitApprovalBanner").style.display = "none";
       } else {
@@ -843,7 +844,7 @@
           return;
         }
         if (!state.pending.some((x) => x.id === payload.id)) {
-          const req = { id: payload.id, name: payload.name || "참가자", tileId: typeof payload.tileId === "number" ? payload.tileId : 1 };
+          const req = { id: payload.id, name: payload.name || "참가자", tileId: typeof payload.tileId === "number" ? payload.tileId : 1, avatar: payload.avatar || "" };
           if (state.autoApprove) {
             approveJoiner(req, true);
             sfx.ok();
@@ -925,6 +926,7 @@
         showWinnerOverlay(payload.winnerId, payload.turns, payload.maxLen);
       });
 
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = getPlayer(payload.playerId); if (p) { p.avatar = payload.avatar || ""; renderLobbyMembers(); } });
       channel.on("broadcast", { event: "back_lobby" }, () => returnToLobbyLocal());
 
       channel.subscribe((status) => {
@@ -937,7 +939,7 @@
           if (!asHost) {
             const reqJoin = () => {
               if (!channel || state.approved) return;
-              send("join_request", { id: myId, name: state.nickname, tileId: state.myTileId });
+              send("join_request", { id: myId, name: state.nickname, tileId: state.myTileId, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" });
               send("state_request", {});
             };
             reqJoin();
@@ -1091,7 +1093,7 @@
         const pal = PALETTE[(p.tileId ?? idx) % PALETTE.length];
         const cls = "order-chip" + (pid === activeId && !p.eliminated ? " active" : "") + (p.eliminated ? " out" : "");
         return `<span class="${cls}">
-          <span class="mini-swatch" style="background:${pal.bg};">${iconSvg(pal, 11)}</span>
+          ${p.avatar ? `<img class="ph-avatar-circle" src="${p.avatar}" style="width:18px;height:18px;border-color:${pal.color};" alt=""/>` : `<span class="mini-swatch" style="background:${pal.bg};">${iconSvg(pal, 11)}</span>`}
           <span>${p.eliminated ? "✗ " : (pid === activeId ? "▶ " : "")}${p.name}</span>
         </span>`;
       }).join("");
@@ -1452,6 +1454,16 @@
       } catch (_) {}
     }
 
+
+    if (window.PartyHubAvatar) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnMemAvatar"));
+      window.addEventListener("partyhub-avatar-changed", (ev) => {
+        const av = ev.detail || "";
+        const me = getPlayer(myId);
+        if (me) { me.avatar = av; renderLobbyMembers(); }
+        if (channel && state.approved) send("avatar_update", { playerId: myId, avatar: av });
+      });
+    }
     attachGateLogoutWatcher();
     checkHubStatusOnLoad();
   })();

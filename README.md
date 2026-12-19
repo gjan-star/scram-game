@@ -1,32 +1,32 @@
-# 파티 게임 허브 (MESCLA! + SCRAM)
+# 파티 게임 허브 (총 8종 실시간 멀티플레이)
 
-링크 **단 하나**로 친구들과 **MESCLA!**(초고속 컬러·아이콘 반응 속도 게임)와 **SCRAM**(야외 GPS 술래잡기 & 자동 축소 자기장)을 모두 즐길 수 있는 통합 GitHub Pages 패키지입니다. 두 게임 모두 이미 **Supabase Realtime**이 연결되어 있어 별도 서버나 DB 설정 없이 바로 멀티플레이가 가능합니다.
+링크 **단 하나**로 친구들과 8종의 실시간 멀티플레이 파티 게임을 즐길 수 있는 통합 GitHub Pages 패키지입니다. 모든 게임은 **Supabase Realtime**으로 연동되며, 별도 서버나 DB 구축 없이 정적 파일 업로드만으로 바로 실행할 수 있습니다.
 
 ## 포함 파일 구성
 
-- `index.html` — **파티 게임 허브** (게임 선택 런처, 외부 의존성 없음)
-- `mescla.html` — **MESCLA!** (한 화면 1~4인 로컬 + Supabase `mescla-room-<코드>` 인터넷 멀티, 러시/홀드/페어 모드, 설명서 인포그래픽 내장)
-- `scram.html` — **SCRAM** (실제 GPS + OpenStreetMap 다크/라이트 지도, 방장 PIN/입장 제어, 경기 중 구역 고정 & 4단계 배그식 자기장, GPS 근접 교차검증 검거, 가이드 인포그래픽 내장)
+- `index.html` — **파티 게임 허브** (텔레그램 출입 승인 게이트, **📱 QR 코드 초대 모달**, 아바타 설정, 게임 8종 런처)
+- `avatar.js` — **공통 프로필 사진 모듈** (`📸 카메라로 바로 찍기` + `🖼️ 앨범에서 선택` + 터치 드래그/확대 크롭 + `96×96px` 경량 압축 저장 `partyHubAvatar` + `🗑️ 사진 삭제`)
+- `mescla.html` — **MESCLA!** (`mescla-room-<code>`, 초고속 컬러·아이콘 반응 속도 게임, 러시/홀드/페어 모드, 설명서 인포그래픽 내장)
+- `scram.html` — **SCRAM** (`scram-room-<code>`, 야외 GPS 술래잡기 & 4단계 배그식 축소 자기장, 교차검증 검거, 가이드 인포그래픽 내장)
+- `memory.html` — **ECHO MEMORY** (`memory-room-<code>`, 1인 1타일 · 매 턴 새 랜덤 시퀀스 협동 에코 메모리, 최대 12명 비중복)
+- `commute.html` — **출근길 레이스** (`commute-room-<code>`, 타이밍 맞춰 허들·버스·택시·경비원 돌파 레이스)
+- `tug.html` — **줄다리기** (`tug-room-<code>`, 고공 철교 위 핑크 vs 민트 비대칭 팀전 & MVP)
+- `sled.html` — **펭귄 썰매 대회** (`sled-room-<code>`, 모바일 자이로 기울기 전용 2.5D 설원 레이스, iOS 권한/영점 잡기 지원)
+- `draw.html` — **송년회 추첨기 4종** (`draw-room-<code>`, 룰렛·도미노·구슬 레이스·미니 추첨 레이스, 직접 입력 및 실시간 방 자동 추가)
+- `blow.html` — **마이크 대결** (`blow-room-<code>`, 풍선 키우기(터트리기) & 8초 함성 대결, Web Audio 마이크 실시간 연동)
 - `.nojekyll` — GitHub Pages 정적 파일 정상 서빙용 빈 파일
-- `README.md` — 배포 안내서
+- `README.md` — 배포 및 사용 안내서
 
-## GitHub Pages로 무료 배포하기 (초보자용, 2분 완성)
+## GitHub Pages로 무료 배포하기
 
 1. [GitHub](https://github.com/) 로그인 → 오른쪽 위 `+` → **New repository** 클릭.
-2. 저장소 이름(예: `party-games`) 입력, **Public** 선택 후 **Create repository** 클릭.
-3. 저장소에서 **Add file** → **Upload files** 클릭.
-4. 압축을 푼 **`index.html`, `mescla.html`, `scram.html`, `.nojekyll`** 파일을 한꺼번에 드래그 앤 드롭한 뒤 **Commit changes** 클릭.
-5. **Settings** → 왼쪽 메뉴 **Pages** → Source를 **Deploy from a branch**, Branch를 `main` / `/ (root)`로 선택 후 **Save**.
-6. 1~2분 뒤 표시되는 `https://<본인아이디>.github.io/<저장소이름>/` 주소를 카카오톡에 공유하면 친구들이 링크 하나로 두 게임을 모두 플레이할 수 있습니다!
+2. 저장소 이름 입력, **Public** 선택 후 **Create repository** 클릭.
+3. **Add file** → **Upload files**에서 압축을 푼 **모든 파일**(HTML 9개, `avatar.js`, `.nojekyll`, `README.md`)을 드래그 앤 드롭한 뒤 **Commit changes**.
+4. **Settings** → **Pages** → Source를 **Deploy from a branch**, Branch를 `main` / `/ (root)`로 선택 후 **Save**.
+5. 생성된 `https://<본인아이디>.github.io/<저장소이름>/` 주소를 공유하거나 허브 메인 화면의 **`📱 QR 코드 초대`**로 스캔해 입장하세요.
 
-## 참고 사항
+## 공통 보안 & 권한 안내
 
-- 두 게임 내부 상단 **`← 게임 선택`** 버튼으로 언제든 런처 화면으로 돌아올 수 있습니다.
-- **SCRAM**은 야외 GPS 권한을 받기 위해 반드시 **https://** 주소(GitHub Pages 기본 제공)로 접속해야 합니다.
-- **MESCLA!**와 **SCRAM**은 서로 다른 Supabase Realtime 채널(`mescla-room-*`, `scram-room-*`)을 사용하므로 동시에 다른 방을 열어도 충돌하지 않습니다.
-
-## 출입 승인 구조 (텔레그램 게이트 → 방장 개인 권한)
-
-1. **`index.html` (허브 출입 게이트)**: 처음 접속한 사용자는 닉네임을 입력하고 **`텔레그램으로 입장 승인 요청`**을 보냅니다. (`hub-room-GATE` 채널 + `smart-api` Edge Function)
-2. 텔레그램에서 **승인**하면 브라우저(`localStorage`)에 저장되어 **MESCLA!** / **SCRAM** 선택 화면이 열립니다. (직접 `mescla.html`, `scram.html` 주소로 접속해도 미승인 상태라면 허브 게이트로 자동 리다이렉트됩니다.)
-3. **게임 내부는 100% 방장 개인 권한**: 승인 이후 방 만들기, 코드 공유, 입장 승인/거절, 강퇴, 게임 시작/종료, 구역 설정은 모두 방장이 직접 제어합니다.
+- **출입 승인 게이트 (`hub-room-GATE` + `smart-api`)**: 미승인 상태에서 개별 게임 HTML 주소로 직접 접속하면 자동으로 `index.html`로 이동하며, 관리자의 강제 로그아웃(`force_logout`) 및 시작 시 상태 확인(`check_status`)이 전 게임에 적용되어 있습니다.
+- **방 내부 전권**: 허브 승인 이후 각 게임 방의 생성, 코드 공유, 입장 승인(자동 승인 기본 ON), 강퇴, 게임 시작/종료는 모두 **방장 개인 권한**으로 동작합니다.
+- **브라우저 권한 참고**: `scram.html`(GPS), `sled.html`(iOS 자이로 센서), `blow.html`(마이크)은 반드시 **`https://`** 환경(GitHub Pages 기본 제공)에서 접속해 권한을 허용해야 정상 작동합니다.

@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>줄다리기 · 팀전 멀티플레이</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #05070d;
+      --panel: #0f172a;
+      --line: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --teamA: #ec4899;   /* Pink / Magenta (Squid-inspired) */
+      --teamB: #10b981;   /* Mint / Green (Squid-inspired) */
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at 50% 0%, #1e1028 0%, #090d16 48%, #020306 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      overflow: hidden;
+    }
+    button, input { font-family: inherit; }
+
+    .view { display: none; width: 100%; height: 100%; }
+    .view.active { display: flex; flex-direction: column; }
+
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px; background: rgba(9, 13, 22, 0.92);
+      border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .back-link {
+      text-decoration: none; color: #cbd5e1; font-size: 13px; font-weight: 800;
+      padding: 6px 10px; border-radius: 10px; background: rgba(30,41,59,0.85); border: 1px solid var(--line);
+    }
+    .brand h1 {
+      margin: 0; font-size: 17px; font-weight: 900;
+      background: linear-gradient(90deg, #f472b6, #f8fafc, #34d399);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .rt-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px;
+      background: rgba(30,41,59,0.9); border: 1px solid var(--line); color: #cbd5e1;
+    }
+    .rt-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+    .rt-dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .rt-dot.mid { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .rt-dot.err { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    .setup-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 14px 28px;
+      width: 100%; max-width: 520px; margin: 0 auto;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--line);
+      border-radius: 18px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.38);
+    }
+    .card-title { font-size: 13.5px; font-weight: 900; color: #e2e8f0; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(2,6,23,0.65); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tab-btn { padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .tab-btn.active { background: #1e293b; color: #f8fafc; }
+    .field-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .text-input {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: rgba(2,6,23,0.72);
+      color: var(--text); font-size: 14px; font-weight: 700; outline: none;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .btn-secondary {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(244,114,182,0.45); background: rgba(236,72,153,0.14);
+      color: #fce7f3; font-size: 13.5px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+    }
+    .btn-primary {
+      width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 16px; border: 0;
+      background: linear-gradient(135deg, #ec4899, #10b981);
+      color: #fff; font-size: 16px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 12px 28px rgba(236,72,153,0.3); touch-action: manipulation;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+    .btn-ghost {
+      padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line);
+      background: rgba(30,41,59,0.78); color: #cbd5e1; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .room-box { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(2,6,23,0.58); border: 1px solid var(--line); }
+    .room-code-big { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #f472b6; line-height: 1.1; }
+    .auto-approve-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; padding: 8px 10px; border-radius: 10px;
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.32);
+      font-size: 11.5px; color: #a7f3d0; cursor: pointer; user-select: none;
+    }
+    .wait-banner {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a; font-size: 12.5px; line-height: 1.5;
+    }
+    .team-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .team-box {
+      padding: 10px; border-radius: 12px; background: rgba(15,23,42,0.85);
+      border: 1.5px solid var(--line);
+    }
+    .team-box.a { border-color: rgba(236,72,153,0.65); }
+    .team-box.b { border-color: rgba(16,185,129,0.65); }
+    .team-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 900; margin-bottom: 6px;
+    }
+    .team-head.a { color: #f472b6; }
+    .team-head.b { color: #34d399; }
+    .team-join-btn {
+      width: 100%; padding: 6px 8px; border-radius: 8px; border: 0;
+      font-size: 11px; font-weight: 900; cursor: pointer; margin-bottom: 6px;
+    }
+    .team-join-btn.a { background: rgba(236,72,153,0.24); color: #fbcfe8; }
+    .team-join-btn.b { background: rgba(16,185,129,0.24); color: #a7f3d0; }
+    .member-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; border-radius: 8px; background: rgba(30,41,59,0.75);
+      font-size: 12px; font-weight: 700; margin-bottom: 4px;
+    }
+    .swap-btn {
+      padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line);
+      background: rgba(15,23,42,0.85); color: #cbd5e1; font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .mini-act { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .mini-act.ok { background: #22c55e; color: #052e16; }
+    .mini-act.no { background: #ef4444; color: #fff; }
+    .guide-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #cbd5e1; line-height: 1.65; }
+    .guide-list li { margin-bottom: 4px; }
+
+    /* PLAY VIEW (Squid-Game High Bridge Theme) */
+    .tug-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 12px; background: rgba(2,6,23,0.95); border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .hud-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(30,41,59,0.9); border: 1px solid var(--line);
+      font-size: 12px; font-weight: 900;
+    }
+    .hud-chip.a { border-color: rgba(236,72,153,0.7); color: #f9a8d4; }
+    .hud-chip.b { border-color: rgba(16,185,129,0.7); color: #6ee7b7; }
+
+    .arena {
+      flex: 1; position: relative; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 16px 12px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(236,72,153,0.08), transparent 45%),
+        radial-gradient(circle at 50% 42%, rgba(16,185,129,0.08), transparent 45%),
+        linear-gradient(180deg, #070a12 0%, #020306 60%, #000 100%);
+    }
+    .arena.shake { animation: arenaShake 0.14s ease; }
+    @keyframes arenaShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      75% { transform: translate(4px, -2px); }
+    }
+    .danger-glow {
+      position: absolute; top: 0; bottom: 0; width: 22%; pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+    }
+    .danger-glow.left { left: 0; background: linear-gradient(90deg, rgba(236,72,153,0.45), transparent); }
+    .danger-glow.right { right: 0; background: linear-gradient(-90deg, rgba(16,185,129,0.45), transparent); }
+
+    /* High Iron Bridge Deck */
+    .bridge-labels {
+      display: flex; justify-content: space-between; font-size: 12px; font-weight: 900;
+      margin-bottom: 10px; position: relative; z-index: 2;
+    }
+    .bridge-labels .la { color: #f472b6; }
+    .bridge-labels .lb { color: #34d399; }
+
+    .bridge {
+      position: relative; height: 112px; border-radius: 16px;
+      border: 2px solid rgba(148,163,184,0.32);
+      background:
+        repeating-linear-gradient(90deg, rgba(30,41,59,0.75) 0 18px, rgba(15,23,42,0.92) 18px 26px);
+      box-shadow: 0 28px 60px rgba(0,0,0,0.9), inset 0 0 24px rgba(0,0,0,0.65);
+      display: flex; align-items: center; overflow: hidden;
+    }
+    .cliff-edge {
+      position: absolute; top: 0; bottom: 0; width: 6px; z-index: 2;
+    }
+    .cliff-edge.a { left: 10%; background: #ec4899; box-shadow: 0 0 14px #ec4899; }
+    .cliff-edge.b { right: 10%; background: #10b981; box-shadow: 0 0 14px #10b981; }
+    .center-line {
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+      background: repeating-linear-gradient(180deg, rgba(255,255,255,0.65) 0 8px, transparent 8px 14px);
+      transform: translateX(-50%); z-index: 1;
+    }
+
+    /* Moving Rope + Flag + Team Icons */
+    .rope-group {
+      position: absolute; top: 50%; left: 50%; width: 150%;
+      transform: translate(-50%, -50%);
+      display: flex; align-items: center; justify-content: center;
+      transition: left 0.09s linear; z-index: 3;
+    }
+    .rope-line {
+      width: 100%; height: 12px;
+      background: repeating-linear-gradient(45deg, #c28e5c 0 10px, #8c5a2b 10px 20px);
+      border-top: 2px solid #e7c097; border-bottom: 2px solid #593515;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.75);
+      position: relative;
+    }
+    .rope-flag {
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      width: 24px; height: 42px; border-radius: 6px;
+      background: linear-gradient(180deg, #facc15, #ef4444);
+      border: 2px solid #fff;
+      box-shadow: 0 0 18px rgba(250,204,21,0.8);
+    }
+    .team-crew {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      font-size: 28px; display: flex; gap: 4px;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.8));
+      transition: transform 0.6s ease, opacity 0.6s ease;
+    }
+    .team-crew.a { left: 26%; }
+    .team-crew.b { right: 26%; }
+    .team-crew.falling { transform: translateY(150px) rotate(35deg) scale(0.6); opacity: 0; }
+
+    .score-meter {
+      display: flex; justify-content: space-between; margin-top: 12px;
+      font-size: 13px; font-weight: 900; position: relative; z-index: 2;
+    }
+
+    /* Pull Button */
+    .controls {
+      padding: 12px 12px 20px; background: rgba(2,6,23,0.96);
+      border-top: 1px solid var(--line); flex-shrink: 0;
+    }
+    .pull-btn {
+      width: 100%; height: 104px; border-radius: 24px; border: 3px solid rgba(255,255,255,0.35);
+      color: #fff; font-size: 24px; font-weight: 900; letter-spacing: 0.5px;
+      cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.55);
+      transition: transform 0.06s ease;
+    }
+    .pull-btn.a { background: linear-gradient(135deg, #be185d, #ec4899 55%, #f472b6); }
+    .pull-btn.b { background: linear-gradient(135deg, #047857, #10b981 55%, #34d399); }
+    .pull-btn:active { transform: scale(0.955); }
+
+    /* Overlay */
+    .overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(2,6,23,0.88); backdrop-filter: blur(8px);
+    }
+    .overlay.show { display: flex; }
+    .overlay-card {
+      width: 100%; max-width: 360px; background: #0f172a;
+      border: 1.5px solid rgba(250,204,21,0.45); border-radius: 24px; padding: 22px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+    }
+    .mvp-box {
+      margin: 12px 0 16px; padding: 12px; border-radius: 14px;
+      background: rgba(30,41,59,0.85); border: 1px solid rgba(250,204,21,0.4);
+      font-size: 13.5px; font-weight: 800; color: #fef08a;
+    }
+
+    .toast {
+      position: fixed; top: 58px; left: 50%; transform: translate(-50%, -12px);
+      z-index: 260; opacity: 0; pointer-events: none;
+      padding: 9px 15px; border-radius: 999px;
+      background: rgba(15,23,42,0.96); color: #f8fafc;
+      border: 1px solid rgba(244,114,182,0.55);
+      font-size: 13px; font-weight: 900; transition: all 0.2s ease; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .spark {
+      position: fixed; z-index: 220; pointer-events: none;
+      font-size: 18px; font-weight: 900;
+      transform: translate(-50%, -50%); animation: sparkUp 0.45s ease-out forwards;
+    }
+    @keyframes sparkUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -130%) scale(1.2); }
+    }
+  </style>
+  <script src="./avatar.js"></script>
+</head>
+<body>
+  <!-- LOBBY VIEW -->
+  <section class="view active" id="viewSetup">
+    <header class="top-bar">
+      <a class="back-link" href="./index.html">← 게임 선택</a>
+      <div class="brand"><h1>줄다리기</h1></div>
+      <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
+    </header>
+
+    <div class="setup-scroll">
+      <div class="card">
+        <div class="card-title"><span>🌐 멀티플레이 방 연결</span></div>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabCreate">방 만들기 (방장)</button>
+          <button type="button" class="tab-btn" id="tabJoin">방 참가하기</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;"><span class="field-label" style="margin:0;">내 닉네임</span><button type="button" id="btnTugAvatar"></button></div>
+        <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
+
+        <div id="createPanel" style="margin-top:10px;">
+          <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+        </div>
+
+        <div id="joinPanel" style="display:none; margin-top:10px;">
+          <div class="row-2">
+            <input class="text-input" id="inpJoinCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리" />
+            <button type="button" class="btn-secondary" id="btnJoinRoom">입장 요청</button>
+          </div>
+        </div>
+
+        <div class="wait-banner" id="waitApprovalBanner" style="display:none;">
+          ⏳ <strong>방장 승인 대기 중...</strong><br />
+          방장이 승인하거나 경기를 시작하면 즉시 입장합니다.
+        </div>
+
+        <div class="room-box" id="onlineRoomBox" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);">방 코드 (친구에게 공유)</div>
+              <div class="room-code-big" id="displayRoomCode">----</div>
+            </div>
+            <span class="rt-pill" id="onlineRoleBadge">방장</span>
+          </div>
+
+          <label class="auto-approve-bar" id="autoApproveWrap">
+            <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
+            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#10b981;" />
+          </label>
+
+          <div id="pendingWrap" style="display:none; margin-top:10px;">
+            <div style="font-size:11px;font-weight:800;color:#fde68a;">승인 대기 요청</div>
+            <div id="pendingList" style="margin-top:4px;"></div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;">자유 팀 편성 (1vs1, 2vs1, 3vs2 모두 가능!)</div>
+          <div class="team-cols">
+            <div class="team-box a">
+              <div class="team-head a"><span>💗 A팀 (핑크)</span><span id="countA">0명</span></div>
+              <button type="button" class="team-join-btn a" id="btnJoinA">A팀으로 이동</button>
+              <div id="listA"></div>
+            </div>
+            <div class="team-box b">
+              <div class="team-head b"><span>💚 B팀 (민트)</span><span id="countB">0명</span></div>
+              <button type="button" class="team-join-btn b" id="btnJoinB">B팀으로 이동</button>
+              <div id="listB"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btnStartGame">⚔️ 방을 만들거나 참가 후 시작</button>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title"><span>📖 줄다리기 규칙 안내</span></div>
+        <ul class="guide-list">
+          <li><strong>비대칭 팀전 자유</strong>: 1vs1, 2vs2뿐만 아니라 <strong>2vs1, 3vs1, 3vs2</strong>도 가능! 각 팀에 최소 1명 이상이면 시작할 수 있습니다.</li>
+          <li><strong>빠르게 연타하기</strong>: 경기가 시작되면 하단 대형 버튼을 <strong>최대한 빠르게 터치</strong>해 내 팀 쪽으로 줄을 당기세요.</li>
+          <li><strong>낭떠러지 승리선</strong>: 중앙 깃발이 상대 팀 승리선(분홍/민트 경계선)을 넘어가는 순간 패배 팀이 추락하며 승부가 결정됩니다!</li>
+          <li><strong>MVP 발표</strong>: 경기 종료 시 가장 많이 터치한 <strong>MVP</strong>와 팀별 총 터치 수가 공개됩니다.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLAY VIEW -->
+  <section class="view" id="viewPlay">
+    <div class="tug-hud">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip a" id="hudTeamA">A팀 0</span>
+        <span class="hud-chip b" id="hudTeamB">B팀 0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip" id="hudMyTaps">내 터치 0</span>
+        <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
+      </div>
+    </div>
+
+    <div class="arena" id="arena">
+      <div class="danger-glow left" id="glowA"></div>
+      <div class="danger-glow right" id="glowB"></div>
+
+      <div class="bridge-labels">
+        <span class="la">◀ 💗 A팀 승리선</span>
+        <span class="lb">B팀 승리선 💚 ▶</span>
+      </div>
+
+      <div class="bridge">
+        <div class="cliff-edge a"></div>
+        <div class="center-line"></div>
+        <div class="cliff-edge b"></div>
+
+        <div class="rope-group" id="ropeGroup">
+          <div class="rope-line">
+            <div class="rope-flag"></div>
+          </div>
+          <div class="team-crew a" id="crewA">💗🧍</div>
+          <div class="team-crew b" id="crewB">🧍💚</div>
+        </div>
+      </div>
+
+      <div class="score-meter">
+        <span style="color:#f472b6;" id="meterA">A팀: 0회</span>
+        <span style="color:#e2e8f0;" id="meterPos">중앙</span>
+        <span style="color:#34d399;" id="meterB">B팀: 0회</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="pull-btn a" id="btnPull">💪 힘껏 당기기!</button>
+    </div>
+  </section>
+
+  <!-- RESULT OVERLAY -->
+  <div class="overlay" id="resultOverlay">
+    <div class="overlay-card">
+      <div style="font-size:44px;margin-bottom:6px;">🏆</div>
+      <h2 style="margin:0 0 6px;font-size:24px;font-weight:900;color:#fef08a;" id="winTitle">A팀 승리!</h2>
+      <p style="margin:0;font-size:13px;color:#cbd5e1;" id="winSub">상대 팀이 철교 아래로 추락했습니다!</p>
+      <div class="mvp-box" id="mvpBox">👑 MVP: -</div>
+      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 같은 팀으로 재대결</button>
+      <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">팀 교체 / 로비로</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    if (localStorage.getItem("partyHubApproved") !== "true") {
+      window.location.replace("./index.html");
+      return;
+    }
+
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const WIN_DIFF = 40; // Rope reaches cliff edge at +-40 net pulls (scaled nicely for 1v1 and team matches)
+
+    class SFX {
+      constructor() { this.ctx = null; }
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      }
+      tone(f, d = 0.08, t = "triangle", v = 0.14) {
+        this.ensure(); if (!this.ctx) return;
+        const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, n);
+        g.gain.setValueAtTime(0.001, n); g.gain.exponentialRampToValueAtTime(v, n + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, n + d);
+        o.connect(g); g.connect(c.destination); o.start(n); o.stop(n + d + 0.02);
+      }
+      pull(isA) { this.tone(isA ? 340 : 410, 0.055, "square", 0.08); }
+      win() { this.tone(523, 0.12); setTimeout(() => this.tone(659, 0.12), 110); setTimeout(() => this.tone(784, 0.24), 220); }
+    }
+    const sfx = new SFX();
+
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+    const myId = hubPlayerId || ("tug-" + Math.random().toString(36).slice(2, 9));
+    const savedNick = localStorage.getItem("partyHubNickname") || "";
+
+    const state = {
+      isHost: true,
+      approved: false,
+      autoApprove: true,
+      roomCode: "",
+      nickname: savedNick,
+      players: [],   // { id, name, team: 'A'|'B', taps: 0, isHost }
+      pending: [],
+      running: false,
+      ropePos: 0,    // -WIN_DIFF (A wins) .. +WIN_DIFF (B wins)
+      seenPullIds: new Set()
+    };
+
+    let sbClient = null, channel = null, toastTimer = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function setRtBadge(kind, text) {
+      document.getElementById("rtDot").className = "rt-dot" + (kind ? " " + kind : "");
+      document.getElementById("rtText").textContent = text;
+    }
+    function getClient() {
+      if (sbClient) return sbClient;
+      if (window.supabase && window.supabase.createClient) {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+      return sbClient;
+    }
+    function send(event, payload) {
+      if (!channel) return;
+      channel.send({ type: "broadcast", event, payload }).catch(() => {});
+    }
+
+    function getMyTeam() {
+      const me = state.players.find((p) => p.id === myId);
+      return me ? me.team : "A";
+    }
+
+    function renderLobbyTeams() {
+      const teamA = state.players.filter((p) => p.team === "A");
+      const teamB = state.players.filter((p) => p.team === "B");
+      document.getElementById("countA").textContent = `${teamA.length}명`;
+      document.getElementById("countB").textContent = `${teamB.length}명`;
+
+      const renderList = (elId, arr, other) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = "";
+        arr.forEach((p) => {
+          const row = document.createElement("div"); row.className = "member-row";
+          row.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:19px;height:19px;" alt=""/>` : ""}${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#fde047;'>(나)</small>" : ""}</span>`;
+          if (state.isHost) {
+            const sb = document.createElement("button");
+            sb.type = "button"; sb.className = "swap-btn"; sb.textContent = `→ ${other}`;
+            sb.addEventListener("click", () => {
+              p.team = other;
+              renderLobbyTeams();
+              send("state_sync", { players: state.players });
+            });
+            row.appendChild(sb);
+          }
+          el.appendChild(row);
+        });
+      };
+      renderList("listA", teamA, "B");
+      renderList("listB", teamB, "A");
+
+      const pWrap = document.getElementById("pendingWrap");
+      const pList = document.getElementById("pendingList");
+      if (state.isHost && state.pending.length > 0) {
+        pWrap.style.display = "block"; pList.innerHTML = "";
+        state.pending.forEach((req) => {
+          const row = document.createElement("div"); row.className = "member-row";
+          row.innerHTML = `<span>${req.name}</span><span style="display:flex;gap:5px;"><button type="button" class="mini-act ok" data-act="ok">승인</button><button type="button" class="mini-act no" data-act="no">거절</button></span>`;
+          row.querySelector('[data-act="ok"]').addEventListener("click", () => approveJoiner(req));
+          row.querySelector('[data-act="no"]').addEventListener("click", () => rejectJoiner(req));
+          pList.appendChild(row);
+        });
+      } else { pWrap.style.display = "none"; }
+      updateStartBtn();
+    }
+
+    function updateStartBtn() {
+      const inRoom = !!state.roomCode;
+      const btn = document.getElementById("btnStartGame");
+      const aa = document.getElementById("autoApproveWrap");
+      if (aa) aa.style.display = (inRoom && state.isHost) ? "flex" : "none";
+      const cA = state.players.filter((p) => p.team === "A").length;
+      const cB = state.players.filter((p) => p.team === "B").length;
+      if (!inRoom) { btn.disabled = false; btn.textContent = "⚔️ 방을 만들거나 참가 후 시작"; }
+      else if (state.isHost) {
+        btn.disabled = false;
+        btn.textContent = `⚔️ 줄다리기 시작! (A팀 ${cA} vs B팀 ${cB})`;
+      } else if (!state.approved) { btn.disabled = true; btn.textContent = "⏳ 방장 승인 대기 중..."; }
+      else { btn.disabled = true; btn.textContent = `⏳ 방장의 시작을 기다리는 중... (${cA} vs ${cB})`; }
+    }
+
+    function approveJoiner(req, silent = false) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      if (!state.players.some((p) => p.id === req.id)) {
+        const cA = state.players.filter((p) => p.team === "A").length;
+        const cB = state.players.filter((p) => p.team === "B").length;
+        const team = cA <= cB ? "A" : "B";
+        state.players.push({ id: req.id, name: req.name || "참가자", team, taps: 0, isHost: false, photo: req.photo || "" });
+      }
+      renderLobbyTeams();
+      send("join_approved", { targetId: req.id, players: state.players });
+      send("state_sync", { players: state.players });
+      if (!silent) toast(`${req.name}님을 승인했습니다.`);
+    }
+
+    function rejectJoiner(req) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      send("join_rejected", { targetId: req.id });
+      renderLobbyTeams();
+    }
+
+    function disconnectRoom() {
+      if (channel && sbClient) { try { sbClient.removeChannel(channel); } catch (_) {} }
+      channel = null; state.roomCode = ""; state.approved = false; state.players = []; state.pending = []; state.running = false;
+      setRtBadge("", "연결 대기");
+    }
+
+    function connectOnline(code, asHost, nick) {
+      disconnectRoom();
+      const client = getClient();
+      if (!client) { setRtBadge("err", "연결 실패"); toast("Supabase 라이브러리를 불러오지 못했습니다."); return; }
+      setRtBadge("mid", "연결 중...");
+      state.isHost = asHost; state.roomCode = code; state.nickname = nick || (asHost ? "방장" : "참가자"); state.approved = asHost;
+      if (asHost) {
+        state.players = [{ id: myId, name: state.nickname, team: "A", taps: 0, isHost: true, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
+        document.getElementById("onlineRoomBox").style.display = "block";
+        document.getElementById("waitApprovalBanner").style.display = "none";
+      } else {
+        document.getElementById("onlineRoomBox").style.display = "none";
+        document.getElementById("waitApprovalBanner").style.display = "block";
+      }
+      document.getElementById("displayRoomCode").textContent = code;
+      document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
+      renderLobbyTeams();
+
+      channel = client.channel(`tug-room-${code}`, { config: { broadcast: { self: false }, presence: { key: myId } } });
+
+      channel.on("presence", { event: "sync" }, () => {
+        if (!state.isHost) return;
+        const pres = channel.presenceState();
+        let changed = false;
+        Object.keys(pres).forEach((pid) => {
+          if (pid === myId) return;
+          const e = pres[pid][0] || {};
+          if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
+            const req = { id: pid, name: e.name || "참가자" };
+            if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
+            else { state.pending.push(req); changed = true; }
+          }
+        });
+        if (changed) renderLobbyTeams();
+      });
+
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.id) return;
+        if (state.players.some((p) => p.id === payload.id)) {
+          send("join_approved", { targetId: payload.id, players: state.players }); return;
+        }
+        if (!state.pending.some((x) => x.id === payload.id)) {
+          const req = { id: payload.id, name: payload.name || "참가자", photo: payload.photo || "" };
+          if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
+          else { state.pending.push(req); renderLobbyTeams(); }
+        }
+      });
+      channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        state.approved = true;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        document.getElementById("onlineRoomBox").style.display = "block";
+        renderLobbyTeams(); toast("✅ 입장 승인 완료!");
+      });
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        disconnectRoom(); toast("❌ 방장이 거절했습니다.");
+      });
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
+        if (!payload || (!state.approved && !state.isHost)) return;
+        if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyTeams(); }
+      });
+      channel.on("broadcast", { event: "team_change" }, ({ payload }) => {
+        if (!payload) return;
+        const p = state.players.find((x) => x.id === payload.id);
+        if (p && (payload.team === "A" || payload.team === "B")) {
+          p.team = payload.team; renderLobbyTeams();
+        }
+      });
+      channel.on("broadcast", { event: "match_start" }, ({ payload }) => {
+        if (!payload) return;
+        if (!state.approved && !state.isHost) {
+          if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+          } else return;
+        }
+        startMatchLocal(payload);
+      });
+      channel.on("broadcast", { event: "pull" }, ({ payload }) => {
+        if (!payload || !state.running) return;
+        if (payload.eid && state.seenPullIds.has(payload.eid)) return;
+        if (payload.eid) {
+          state.seenPullIds.add(payload.eid);
+          if (state.seenPullIds.size > 600) state.seenPullIds.delete(state.seenPullIds.values().next().value);
+        }
+        applyPull(payload.id, payload.team);
+      });
+      channel.on("broadcast", { event: "match_end" }, ({ payload }) => {
+        if (!payload) return;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        finishMatch(payload.winnerTeam);
+      });
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find((x) => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyTeams(); } });
+      channel.on("broadcast", { event: "back_lobby" }, returnToLobbyLocal);
+
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRtBadge("on", "실시간 연결됨"); updateStartBtn();
+          try { channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() }); } catch (_) {}
+          if (!asHost) {
+            const req = () => { if (!channel || state.approved) return; send("join_request", { id: myId, name: state.nickname, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }); send("state_request", {}); };
+            req(); setTimeout(req, 400); setTimeout(req, 1000); setTimeout(req, 2200);
+          } else { toast(`방 ${code} 생성 완료!`); }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRtBadge("err", "연결 실패");
+        }
+      });
+    }
+
+    // ---- TUG GAME LOGIC ----
+    function hostStartMatch() {
+      if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
+      if (state.pending.length > 0) {
+        [...state.pending].forEach((r) => approveJoiner(r, true));
+      }
+      const cA = state.players.filter((p) => p.team === "A").length;
+      const cB = state.players.filter((p) => p.team === "B").length;
+      if (cA < 1 || cB < 1) {
+        toast("A팀과 B팀에 각각 최소 1명 이상 있어야 시작할 수 있어요!");
+        return;
+      }
+      state.players.forEach((p) => { p.taps = 0; });
+      const payload = { players: state.players };
+      send("match_start", payload);
+      startMatchLocal(payload);
+    }
+
+    function startMatchLocal(payload) {
+      state.players = (payload.players || []).map((p) => ({ ...p, taps: 0 }));
+      state.ropePos = 0;
+      state.seenPullIds.clear();
+      state.running = true;
+      document.getElementById("crewA").classList.remove("falling");
+      document.getElementById("crewB").classList.remove("falling");
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewSetup").classList.remove("active");
+      document.getElementById("viewPlay").classList.add("active");
+
+      const myTeam = getMyTeam();
+      const pb = document.getElementById("btnPull");
+      pb.className = "pull-btn " + (myTeam === "A" ? "a" : "b");
+      pb.textContent = myTeam === "A" ? "💗 A팀 힘껏 당기기!" : "💚 B팀 힘껏 당기기!";
+      renderArena();
+    }
+
+    function applyPull(playerId, team) {
+      const p = state.players.find((x) => x.id === playerId);
+      if (p) p.taps = (p.taps || 0) + 1;
+      state.ropePos += (team === "A" ? -1 : 1);
+      renderArena();
+      if (state.ropePos <= -WIN_DIFF) {
+        if (state.isHost) send("match_end", { winnerTeam: "A", players: state.players });
+        finishMatch("A");
+      } else if (state.ropePos >= WIN_DIFF) {
+        if (state.isHost) send("match_end", { winnerTeam: "B", players: state.players });
+        finishMatch("B");
+      }
+    }
+
+    function onPullTap(e) {
+      if (!state.running) return;
+      e.preventDefault();
+      const myTeam = getMyTeam();
+      const eid = `${myId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      state.seenPullIds.add(eid);
+
+      sfx.pull(myTeam === "A");
+      if (navigator.vibrate) navigator.vibrate(14);
+      const arena = document.getElementById("arena");
+      arena.classList.remove("shake"); void arena.offsetWidth; arena.classList.add("shake");
+
+      // Spark visual
+      const d = document.createElement("div");
+      d.className = "spark";
+      d.textContent = myTeam === "A" ? "💗 +1" : "💚 +1";
+      d.style.color = myTeam === "A" ? "#f9a8d4" : "#6ee7b7";
+      d.style.left = (e.clientX || window.innerWidth / 2) + "px";
+      d.style.top = (e.clientY || window.innerHeight - 80) + "px";
+      document.body.appendChild(d); setTimeout(() => d.remove(), 460);
+
+      send("pull", { eid, id: myId, team: myTeam });
+      applyPull(myId, myTeam);
+    }
+
+    function renderArena() {
+      const tA = state.players.filter((p) => p.team === "A").reduce((s, p) => s + (p.taps || 0), 0);
+      const tB = state.players.filter((p) => p.team === "B").reduce((s, p) => s + (p.taps || 0), 0);
+      const me = state.players.find((p) => p.id === myId);
+      document.getElementById("hudTeamA").textContent = `A팀 ${tA}`;
+      document.getElementById("hudTeamB").textContent = `B팀 ${tB}`;
+      document.getElementById("hudMyTaps").textContent = `내 터치 ${me ? me.taps : 0}`;
+      document.getElementById("meterA").textContent = `A팀: ${tA}회`;
+      document.getElementById("meterB").textContent = `B팀: ${tB}회`;
+
+      const pct = 50 + (state.ropePos / WIN_DIFF) * 38;
+      document.getElementById("ropeGroup").style.left = pct + "%";
+
+      const ratio = Math.abs(state.ropePos) / WIN_DIFF;
+      document.getElementById("glowA").style.opacity = state.ropePos < -12 ? String(Math.min(1, ratio)) : "0";
+      document.getElementById("glowB").style.opacity = state.ropePos > 12 ? String(Math.min(1, ratio)) : "0";
+      document.getElementById("meterPos").textContent =
+        state.ropePos === 0 ? "중앙" : state.ropePos < 0 ? `A팀 우세 +${Math.abs(state.ropePos)}` : `B팀 우세 +${Math.abs(state.ropePos)}`;
+    }
+
+    function finishMatch(winnerTeam) {
+      if (!state.running && document.getElementById("resultOverlay").classList.contains("show")) return;
+      state.running = false;
+      sfx.win();
+      // Dramatic falling animation for losing team
+      document.getElementById(winnerTeam === "A" ? "crewB" : "crewA").classList.add("falling");
+
+      const sorted = [...state.players].sort((a, b) => (b.taps || 0) - (a.taps || 0));
+      const mvp = sorted[0];
+      document.getElementById("winTitle").textContent = winnerTeam === "A" ? "💗 A팀 승리!" : "💚 B팀 승리!";
+      document.getElementById("winTitle").style.color = winnerTeam === "A" ? "#f9a8d4" : "#6ee7b7";
+      document.getElementById("mvpBox").innerHTML = mvp ? `<span style="display:inline-flex;align-items:center;gap:7px;">${mvp.photo ? `<img class="ph-avatar-circle" src="${mvp.photo}" style="width:26px;height:26px;border-color:#fde047;" alt=""/>` : "👑"} MVP: ${mvp.name} (${mvp.team}팀 · ${mvp.taps || 0}회 터치)</span>` : "👑 MVP: -";
+      document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
+      setTimeout(() => document.getElementById("resultOverlay").classList.add("show"), 550);
+    }
+
+    function returnToLobbyLocal() {
+      state.running = false;
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewPlay").classList.remove("active");
+      document.getElementById("viewSetup").classList.add("active");
+      renderLobbyTeams();
+    }
+
+    // Bind UI
+    document.getElementById("inpNickname").value = savedNick;
+    document.getElementById("btnPull").addEventListener("pointerdown", onPullTap);
+    document.getElementById("btnJoinA").addEventListener("click", () => {
+      const me = state.players.find((p) => p.id === myId);
+      if (me) { me.team = "A"; renderLobbyTeams(); send("team_change", { id: myId, team: "A" }); }
+    });
+    document.getElementById("btnJoinB").addEventListener("click", () => {
+      const me = state.players.find((p) => p.id === myId);
+      if (me) { me.team = "B"; renderLobbyTeams(); send("team_change", { id: myId, team: "B" }); }
+    });
+    document.getElementById("tabCreate").addEventListener("click", () => {
+      document.getElementById("tabCreate").classList.add("active"); document.getElementById("tabJoin").classList.remove("active");
+      document.getElementById("createPanel").style.display = ""; document.getElementById("joinPanel").style.display = "none";
+    });
+    document.getElementById("tabJoin").addEventListener("click", () => {
+      document.getElementById("tabJoin").classList.add("active"); document.getElementById("tabCreate").classList.remove("active");
+      document.getElementById("createPanel").style.display = "none"; document.getElementById("joinPanel").style.display = "";
+    });
+    document.getElementById("btnCreateRoom").addEventListener("click", () => {
+      connectOnline(String(Math.floor(1000 + Math.random() * 9000)), true, document.getElementById("inpNickname").value.trim() || "방장");
+    });
+    document.getElementById("btnJoinRoom").addEventListener("click", () => {
+      const code = document.getElementById("inpJoinCode").value.trim();
+      if (!/^\d{4}$/.test(code)) { toast("4자리 숫자 방 코드를 입력해 주세요."); return; }
+      connectOnline(code, false, document.getElementById("inpNickname").value.trim() || "참가자");
+    });
+    document.getElementById("chkAutoApprove").addEventListener("change", (ev) => {
+      state.autoApprove = !!ev.target.checked;
+      if (state.autoApprove && state.isHost && state.pending.length > 0) {
+        [...state.pending].forEach((r) => approveJoiner(r, true));
+      }
+      toast(state.autoApprove ? "⚡ 자동 승인 켜짐" : "🔒 수동 승인 모드");
+    });
+    document.getElementById("btnStartGame").addEventListener("click", () => { if (state.isHost) hostStartMatch(); });
+    document.getElementById("btnRestartMatch").addEventListener("click", () => { if (state.isHost) hostStartMatch(); });
+    document.getElementById("btnBackToLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
+    document.getElementById("btnExitLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
+
+    // Hub Gate Logout & Status Watcher
+    function hubForceLogout(msg) {
+      localStorage.removeItem("partyHubApproved");
+      try { toast(msg); alert(msg); } catch (_) {}
+      window.location.replace("./index.html");
+    }
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return;
+      if (!window.supabase || !window.supabase.createClient) { setTimeout(attachGateLogoutWatcher, 600); return; }
+      try {
+        const gc = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const ch = gc.channel("hub-room-GATE", { config: { broadcast: { self: false } } });
+        ch.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+          if (payload && payload.playerId === hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+        });
+        ch.subscribe();
+      } catch (_) {}
+    }
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try {
+        const res = await fetch(HUB_API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_status", playerId: hubPlayerId }) });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (d && (d.status === "revoked" || d.status === "rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+      } catch (_) {}
+    }
+
+    if (window.PartyHubAvatar) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnTugAvatar"));
+      window.addEventListener("partyhub-avatar-changed", (ev) => {
+        const ph = ev.detail || "";
+        const me = state.players.find((p) => p.id === myId);
+        if (me) { me.photo = ph; renderLobbyTeams(); }
+        if (channel && state.approved) send("avatar_update", { playerId: myId, photo: ph });
+      });
+    }
+    attachGateLogoutWatcher(); checkHubStatusOnLoad();
+  })();
+  </script>
+</body>
+</html>

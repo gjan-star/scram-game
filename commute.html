@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>출근길 레이스 · 타이밍 멀티플레이</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #111827;
+      --line: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --good: #22c55e;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at 20% 0%, #172554 0%, #0b1120 48%, #050811 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      overflow: hidden;
+    }
+    button, input { font-family: inherit; }
+
+    .view { display: none; width: 100%; height: 100%; }
+    .view.active { display: flex; flex-direction: column; }
+
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .back-link {
+      text-decoration: none; color: #cbd5e1;
+      font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid var(--line);
+    }
+    .brand h1 {
+      margin: 0; font-size: 17px; font-weight: 900;
+      background: linear-gradient(90deg, #38bdf8, #facc15, #fb7185);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .rt-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9); border: 1px solid var(--line); color: #cbd5e1;
+    }
+    .rt-dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+    .rt-dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .rt-dot.mid { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+    .rt-dot.err { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    .setup-scroll {
+      flex: 1; overflow-y: auto; padding: 14px 14px 28px;
+      width: 100%; max-width: 520px; margin: 0 auto;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--line); border-radius: 18px; padding: 14px;
+      margin-bottom: 12px; box-shadow: 0 12px 28px rgba(0,0,0,0.32);
+    }
+    .card-title { font-size: 13.5px; font-weight: 900; color: #e2e8f0; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(2,6,23,0.65); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+    .tab-btn { padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 800; cursor: pointer; }
+    .tab-btn.active { background: #1e293b; color: #f8fafc; }
+    .field-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .text-input {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: rgba(2,6,23,0.72);
+      color: var(--text); font-size: 14px; font-weight: 700; outline: none;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .btn-secondary {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(56,189,248,0.45); background: rgba(14,165,233,0.16);
+      color: #e0f2fe; font-size: 13.5px; font-weight: 900; cursor: pointer; touch-action: manipulation;
+    }
+    .btn-primary {
+      width: 100%; min-height: 54px; padding: 14px 16px; border-radius: 16px; border: 0;
+      background: linear-gradient(135deg, #0ea5e9, #f59e0b);
+      color: #082f49; font-size: 16px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 12px 26px rgba(14,165,233,0.3); touch-action: manipulation;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+    .btn-ghost {
+      padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line);
+      background: rgba(30,41,59,0.78); color: #cbd5e1; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .room-box { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(2,6,23,0.58); border: 1px solid var(--line); }
+    .room-code-big { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: #38bdf8; line-height: 1.1; }
+    .auto-approve-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; padding: 8px 10px; border-radius: 10px;
+      background: rgba(34,197,94,0.11); border: 1px solid rgba(34,197,94,0.3);
+      font-size: 11.5px; color: #bbf7d0; cursor: pointer; user-select: none;
+    }
+    .wait-banner {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a; font-size: 12.5px; line-height: 1.5;
+    }
+    .member-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .member-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px;
+      background: rgba(30,41,59,0.72); border: 1px solid rgba(148,163,184,0.16);
+      font-size: 13px; font-weight: 700;
+    }
+    .mini-act { padding: 5px 9px; border-radius: 8px; border: 0; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+    .mini-act.ok { background: #22c55e; color: #052e16; }
+    .mini-act.no { background: #ef4444; color: #fff; }
+    .guide-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #cbd5e1; line-height: 1.65; }
+    .guide-list li { margin-bottom: 4px; }
+
+    /* PLAY VIEW */
+    .race-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 12px; background: rgba(2,6,23,0.92); border-bottom: 1px solid var(--line); flex-shrink: 0;
+    }
+    .hud-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(30,41,59,0.88); border: 1px solid var(--line);
+      font-size: 12px; font-weight: 900;
+    }
+
+    /* Live Shared Track */
+    .track-area {
+      flex: 1; overflow-y: auto; padding: 12px 12px 8px;
+      display: flex; flex-direction: column; gap: 10px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.5) 0%, rgba(2,6,23,0.85) 100%);
+    }
+    .track-header {
+      display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted);
+      padding: 0 4px;
+    }
+    .lane {
+      background: rgba(17,24,39,0.85); border: 1px solid rgba(148,163,184,0.2);
+      border-radius: 14px; padding: 8px 10px;
+    }
+    .lane.me { border-color: rgba(56,189,248,0.65); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.25); }
+    .lane-top {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 800; margin-bottom: 6px;
+    }
+    .status-tag {
+      font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
+      background: rgba(56,189,248,0.18); color: #7dd3fc;
+    }
+    .status-tag.stun { background: rgba(239,68,68,0.25); color: #fca5a5; }
+    .status-tag.boost { background: rgba(250,204,21,0.22); color: #fde047; }
+    .status-tag.done { background: rgba(34,197,94,0.25); color: #86efac; }
+    .road {
+      position: relative; height: 26px; border-radius: 999px;
+      background: repeating-linear-gradient(90deg, rgba(30,41,59,0.95) 0 22px, rgba(51,65,85,0.6) 22px 30px);
+      overflow: hidden; border: 1px solid rgba(255,255,255,0.08);
+    }
+    .road-fill {
+      position: absolute; left: 0; top: 0; bottom: 0;
+      background: linear-gradient(90deg, rgba(14,165,233,0.45), rgba(250,204,21,0.65));
+      transition: width 0.14s linear;
+    }
+    .runner-pin {
+      position: absolute; top: 50%; transform: translate(-50%, -50%);
+      font-size: 18px; line-height: 1; transition: left 0.14s linear;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+    }
+
+    /* Event Banner */
+    .event-card {
+      margin: 0 12px 8px; padding: 10px 14px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(30,41,59,0.92); border: 1.5px solid rgba(148,163,184,0.3);
+      flex-shrink: 0; transition: all 0.15s ease;
+    }
+    .event-card.hurdle { border-color: #f97316; background: rgba(154,52,18,0.35); }
+    .event-card.vehicle { border-color: #facc15; background: rgba(113,63,18,0.4); }
+    .event-card.guard { border-color: #ef4444; background: rgba(127,29,29,0.45); }
+    .event-title { font-size: 14px; font-weight: 900; color: #f8fafc; }
+    .event-sub { font-size: 11.5px; color: #cbd5e1; font-weight: 700; }
+
+    /* Bottom Timing Controller */
+    .controls {
+      padding: 10px 12px 18px;
+      background: rgba(2,6,23,0.96);
+      border-top: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .timing-track {
+      position: relative; height: 28px; border-radius: 999px;
+      background: #1e293b; border: 1.5px solid rgba(148,163,184,0.35);
+      overflow: hidden; margin-bottom: 10px;
+    }
+    .zone-good {
+      position: absolute; top: 0; bottom: 0;
+      background: rgba(56,189,248,0.38); border-left: 1px solid #38bdf8; border-right: 1px solid #38bdf8;
+    }
+    .zone-perfect {
+      position: absolute; top: 0; bottom: 0;
+      background: rgba(250,204,21,0.78); box-shadow: 0 0 12px rgba(250,204,21,0.8);
+    }
+    .cursor {
+      position: absolute; top: -2px; bottom: -2px; width: 8px; border-radius: 4px;
+      background: #ffffff; transform: translateX(-50%);
+      box-shadow: 0 0 12px #ffffff;
+    }
+    .tap-btn {
+      width: 100%; height: 76px; border-radius: 20px; border: 0;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff; font-size: 21px; font-weight: 900; letter-spacing: 0.4px;
+      cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 10px 26px rgba(14,165,233,0.35);
+    }
+    .tap-btn:active { transform: scale(0.975); }
+    .tap-btn.stunned { background: linear-gradient(135deg, #7f1d1d, #991b1b); opacity: 0.72; }
+
+    /* Podium Overlay */
+    .overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(2,6,23,0.86); backdrop-filter: blur(8px);
+    }
+    .overlay.show { display: flex; }
+    .overlay-card {
+      width: 100%; max-width: 360px; background: #0f172a;
+      border: 1px solid rgba(250,204,21,0.4); border-radius: 24px; padding: 20px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .podium-list { display: flex; flex-direction: column; gap: 7px; margin: 14px 0 16px; }
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(30,41,59,0.82); font-size: 13.5px; font-weight: 800;
+    }
+    .rank-row.first { background: linear-gradient(90deg, rgba(250,204,21,0.28), rgba(245,158,11,0.12)); border: 1px solid rgba(250,204,21,0.6); color: #fef08a; }
+
+    .toast {
+      position: fixed; top: 58px; left: 50%; transform: translate(-50%, -12px);
+      z-index: 260; opacity: 0; pointer-events: none;
+      padding: 9px 15px; border-radius: 999px;
+      background: rgba(15,23,42,0.96); color: #f8fafc;
+      border: 1px solid rgba(56,189,248,0.5);
+      font-size: 13px; font-weight: 900; transition: all 0.2s ease; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .floating-pop {
+      position: fixed; z-index: 220; pointer-events: none;
+      font-size: 26px; font-weight: 900; text-shadow: 0 4px 12px rgba(0,0,0,0.7);
+      left: 50%; bottom: 130px; transform: translateX(-50%);
+      animation: popUp 0.6s ease-out forwards;
+    }
+    @keyframes popUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      100% { opacity: 0; transform: translate(-50%, -58px) scale(1.22); }
+    }
+  </style>
+  <script src="./avatar.js"></script>
+</head>
+<body>
+  <!-- LOBBY VIEW -->
+  <section class="view active" id="viewSetup">
+    <header class="top-bar">
+      <a class="back-link" href="./index.html">← 게임 선택</a>
+      <div class="brand"><h1>출근길 레이스</h1></div>
+      <div class="rt-pill"><span class="rt-dot" id="rtDot"></span><span id="rtText">연결 대기</span></div>
+    </header>
+
+    <div class="setup-scroll">
+      <div class="card">
+        <div class="card-title"><span>🌐 멀티플레이 방 연결</span></div>
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="tabCreate">방 만들기 (방장)</button>
+          <button type="button" class="tab-btn" id="tabJoin">방 참가하기</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;"><span class="field-label" style="margin:0;">내 닉네임</span><button type="button" id="btnCommuteAvatar"></button></div>
+        <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
+
+        <div id="createPanel" style="margin-top:10px;">
+          <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+        </div>
+
+        <div id="joinPanel" style="display:none; margin-top:10px;">
+          <div class="row-2">
+            <input class="text-input" id="inpJoinCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리" />
+            <button type="button" class="btn-secondary" id="btnJoinRoom">입장 요청</button>
+          </div>
+        </div>
+
+        <div class="wait-banner" id="waitApprovalBanner" style="display:none;">
+          ⏳ <strong>방장 승인 대기 중...</strong><br />
+          방장이 승인하거나 레이스를 시작하면 즉시 입장합니다.
+        </div>
+
+        <div class="room-box" id="onlineRoomBox" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);">방 코드 (친구에게 공유)</div>
+              <div class="room-code-big" id="displayRoomCode">----</div>
+            </div>
+            <span class="rt-pill" id="onlineRoleBadge">방장</span>
+          </div>
+
+          <label class="auto-approve-bar" id="autoApproveWrap">
+            <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
+            <input type="checkbox" id="chkAutoApprove" checked style="width:16px;height:16px;accent-color:#22c55e;" />
+          </label>
+
+          <div id="pendingWrap" style="display:none; margin-top:10px;">
+            <div style="font-size:11px;font-weight:800;color:#fde68a;">승인 대기 요청</div>
+            <div class="member-list" id="pendingList"></div>
+          </div>
+
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;">출근 대기자 목록</div>
+          <div class="member-list" id="memberList"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btnStartGame">🏁 방을 만들거나 참가 후 시작</button>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title"><span>📖 출근길 레이스 규칙</span></div>
+        <ul class="guide-list">
+          <li><strong>타이밍 질주</strong>: 하단 바의 흰 막대가 노란 과녁(PERFECT)에 닿을 때 터치하면 최대 가속! 빗나가면(MISS) 속도가 떨어집니다.</li>
+          <li><strong>🚧 허들</strong>: 타이밍 성공 → 점프 회피 / 실패 → 넘어져서 잠시 정지.</li>
+          <li><strong>🚲 자전거 · 🚌 버스 · 🚕 택시</strong>: 타이밍 성공 → 탑승 부스트! (자전거 &lt; 버스 &lt; 택시 순으로 빠름)</li>
+          <li><strong>🛡️ 경비원 제지</strong>: 타이밍 성공 → 재빠르게 통과 / 실패 → 출입 제지로 잠깐 정지.</li>
+          <li><strong>목표</strong>: 가장 먼저 <strong>1000m 회사 정문</strong>에 도착하면 1등! (멀티플레이 전용 · 최소 2명)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLAY VIEW -->
+  <section class="view" id="viewPlay">
+    <div class="race-hud">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip" id="hudDist">0m / 1000m</span>
+        <span class="hud-chip" id="hudRank">1위</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="hud-chip" id="hudSpeed">1.0x</span>
+        <button type="button" class="btn-ghost" id="btnExitLobby">종료</button>
+      </div>
+    </div>
+
+    <div class="track-area" id="trackArea"></div>
+
+    <div class="event-card" id="eventCard">
+      <div>
+        <div class="event-title" id="eventTitle">🏃 출근 질주 중</div>
+        <div class="event-sub" id="eventSub">노란 과녁에 맞춰 타이밍 버튼 터치!</div>
+      </div>
+      <div style="font-size:26px;" id="eventIcon">⚡</div>
+    </div>
+
+    <div class="controls">
+      <div class="timing-track" id="timingTrack">
+        <div class="zone-good" id="zoneGood"></div>
+        <div class="zone-perfect" id="zonePerfect"></div>
+        <div class="cursor" id="timingCursor"></div>
+      </div>
+      <button type="button" class="tap-btn" id="btnTimingTap">⚡ 지금 터치!</button>
+    </div>
+  </section>
+
+  <!-- PODIUM OVERLAY -->
+  <div class="overlay" id="resultOverlay">
+    <div class="overlay-card">
+      <div style="font-size:40px;margin-bottom:4px;">🏆</div>
+      <h2 style="margin:0 0 4px;font-size:22px;font-weight:900;color:#fef08a;" id="podiumTitle">출근 완료!</h2>
+      <p style="margin:0;font-size:12.5px;color:#94a3b8;">포토 피니시 최종 순위표</p>
+      <div class="podium-list" id="podiumList"></div>
+      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 달리기</button>
+      <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    if (localStorage.getItem("partyHubApproved") !== "true") {
+      window.location.replace("./index.html");
+      return;
+    }
+
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const HUB_API_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+    const GOAL_M = 1000;
+    const AVATARS = ["🏃", "💼", "🧑‍💻", "👩‍🚀", "🦸", "🐱", "🐶", "🦊", "🐼", "🚀"];
+
+    class SFX {
+      constructor() { this.ctx = null; }
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      }
+      tone(f, d = 0.1, t = "triangle", v = 0.14) {
+        this.ensure(); if (!this.ctx) return;
+        const c = this.ctx, n = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, n);
+        g.gain.setValueAtTime(0.001, n); g.gain.exponentialRampToValueAtTime(v, n + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, n + d);
+        o.connect(g); g.connect(c.destination); o.start(n); o.stop(n + d + 0.02);
+      }
+      perfect() { this.tone(660, 0.08); setTimeout(() => this.tone(990, 0.12), 65); }
+      good() { this.tone(520, 0.1); }
+      miss() { this.tone(180, 0.18, "sawtooth", 0.14); }
+      win() { this.tone(523, 0.1); setTimeout(() => this.tone(659, 0.1), 100); setTimeout(() => this.tone(784, 0.2), 200); }
+    }
+    const sfx = new SFX();
+
+    const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
+    const myId = hubPlayerId || ("com-" + Math.random().toString(36).slice(2, 9));
+    const savedNick = localStorage.getItem("partyHubNickname") || "";
+
+    const state = {
+      isHost: true,
+      approved: false,
+      autoApprove: true,
+      roomCode: "",
+      nickname: savedNick,
+      players: [],   // { id, name, avatar, isHost, dist, speed, status, finishTime }
+      pending: [],
+      running: false,
+      startAt: 0,
+      myDist: 0,
+      mySpeed: 38,
+      myStatus: "달리는 중",
+      myStatusKind: "",
+      stunUntil: 0,
+      boostUntil: 0,
+      boostPower: 0,
+      curEvent: null,       // { type, title, sub, icon, boostPower }
+      nextEventAt: 0,
+      finished: false,
+      // Timing bar
+      cursorPos: 0,         // 0..100
+      cursorDir: 1,
+      cursorSpeed: 92,
+      zoneCenter: 50,
+      rafId: null,
+      lastFrame: 0,
+      syncTimer: null
+    };
+
+    let sbClient = null, channel = null, toastTimer = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function setRtBadge(kind, text) {
+      document.getElementById("rtDot").className = "rt-dot" + (kind ? " " + kind : "");
+      document.getElementById("rtText").textContent = text;
+    }
+    function getClient() {
+      if (sbClient) return sbClient;
+      if (window.supabase && window.supabase.createClient) {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+      return sbClient;
+    }
+    function send(event, payload) {
+      if (!channel) return;
+      channel.send({ type: "broadcast", event, payload }).catch(() => {});
+    }
+    function popText(txt, color) {
+      const d = document.createElement("div");
+      d.className = "floating-pop"; d.textContent = txt; d.style.color = color;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 620);
+    }
+
+    function renderLobbyMembers() {
+      const list = document.getElementById("memberList");
+      list.innerHTML = state.players.map((p, i) => `
+        <div class="member-row">
+          <span>${p.avatar || AVATARS[i % AVATARS.length]} ${p.isHost ? "👑 " : ""}${p.name}${p.id === myId ? " <small style='color:#38bdf8;'>(나)</small>" : ""}</span>
+          <span style="font-size:11px;color:#94a3b8;">준비 완료</span>
+        </div>`).join("");
+
+      const pWrap = document.getElementById("pendingWrap");
+      const pList = document.getElementById("pendingList");
+      if (state.isHost && state.pending.length > 0) {
+        pWrap.style.display = "block"; pList.innerHTML = "";
+        state.pending.forEach((req) => {
+          const row = document.createElement("div"); row.className = "member-row";
+          row.innerHTML = `<span>${req.name}</span><span style="display:flex;gap:5px;"><button type="button" class="mini-act ok" data-act="ok">승인</button><button type="button" class="mini-act no" data-act="no">거절</button></span>`;
+          row.querySelector('[data-act="ok"]').addEventListener("click", () => approveJoiner(req));
+          row.querySelector('[data-act="no"]').addEventListener("click", () => rejectJoiner(req));
+          pList.appendChild(row);
+        });
+      } else { pWrap.style.display = "none"; }
+      updateStartBtn();
+    }
+
+    function updateStartBtn() {
+      const inRoom = !!state.roomCode;
+      const btn = document.getElementById("btnStartGame");
+      const aa = document.getElementById("autoApproveWrap");
+      if (aa) aa.style.display = (inRoom && state.isHost) ? "flex" : "none";
+      if (!inRoom) { btn.disabled = false; btn.textContent = "🏁 방을 만들거나 참가 후 시작"; }
+      else if (state.isHost) {
+        btn.disabled = false;
+        btn.textContent = state.pending.length > 0
+          ? `🏁 레이스 시작! (승인 ${state.players.length} + 대기 ${state.pending.length}명)`
+          : `🏁 레이스 시작! (${state.players.length}명 준비 완료)`;
+      } else if (!state.approved) { btn.disabled = true; btn.textContent = "⏳ 방장 승인 대기 중..."; }
+      else { btn.disabled = true; btn.textContent = `⏳ 방장의 시작을 기다리는 중... (${state.players.length}명 접속)`; }
+    }
+
+    function approveJoiner(req, silent = false) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      if (!state.players.some((p) => p.id === req.id)) {
+        state.players.push({
+          id: req.id, name: req.name || "참가자",
+          avatar: AVATARS[state.players.length % AVATARS.length], photo: req.photo || "",
+          isHost: false, dist: 0, status: "달리는 중", statusKind: "", finishTime: null
+        });
+      }
+      renderLobbyMembers();
+      send("join_approved", { targetId: req.id, players: state.players });
+      send("state_sync", { players: state.players });
+      if (!silent) toast(`${req.name}님을 승인했습니다.`);
+    }
+
+    function rejectJoiner(req) {
+      state.pending = state.pending.filter((x) => x.id !== req.id);
+      send("join_rejected", { targetId: req.id });
+      renderLobbyMembers();
+    }
+
+    function disconnectRoom() {
+      stopRaceLoops();
+      if (channel && sbClient) { try { sbClient.removeChannel(channel); } catch (_) {} }
+      channel = null; state.roomCode = ""; state.approved = false; state.players = []; state.pending = [];
+      setRtBadge("", "연결 대기");
+    }
+
+    function connectOnline(code, asHost, nick) {
+      disconnectRoom();
+      const client = getClient();
+      if (!client) { setRtBadge("err", "연결 실패"); toast("Supabase 라이브러리를 불러오지 못했습니다."); return; }
+      setRtBadge("mid", "연결 중...");
+      state.isHost = asHost; state.roomCode = code; state.nickname = nick || (asHost ? "방장" : "참가자"); state.approved = asHost;
+      if (asHost) {
+        state.players = [{ id: myId, name: state.nickname, avatar: AVATARS[0], photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "", isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }];
+        document.getElementById("onlineRoomBox").style.display = "block";
+        document.getElementById("waitApprovalBanner").style.display = "none";
+      } else {
+        document.getElementById("onlineRoomBox").style.display = "none";
+        document.getElementById("waitApprovalBanner").style.display = "block";
+      }
+      document.getElementById("displayRoomCode").textContent = code;
+      document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
+      renderLobbyMembers();
+
+      channel = client.channel(`commute-room-${code}`, { config: { broadcast: { self: false }, presence: { key: myId } } });
+
+      channel.on("presence", { event: "sync" }, () => {
+        if (!state.isHost) return;
+        const pres = channel.presenceState();
+        let changed = false;
+        Object.keys(pres).forEach((pid) => {
+          if (pid === myId) return;
+          const e = pres[pid][0] || {};
+          if (!state.players.some((p) => p.id === pid) && !state.pending.some((x) => x.id === pid)) {
+            const req = { id: pid, name: e.name || "참가자" };
+            if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
+            else { state.pending.push(req); changed = true; }
+          }
+        });
+        if (changed) renderLobbyMembers();
+      });
+
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
+        if (!state.isHost || !payload || !payload.id) return;
+        if (state.players.some((p) => p.id === payload.id)) {
+          send("join_approved", { targetId: payload.id, players: state.players }); return;
+        }
+        if (!state.pending.some((x) => x.id === payload.id)) {
+          const req = { id: payload.id, name: payload.name || "참가자", photo: payload.photo || "" };
+          if (state.autoApprove) { approveJoiner(req, true); toast(`⚡ ${req.name}님 자동 입장!`); }
+          else { state.pending.push(req); renderLobbyMembers(); }
+        }
+      });
+      channel.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        state.approved = true;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        document.getElementById("onlineRoomBox").style.display = "block";
+        renderLobbyMembers(); sfx.good(); toast("✅ 입장 승인 완료!");
+      });
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
+        if (!payload || payload.targetId !== myId) return;
+        document.getElementById("waitApprovalBanner").style.display = "none";
+        disconnectRoom(); sfx.miss(); toast("❌ 방장이 거절했습니다.");
+      });
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
+        if (!payload || (!state.approved && !state.isHost)) return;
+        if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); }
+      });
+      channel.on("broadcast", { event: "race_start" }, ({ payload }) => {
+        if (!payload) return;
+        if (!state.approved && !state.isHost) {
+          if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+          } else return;
+        }
+        startRaceLocal(payload);
+      });
+      channel.on("broadcast", { event: "progress" }, ({ payload }) => {
+        if (!payload || !payload.id) return;
+        const p = state.players.find((x) => x.id === payload.id);
+        if (p) {
+          p.dist = payload.dist; p.status = payload.status; p.statusKind = payload.statusKind || "";
+          if (payload.finishTime) p.finishTime = payload.finishTime;
+          renderTrack();
+          checkAllFinished();
+        }
+      });
+      channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find((x) => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "back_lobby" }, returnToLobbyLocal);
+
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setRtBadge("on", "실시간 연결됨"); updateStartBtn();
+          try { channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() }); } catch (_) {}
+          if (!asHost) {
+            const req = () => { if (!channel || state.approved) return; send("join_request", { id: myId, name: state.nickname, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }); send("state_request", {}); };
+            req(); setTimeout(req, 400); setTimeout(req, 1000); setTimeout(req, 2200);
+          } else { toast(`방 ${code} 생성 완료!`); }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setRtBadge("err", "연결 실패");
+        }
+      });
+    }
+
+    // ---- RACE LOGIC ----
+    function randomizeZone() {
+      state.zoneCenter = 24 + Math.random() * 52;
+      const g = document.getElementById("zoneGood");
+      const p = document.getElementById("zonePerfect");
+      g.style.left = (state.zoneCenter - 15) + "%"; g.style.width = "30%";
+      p.style.left = (state.zoneCenter - 6) + "%"; p.style.width = "12%";
+    }
+
+    function rollNextEvent() {
+      const r = Math.random();
+      if (r < 0.28) return { type: "hurdle", cls: "hurdle", icon: "🚧", title: "허들 등장!", sub: "타이밍 맞추면 점프 회피!", boostPower: 28, okLabel: "🤸 점프 회피", failLabel: "😵 넘어짐" };
+      if (r < 0.48) return { type: "vehicle", cls: "vehicle", icon: "🚲", title: "자전거 발견!", sub: "타이밍 맞추면 탑승 부스트(+)", boostPower: 38, okLabel: "🚲 자전거 탑승", failLabel: "놓침" };
+      if (r < 0.68) return { type: "vehicle", cls: "vehicle", icon: "🚌", title: "출근 버스 도착!", sub: "타이밍 맞추면 고속 부스트(++)", boostPower: 58, okLabel: "🚌 버스 탑승", failLabel: "놓침" };
+      if (r < 0.84) return { type: "vehicle", cls: "vehicle", icon: "🚕", title: "빈 택시 포착!", sub: "타이밍 맞추면 초고속 부스트(+++)", boostPower: 82, okLabel: "🚕 택시 탑승", failLabel: "놓침" };
+      return { type: "guard", cls: "guard", icon: "🛡️", title: "경비원 제지!", sub: "타이밍 맞추면 재빠르게 통과!", boostPower: 24, okLabel: "💨 회피 통과", failLabel: "🛡️ 출입 제지" };
+    }
+
+    function showEventCard(ev) {
+      const card = document.getElementById("eventCard");
+      if (!ev) {
+        card.className = "event-card";
+        document.getElementById("eventTitle").textContent = "🏃 출근 질주 중";
+        document.getElementById("eventSub").textContent = "노란 과녁에 맞춰 타이밍 버튼 터치!";
+        document.getElementById("eventIcon").textContent = "⚡";
+        return;
+      }
+      card.className = "event-card " + ev.cls;
+      document.getElementById("eventTitle").textContent = ev.title;
+      document.getElementById("eventSub").textContent = ev.sub;
+      document.getElementById("eventIcon").textContent = ev.icon;
+    }
+
+    function stopRaceLoops() {
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+      if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+      state.running = false;
+    }
+
+    function hostStartRace() {
+      if (!state.roomCode) { toast("먼저 방을 만들거나 참가해 주세요!"); return; }
+      if (!state.players.some((p) => p.id === myId)) {
+        state.players.unshift({ id: myId, name: state.nickname || "방장", avatar: AVATARS[0], isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
+      }
+      if (state.pending.length > 0) {
+        state.pending.forEach((req) => {
+          if (!state.players.some((p) => p.id === req.id)) {
+            state.players.push({ id: req.id, name: req.name || "참가자", avatar: AVATARS[state.players.length % AVATARS.length], isHost: false, dist: 0, status: "달리는 중", statusKind: "", finishTime: null });
+          }
+        });
+        state.pending = [];
+      }
+      if (state.players.length < 2) { toast("실제 멀티플레이 전용입니다. 최소 2명 입장 후 시작하세요!"); return; }
+      state.players.forEach((p) => { p.dist = 0; p.status = "달리는 중"; p.statusKind = ""; p.finishTime = null; });
+      const payload = { players: state.players, startAt: Date.now() };
+      send("race_start", payload);
+      startRaceLocal(payload);
+    }
+
+    function startRaceLocal(payload) {
+      stopRaceLoops();
+      state.players = (payload.players || []).map((p) => ({ ...p, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }));
+      state.running = true; state.finished = false; state.startAt = payload.startAt || Date.now();
+      state.myDist = 0; state.mySpeed = 32; state.myStatus = "달리는 중"; state.myStatusKind = "";
+      state.stunUntil = 0; state.boostUntil = 0; state.boostPower = 0;
+      state.curEvent = null; state.nextEventAt = Date.now() + 2600;
+      state.cursorPos = 0; state.cursorDir = 1; state.cursorSpeed = 95;
+      randomizeZone(); showEventCard(null);
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewSetup").classList.remove("active");
+      document.getElementById("viewPlay").classList.add("active");
+      renderTrack();
+
+      state.lastFrame = performance.now();
+      state.rafId = requestAnimationFrame(raceLoop);
+      state.syncTimer = setInterval(broadcastProgress, 180);
+    }
+
+    function broadcastProgress() {
+      if (!state.running) return;
+      const me = state.players.find((p) => p.id === myId);
+      if (me) {
+        me.dist = state.myDist; me.status = state.myStatus; me.statusKind = state.myStatusKind;
+      }
+      send("progress", {
+        id: myId, dist: Math.round(state.myDist),
+        status: state.myStatus, statusKind: state.myStatusKind,
+        finishTime: me ? me.finishTime : null
+      });
+    }
+
+    function raceLoop(now) {
+      if (!state.running) return;
+      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+      state.lastFrame = now;
+      const t = Date.now();
+
+      // Oscillate timing bar
+      state.cursorPos += state.cursorDir * state.cursorSpeed * dt;
+      if (state.cursorPos >= 100) { state.cursorPos = 100; state.cursorDir = -1; }
+      if (state.cursorPos <= 0) { state.cursorPos = 0; state.cursorDir = 1; }
+      document.getElementById("timingCursor").style.left = state.cursorPos + "%";
+
+      // Trigger periodic obstacle / vehicle events
+      if (!state.finished && !state.curEvent && t >= state.nextEventAt) {
+        state.curEvent = rollNextEvent();
+        showEventCard(state.curEvent);
+      }
+
+      // Compute movement speed
+      if (!state.finished) {
+        const tapBtn = document.getElementById("btnTimingTap");
+        if (t < state.stunUntil) {
+          tapBtn.classList.add("stunned");
+          tapBtn.textContent = "⛔ 정지 중...";
+        } else {
+          tapBtn.classList.remove("stunned");
+          tapBtn.textContent = state.curEvent ? `${state.curEvent.icon} 타이밍 터치!` : "⚡ 지금 터치!";
+          const activeBoost = t < state.boostUntil ? state.boostPower : 0;
+          if (t >= state.boostUntil && state.myStatusKind === "boost") {
+            state.myStatus = "달리는 중"; state.myStatusKind = "";
+          }
+          state.mySpeed = Math.max(18, state.mySpeed - 12 * dt);
+          state.myDist = Math.min(GOAL_M, state.myDist + (state.mySpeed + activeBoost) * dt);
+
+          if (state.myDist >= GOAL_M) {
+            state.finished = true;
+            state.myStatus = "🏢 도착!";
+            state.myStatusKind = "done";
+            const me = state.players.find((p) => p.id === myId);
+            if (me) { me.dist = GOAL_M; me.status = "🏢 도착!"; me.statusKind = "done"; me.finishTime = t - state.startAt; }
+            sfx.win(); popText("🏢 회사 도착!", "#86efac");
+            broadcastProgress();
+            checkAllFinished();
+          }
+        }
+      }
+
+      const me = state.players.find((p) => p.id === myId);
+      if (me) { me.dist = state.myDist; me.status = state.myStatus; me.statusKind = state.myStatusKind; }
+
+      // Update HUD
+      document.getElementById("hudDist").textContent = `${Math.round(state.myDist)}m / ${GOAL_M}m`;
+      const mult = ((state.mySpeed + (t < state.boostUntil ? state.boostPower : 0)) / 40).toFixed(1);
+      document.getElementById("hudSpeed").textContent = `${mult}x`;
+      const sorted = [...state.players].sort((a, b) => {
+        if (a.finishTime && b.finishTime) return a.finishTime - b.finishTime;
+        if (a.finishTime) return -1;
+        if (b.finishTime) return 1;
+        return b.dist - a.dist;
+      });
+      const myRank = sorted.findIndex((p) => p.id === myId) + 1;
+      document.getElementById("hudRank").textContent = `${myRank}위`;
+
+      renderTrack();
+      state.rafId = requestAnimationFrame(raceLoop);
+    }
+
+    function onTimingTap(e) {
+      if (!state.running || state.finished) return;
+      e.preventDefault();
+      const t = Date.now();
+      if (t < state.stunUntil) return;
+
+      const diff = Math.abs(state.cursorPos - state.zoneCenter);
+      const isPerfect = diff <= 6.5;
+      const isGood = diff <= 15.5;
+
+      if (state.curEvent) {
+        const ev = state.curEvent;
+        if (isPerfect || isGood) {
+          sfx.perfect();
+          if (navigator.vibrate) navigator.vibrate(30);
+          state.boostPower = ev.boostPower * (isPerfect ? 1.15 : 0.85);
+          state.boostUntil = t + (ev.type === "vehicle" ? 2600 : 1200);
+          state.mySpeed = Math.min(82, state.mySpeed + 18);
+          state.myStatus = ev.okLabel; state.myStatusKind = "boost";
+          popText(isPerfect ? `PERFECT! ${ev.okLabel}` : ev.okLabel, "#fde047");
+        } else {
+          sfx.miss();
+          if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+          if (ev.type === "hurdle" || ev.type === "guard") {
+            state.stunUntil = t + 1350;
+            state.myStatus = ev.failLabel; state.myStatusKind = "stun";
+          } else {
+            state.mySpeed = Math.max(16, state.mySpeed - 12);
+            state.myStatus = "놓침"; state.myStatusKind = "";
+          }
+          popText(`MISS! ${ev.failLabel}`, "#fca5a5");
+        }
+        state.curEvent = null;
+        state.nextEventAt = t + 2600 + Math.random() * 1400;
+        showEventCard(null);
+      } else {
+        if (isPerfect) {
+          sfx.perfect(); state.mySpeed = Math.min(88, state.mySpeed + 22);
+          popText("PERFECT! ++", "#fde047");
+        } else if (isGood) {
+          sfx.good(); state.mySpeed = Math.min(72, state.mySpeed + 11);
+          popText("GOOD! +", "#7dd3fc");
+        } else {
+          sfx.miss(); state.mySpeed = Math.max(16, state.mySpeed - 14);
+          popText("MISS!", "#fca5a5");
+        }
+      }
+      randomizeZone();
+      state.cursorSpeed = Math.min(140, 92 + (state.myDist / GOAL_M) * 38);
+      broadcastProgress();
+    }
+
+    function renderTrack() {
+      const area = document.getElementById("trackArea");
+      area.innerHTML = `<div class="track-header"><span>🏠 출발 (0m)</span><span>🏢 회사 정문 (${GOAL_M}m)</span></div>` +
+        state.players.map((p) => {
+          const pct = Math.max(0, Math.min(100, (p.dist / GOAL_M) * 100));
+          const pinIcon = (p.status || "").includes("택시") ? "🚕"
+            : (p.status || "").includes("버스") ? "🚌"
+            : (p.status || "").includes("자전거") ? "🚲"
+            : (p.status || "").includes("넘어짐") ? "😵"
+            : (p.status || "").includes("제지") ? "🛡️"
+            : (p.status || "").includes("도착") ? "🏆"
+            : (p.avatar || "🏃");
+          return `<div class="lane${p.id === myId ? " me" : ""}">
+            <div class="lane-top">
+              <span style="display:inline-flex;align-items:center;gap:5px;">${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:19px;height:19px;" alt=""/>` : ""}${p.name}${p.id === myId ? " (나)" : ""} · ${Math.round(p.dist)}m</span>
+              <span class="status-tag ${p.statusKind || ""}">${p.status || "달리는 중"}</span>
+            </div>
+            <div class="road">
+              <div class="road-fill" style="width:${pct}%;"></div>
+              <div class="runner-pin" style="left:${Math.max(4, Math.min(96, pct))}%;">${pinIcon}</div>
+            </div>
+          </div>`;
+        }).join("");
+    }
+
+    function checkAllFinished() {
+      if (state.players.length > 0 && state.players.every((p) => p.dist >= GOAL_M)) {
+        stopRaceLoops();
+        const sorted = [...state.players].sort((a, b) => (a.finishTime || 9e9) - (b.finishTime || 9e9));
+        document.getElementById("podiumList").innerHTML = sorted.map((p, idx) => `
+          <div class="rank-row${idx === 0 ? " first" : ""}">
+            <span style="display:inline-flex;align-items:center;gap:6px;">${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : (idx + 1) + "위"} ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:22px;height:22px;" alt=""/>` : (p.avatar || "🏃")} ${p.name}</span>
+            <span>${p.finishTime ? (p.finishTime / 1000).toFixed(2) + "초" : "완주"}</span>
+          </div>`).join("");
+        document.getElementById("podiumTitle").textContent = `${sorted[0].name} 1등 출근!`;
+        document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
+        document.getElementById("resultOverlay").classList.add("show");
+      }
+    }
+
+    function returnToLobbyLocal() {
+      stopRaceLoops();
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.getElementById("viewPlay").classList.remove("active");
+      document.getElementById("viewSetup").classList.add("active");
+      renderLobbyMembers();
+    }
+
+    // Bind UI
+    document.getElementById("inpNickname").value = savedNick;
+    document.getElementById("btnTimingTap").addEventListener("pointerdown", onTimingTap);
+    document.getElementById("tabCreate").addEventListener("click", () => {
+      document.getElementById("tabCreate").classList.add("active"); document.getElementById("tabJoin").classList.remove("active");
+      document.getElementById("createPanel").style.display = ""; document.getElementById("joinPanel").style.display = "none";
+    });
+    document.getElementById("tabJoin").addEventListener("click", () => {
+      document.getElementById("tabJoin").classList.add("active"); document.getElementById("tabCreate").classList.remove("active");
+      document.getElementById("createPanel").style.display = "none"; document.getElementById("joinPanel").style.display = "";
+    });
+    document.getElementById("btnCreateRoom").addEventListener("click", () => {
+      connectOnline(String(Math.floor(1000 + Math.random() * 9000)), true, document.getElementById("inpNickname").value.trim() || "방장");
+    });
+    document.getElementById("btnJoinRoom").addEventListener("click", () => {
+      const code = document.getElementById("inpJoinCode").value.trim();
+      if (!/^\d{4}$/.test(code)) { toast("4자리 숫자 방 코드를 입력해 주세요."); return; }
+      connectOnline(code, false, document.getElementById("inpNickname").value.trim() || "참가자");
+    });
+    document.getElementById("chkAutoApprove").addEventListener("change", (ev) => {
+      state.autoApprove = !!ev.target.checked;
+      if (state.autoApprove && state.isHost && state.pending.length > 0) {
+        [...state.pending].forEach((r) => approveJoiner(r, true));
+      }
+      toast(state.autoApprove ? "⚡ 자동 승인 켜짐" : "🔒 수동 승인 모드");
+    });
+    document.getElementById("btnStartGame").addEventListener("click", () => { if (state.isHost) hostStartRace(); });
+    document.getElementById("btnRestartMatch").addEventListener("click", () => { if (state.isHost) hostStartRace(); });
+    document.getElementById("btnBackToLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
+    document.getElementById("btnExitLobby").addEventListener("click", () => { if (state.isHost) send("back_lobby", {}); returnToLobbyLocal(); });
+
+    // Hub Gate Logout & Status Watcher
+    function hubForceLogout(msg) {
+      localStorage.removeItem("partyHubApproved");
+      try { toast(msg); alert(msg); } catch (_) {}
+      window.location.replace("./index.html");
+    }
+    function attachGateLogoutWatcher() {
+      if (!hubPlayerId) return;
+      if (!window.supabase || !window.supabase.createClient) { setTimeout(attachGateLogoutWatcher, 600); return; }
+      try {
+        const gc = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const ch = gc.channel("hub-room-GATE", { config: { broadcast: { self: false } } });
+        ch.on("broadcast", { event: "force_logout" }, ({ payload }) => {
+          if (payload && payload.playerId === hubPlayerId) hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+        });
+        ch.subscribe();
+      } catch (_) {}
+    }
+    async function checkHubStatusOnLoad() {
+      if (localStorage.getItem("partyHubApproved") !== "true" || !hubPlayerId) return;
+      try {
+        const res = await fetch(HUB_API_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "check_status", playerId: hubPlayerId }) });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (d && (d.status === "revoked" || d.status === "rejected")) hubForceLogout("관리자에 의해 로그아웃되었습니다.");
+      } catch (_) {}
+    }
+
+    if (window.PartyHubAvatar) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnCommuteAvatar"));
+      window.addEventListener("partyhub-avatar-changed", (ev) => {
+        const ph = ev.detail || "";
+        const me = state.players.find((p) => p.id === myId);
+        if (me) { me.photo = ph; renderLobbyMembers(); }
+        if (channel && state.approved) send("avatar_update", { playerId: myId, photo: ph });
+      });
+    }
+    attachGateLogoutWatcher(); checkHubStatusOnLoad();
+  })();
+  </script>
+</body>
+</html>

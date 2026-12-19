@@ -146,6 +146,16 @@
     .game-card.scram:hover { border-color: rgba(255, 42, 75, 0.72); box-shadow: 0 18px 40px rgba(255, 42, 75, 0.2), 0 10px 26px rgba(0,0,0,.45); }
     .game-card.memory::before { background: linear-gradient(125deg, #38bdf8 0%, #8b5cf6 50%, #ec4899 100%); }
     .game-card.memory:hover { border-color: rgba(167, 139, 250, 0.78); box-shadow: 0 18px 40px rgba(139, 92, 246, 0.22), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.commute::before { background: linear-gradient(125deg, #0ea5e9 0%, #f59e0b 55%, #fb7185 100%); }
+    .game-card.commute:hover { border-color: rgba(250, 204, 21, 0.78); box-shadow: 0 18px 40px rgba(245, 158, 11, 0.22), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.tug::before { background: linear-gradient(125deg, #ec4899 0%, #0f172a 50%, #10b981 100%); }
+    .game-card.tug:hover { border-color: rgba(236, 72, 153, 0.78); box-shadow: 0 18px 40px rgba(236, 72, 153, 0.22), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.sled::before { background: linear-gradient(125deg, #38bdf8 0%, #e0f2fe 50%, #6366f1 100%); }
+    .game-card.sled:hover { border-color: rgba(125, 211, 252, 0.8); box-shadow: 0 18px 40px rgba(56, 189, 248, 0.24), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.draw::before { background: linear-gradient(125deg, #f59e0b 0%, #ec4899 50%, #8b5cf6 100%); }
+    .game-card.draw:hover { border-color: rgba(251, 191, 36, 0.8); box-shadow: 0 18px 40px rgba(245, 158, 11, 0.24), 0 10px 26px rgba(0,0,0,.45); }
+    .game-card.blow::before { background: linear-gradient(125deg, #fb7185 0%, #fbbf24 52%, #34d399 100%); }
+    .game-card.blow:hover { border-color: rgba(251, 113, 133, 0.8); box-shadow: 0 18px 40px rgba(251, 113, 133, 0.24), 0 10px 26px rgba(0,0,0,.45); }
     .icon-box {
       width: 68px; height: 68px; border-radius: 18px; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
@@ -162,6 +172,26 @@
     .icon-box.memory-icon {
       background: linear-gradient(135deg, #38bdf8 0%, #8b5cf6 52%, #ec4899 100%);
       border: 1.5px solid rgba(255, 255, 255, 0.34);
+    }
+    .icon-box.commute-icon {
+      background: linear-gradient(135deg, #0ea5e9 0%, #f59e0b 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+    }
+    .icon-box.tug-icon {
+      background: linear-gradient(135deg, #ec4899 0%, #ec4899 48%, #10b981 52%, #10b981 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
+    }
+    .icon-box.sled-icon {
+      background: linear-gradient(135deg, #0ea5e9 0%, #bae6fd 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+    }
+    .icon-box.draw-icon {
+      background: linear-gradient(135deg, #f59e0b 0%, #ec4899 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.36);
+    }
+    .icon-box.blow-icon {
+      background: linear-gradient(135deg, #fb7185 0%, #f59e0b 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.36);
     }
     .card-body { flex: 1; min-width: 0; position: relative; z-index: 1; }
     .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -257,6 +287,7 @@
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="./avatar.js"></script>
 </head>
 <body>
   <main class="hub-shell">
@@ -292,9 +323,15 @@
 
     <!-- 2. Approved Game Launcher (shown ONLY after Telegram approval) -->
     <section id="launcherSection" style="display:none;" aria-label="게임 선택">
-      <div class="approved-bar">
-        <span>✅ 승인됨: <strong id="approvedNickLabel">-</strong></span>
-        <button type="button" class="logout-btn" id="btnResetAuth">로그아웃/권한 초기화</button>
+      <div class="approved-bar" style="gap:8px;flex-wrap:wrap;">
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <span id="hubAvatarSlot"></span>
+          <span>✅ 승인됨: <strong id="approvedNickLabel">-</strong></span>
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <button type="button" id="btnHubAvatar"></button>
+          <button type="button" class="logout-btn" id="btnResetAuth">로그아웃</button>
+        </span>
       </div>
 
       <button type="button" class="invite-btn" id="btnOpenQr">
@@ -363,6 +400,90 @@
             <div class="tags">
               <span class="tag accent">순서 기억(에코)</span>
               <span class="tag">폰당 2타일 · 멀티 전용</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card commute" href="./commute.html">
+          <div class="icon-box commute-icon" aria-hidden="true">
+            <span style="font-size:34px;line-height:1;">🏃</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">출근길 레이스</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">타이밍 맞춰 허들·버스·택시·경비원 돌파 레이스</p>
+            <div class="tags">
+              <span class="tag accent">타이밍 액션</span>
+              <span class="tag">실시간 경주 · 포토피니시</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card tug" href="./tug.html">
+          <div class="icon-box tug-icon" aria-hidden="true">
+            <span style="font-size:34px;line-height:1;">🪢</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">줄다리기</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">고공 철교 위의 핑크 vs 민트 비대칭 팀전</p>
+            <div class="tags">
+              <span class="tag accent">1vs1 · 2vs1 자유 팀전</span>
+              <span class="tag">연타 · MVP</span>
+            </div>
+          </div>
+        </a>
+        <a class="game-card sled" href="./sled.html">
+          <div class="icon-box sled-icon" aria-hidden="true">
+            <span style="font-size:34px;line-height:1;">🐧</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">펭귄 썰매 대회</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">휴대폰 기울기(자이로)로 질주하는 2.5D 설원 레이스</p>
+            <div class="tags">
+              <span class="tag accent">자이로 전용 · 영점 설정</span>
+              <span class="tag">점프대 · 장애물</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card draw" href="./draw.html">
+          <div class="icon-box draw-icon" aria-hidden="true">
+            <span style="font-size:34px;line-height:1;">🎡</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">송년회 추첨기 4종</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">룰렛 · 도미노 · 구슬 레이스 · 미니 추첨 레이스 통합</p>
+            <div class="tags">
+              <span class="tag accent">4종 모드</span>
+              <span class="tag">직접 입력 · 실시간 자동 추가</span>
+            </div>
+          </div>
+        </a>
+
+        <a class="game-card blow" href="./blow.html">
+          <div class="icon-box blow-icon" aria-hidden="true">
+            <span style="font-size:34px;line-height:1;">🎤</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <span class="card-title">마이크 대결</span>
+              <span class="go-arrow">→</span>
+            </div>
+            <p class="card-sub">풍선 키우기(터트리기) &amp; 8초 함성 대결</p>
+            <div class="tags">
+              <span class="tag accent">마이크 실시간</span>
+              <span class="tag">멀티 전용 · 랭킹</span>
             </div>
           </div>
         </a>
@@ -655,6 +776,18 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeQrModal();
     });
+
+    // Mount shared Avatar uploader on Hub main screen
+    if (window.PartyHubAvatar) {
+      window.PartyHubAvatar.mountButton(document.getElementById("btnHubAvatar"));
+      const renderHubAv = () => {
+        const av = window.PartyHubAvatar.get();
+        const slot = document.getElementById("hubAvatarSlot");
+        if (slot) slot.innerHTML = av ? `<img class="ph-avatar-circle" src="${av}" alt="" />` : "";
+      };
+      renderHubAv();
+      window.addEventListener("partyhub-avatar-changed", renderHubAv);
+    }
   })();
   </script>
 </body>
