@@ -515,7 +515,7 @@
     // Optional server-side admin approval webhook (e.g., Supabase Edge Function).
     // NEVER put Telegram Bot Token or Chat ID directly in client HTML!
     // When empty, the in-app Host/Admin approval panel handles approvals directly.
-    const ADMIN_APPROVAL_WEBHOOK_URL = "";
+    const ADMIN_APPROVAL_WEBHOOK_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
 
     const PALETTE = [
       { id: 0, name: "사과",   color: "#ff2e55", bg: "linear-gradient(145deg,#ff3b5c,#c81038)", svg: '<path d="M12 6c1.5-2.2 3.8-2.8 5-2.2-.3 2-1.8 3.6-4.2 3.8C16.6 8 19 10.6 19 14.3 19 18 16.5 21 13.7 21c-1 0-1.6-.4-2.2-.4s-1.2.4-2.2.4C6.5 21 4 18 4 14.3 4 10.5 6.8 7.8 10.6 7.8c-.4-1-.9-1.9-1.8-2.6l1.3-1.1c.8.6 1.5 1.3 1.9 1.9z" fill="#fff"/>' },
@@ -622,13 +622,18 @@
       channel.send({ type: "broadcast", event, payload: { ...payload, senderId: myId } });
     }
 
-    function notifyAdminWebhook(req) {
+    function notifyAdminWebhook(playerId, nickname) {
       if (!ADMIN_APPROVAL_WEBHOOK_URL) return;
       try {
         fetch(ADMIN_APPROVAL_WEBHOOK_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ game: "MESCLA", roomCode: state.roomCode, ...req })
+          body: JSON.stringify({
+            game: "mescla",
+            roomCode: state.roomCode,
+            playerId,
+            nickname
+          })
         }).catch(() => {});
       } catch (_) {}
     }
@@ -803,7 +808,6 @@
         if (!state.pending.some((x) => x.id === payload.id) && !state.players.some((x) => x.id === payload.id)) {
           state.pending.push({ id: payload.id, name: payload.name || "참가자", colorId: typeof payload.colorId === "number" ? payload.colorId : 0 });
           sfx.hit();
-          notifyAdminWebhook(payload);
           renderLobbyMembers();
           toast(`🔔 ${payload.name}님이 입장 승인을 요청했습니다.`);
         }
@@ -826,6 +830,57 @@
         renderLobbyMembers();
         sfx.holdOk();
         toast("✅ 방장이 입장을 승인했습니다!");
+      });
+
+      channel.on("broadcast", { event: "admin_decision" }, ({ payload }) => {
+        if (!payload || !payload.playerId) return;
+        const { playerId, decision } = payload;
+
+        // If this decision is for ME (waiting joiner)
+        if (playerId === myId && !state.isHost) {
+          if (decision === "approved") {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+            if (!state.players.some((p) => p.id === myId)) {
+              state.players.push({ id: myId, name: state.nickname, colorId: state.myColorId, score: 0, isHost: false });
+            }
+            renderComboSelector();
+            renderLobbyMembers();
+            sfx.holdOk();
+            toast("✅ 관리자(텔레그램) 승인이 완료되었습니다!");
+          } else if (decision === "rejected") {
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            disconnectRoom();
+            sfx.miss();
+            toast("관리자가 입장을 거절했습니다.");
+          }
+          return;
+        }
+
+        // If I am Host, update pending/approved roster state
+        if (state.isHost) {
+          const req = state.pending.find((x) => x.id === playerId);
+          if (decision === "approved") {
+            state.pending = state.pending.filter((x) => x.id !== playerId);
+            if (!state.players.some((p) => p.id === playerId)) {
+              let cid = req ? req.colorId : 0;
+              if (state.players.some((p) => p.colorId === cid)) {
+                const free = PALETTE.find((pl) => !state.players.some((p) => p.colorId === pl.id));
+                cid = free ? free.id : 0;
+              }
+              state.players.push({ id: playerId, name: req ? req.name : "참가자", colorId: cid, score: 0, isHost: false });
+            }
+            broadcastStateSync();
+            renderComboSelector();
+            renderLobbyMembers();
+            toast(`✅ 관리자(텔레그램) 승인: ${req ? req.name : playerId}`);
+          } else if (decision === "rejected") {
+            state.pending = state.pending.filter((x) => x.id !== playerId);
+            renderLobbyMembers();
+            toast(`관리자가 ${req ? req.name : "참가자"}님의 입장을 거절했습니다.`);
+          }
+        }
       });
 
       channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
@@ -889,6 +944,7 @@
           await channel.track({ name: state.nickname, isHost: asHost, joinedAt: Date.now() });
           if (!asHost) {
             send("join_request", { id: myId, name: state.nickname, colorId: state.myColorId });
+            notifyAdminWebhook(myId, state.nickname);
             toast(`방 ${code}에 입장 승인을 요청했습니다.`);
           } else {
             toast(`방 ${code} 생성 완료!`);

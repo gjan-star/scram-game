@@ -1218,6 +1218,23 @@
        * ----------------------------- */
       const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
       const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+      const ADMIN_APPROVAL_WEBHOOK_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co/functions/v1/smart-api";
+
+      function notifyScramAdminWebhook(playerId, nickname) {
+        if (!ADMIN_APPROVAL_WEBHOOK_URL) return;
+        try {
+          fetch(ADMIN_APPROVAL_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              game: "scram",
+              roomCode: state.roomCode,
+              playerId,
+              nickname
+            })
+          }).catch(() => {});
+        } catch (_) {}
+      }
 
       const DEFAULT_LAT = 35.5384;
       const DEFAULT_LNG = 129.3114;
@@ -1846,6 +1863,53 @@
           syncPermissionUI();
           switchView("lobby");
           showToast(`✅ 방 ${state.roomCode} 입장이 승인되었습니다!`);
+        });
+
+        ch.on("broadcast", { event: "admin_decision" }, ({ payload }) => {
+          if (!payload || !payload.playerId) return;
+          const { playerId, decision } = payload;
+
+          // If this decision is for ME (waiting joiner)
+          if (playerId === state.myId && !state.isHost) {
+            clearTimeout(waitingTimer);
+            if (decision === "approved") {
+              state.awaitingApproval = false;
+              state.inRoom = true;
+              document.getElementById("gateWait").classList.remove("show");
+              document.getElementById("roomGateOverlay").classList.remove("show");
+              if (!state.players.some((p) => p.id === state.myId)) {
+                state.players.push({ id: state.myId, name: state.myNickname, isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false });
+              }
+              sendBroadcast("state_request", {});
+              syncPermissionUI();
+              switchView("lobby");
+              showToast("✅ 관리자(텔레그램) 승인이 완료되었습니다!");
+            } else if (decision === "rejected") {
+              state.awaitingApproval = false;
+              document.getElementById("gateWait").classList.remove("show");
+              showGateError("관리자가 입장을 거절했습니다.");
+              disconnectRealtime();
+            }
+            return;
+          }
+
+          // If I am Host, update pending/approved roster state
+          if (state.isHost) {
+            const req = state.pendingRequests.find((r) => r.id === playerId);
+            if (decision === "approved") {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== playerId);
+              if (!state.players.some((p) => p.id === playerId)) {
+                state.players.push({ id: playerId, name: req ? req.name : "참가자", isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false });
+              }
+              broadcastStateSync();
+              syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
+              showToast(`✅ 관리자(텔레그램) 승인: ${req ? req.name : playerId}`);
+            } else if (decision === "rejected") {
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== playerId);
+              broadcastStateSync(); renderPendingList();
+              showToast(`관리자가 ${req ? req.name : "참가자"}님의 입장을 거절했습니다.`);
+            }
+          }
         });
 
         ch.on("broadcast", { event: "join_denied" }, ({ payload }) => {
@@ -2658,6 +2722,7 @@
           gateWait.textContent = `방 ${codeVal}에 입장 요청을 보냈습니다. 방장의 승인을 기다리는 중...`;
           sendBroadcast("state_request", {});
           sendBroadcast("join_request", { id: state.myId, name: nickVal });
+          notifyScramAdminWebhook(state.myId, nickVal);
           clearTimeout(waitingTimer);
           waitingTimer = setTimeout(() => {
             if (state.awaitingApproval) {
