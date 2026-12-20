@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>TV 사격장 — 폰 자이로 컨트롤러</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220h"></script>
+  <script src="./avatar.js?v=20261220i"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -257,6 +257,12 @@
     }
     @keyframes pulseWarn { from { transform: scale(1); } to { transform: scale(1.03); } }
 
+    .weapon-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px; margin: 0 auto 8px;
+      background: rgba(30,41,59,0.9); border: 1.5px solid #f97316;
+      color: #fde047; font-size: 13px; font-weight: 900;
+    }
     .ammo-row {
       display: flex; align-items: center; justify-content: center; gap: 6px;
       margin-bottom: 10px;
@@ -303,7 +309,7 @@
   <section class="screen active" id="viewLobby">
     <div class="topbar">
       <div class="top-left">
-        <a class="nav-btn" href="./index.html?v=20261220h">← 허브</a>
+        <a class="nav-btn" href="./index.html?v=20261220i">← 허브</a>
         <span class="rt-pill" id="rtBadge">연결 대기</span>
       </div>
       <div class="top-right">
@@ -425,6 +431,7 @@
         <button type="button" class="btn-cal" id="btnCalibrate">🎯 영점 잡기</button>
         <button type="button" class="btn-reload" id="btnReload">🔄 재장전 (8/8)</button>
       </div>
+      <div style="text-align:center;"><span class="weapon-pill" id="phWeaponPill">🔫 권총 · 8/8</span></div>
       <div class="ammo-row" id="ammoRow"></div>
       <button type="button" class="btn-fire" id="btnFire">🔥 발사!</button>
     </div>
@@ -462,6 +469,31 @@
     let particles = [];
     let hitWaves = [];
     let popups = [];
+    let laserBeams = [];
+    let crate = null;
+    let nextCrateAt = 0;
+    let freezeUntil = 0;
+    let screenShake = 0;
+    let penaltyFlash = 0;
+    let civilians = [];
+    let nextCivAt = 0;
+
+    const WEAPONS = {
+      pistol:  { label: "권총",    icon: "🔫", maxAmmo: 8,  col: "#f97316" },
+      smg:     { label: "연발총",  icon: "🔥", maxAmmo: 24, col: "#38bdf8" },
+      shotgun: { label: "샷건",    icon: "💥", maxAmmo: 6,  col: "#fb7185" },
+      laser:   { label: "레이저",  icon: "⚡", maxAmmo: 3,  col: "#a855f7" },
+    };
+    const CRATE_TYPES = [
+      { type: "smg",     icon: "🔥", label: "연발 SMG",  col: "#38bdf8" },
+      { type: "shotgun", icon: "💥", label: "샷건",      col: "#fb7185" },
+      { type: "laser",   icon: "⚡", label: "레이저 ×2", col: "#a855f7" },
+      { type: "freeze",  icon: "❄️", label: "프리즈 5s", col: "#67e8f9" },
+      { type: "bomb",    icon: "💣", label: "광역 폭탄", col: "#facc15" },
+    ];
+    let myWeapon = "pistol";
+    let mySpecialAmmo = 0;
+    let smgTimer = null;
     let roundStartAt = 0;
     let roundEndAt = 0;
     let activeMatchId = "";
@@ -533,6 +565,15 @@
         o.frequency.setValueAtTime(580, now + 0.09);
         g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
         o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.18);
+      }
+      buzzer() {
+        const c = this.ensure(); if (!c) return;
+        const now = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(145, now);
+        o.frequency.linearRampToValueAtTime(105, now + 0.24);
+        g.gain.setValueAtTime(0.20, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now + 0.26);
       }
       empty() {
         const c = this.ensure(); if (!c) return;
@@ -655,7 +696,8 @@
           players[payload.id] = {
             id: payload.id, name: payload.name || "사격수", color, photo: payload.photo || "",
             calibrated: false, x: 0, y: 0, tx: 0, ty: 0,
-            score: 0, shots: 0, hits: 0, recoil: 0, flash: 0
+            score: 0, shots: 0, hits: 0, recoil: 0, flash: 0,
+            weapon: "pistol", specialAmmo: 0
           };
           toast(`🎯 ${players[payload.id].name}님 입장!`);
         } else if (payload.photo) {
@@ -721,9 +763,18 @@
         activeMatchId = payload.matchId;
         roundStartAt = payload.startAt;
         roundEndAt = payload.endAt;
-        myScore = 0; myShots = 0; myHits = 0; ammo = MAX_AMMO; reloading = false;
+        myScore = 0; myShots = 0; myHits = 0; ammo = MAX_AMMO; reloading = false; myWeapon = "pistol"; mySpecialAmmo = 0;
         renderAmmo(); updatePhoneHUD(1, 1);
         startCountdownLoop();
+      });
+
+      channel.on("broadcast", { event: "weapon_state" }, ({ payload }) => {
+        if (isHost || !payload || payload.id !== myId) return;
+        myWeapon = payload.weapon || "pistol";
+        mySpecialAmmo = Number(payload.specialAmmo) || 0;
+        if (myWeapon !== "smg" && smgTimer) { clearInterval(smgTimer); smgTimer = null; }
+        if (payload.pickedLabel) toast(`${payload.pickedIcon || "🎁"} ${payload.pickedLabel} 획득!`);
+        renderAmmo();
       });
 
       channel.on("broadcast", { event: "end_match" }, ({ payload }) => {
@@ -804,23 +855,26 @@
     window.addEventListener("resize", resizeRangeCanvas);
 
     function makeTarget(id, forceGold = false) {
-      const depth = 0.24 + ((id % 4) * 0.18) + (Math.random() - 0.5) * 0.08;
-      const isGold = forceGold || Math.random() < 0.16;
-      const patterns = ["strafe", "wave", "popup", "strafe", "wave"];
+      const depth = 0.28 + (id % 3) * 0.20 + (Math.random() - 0.5) * 0.08;
+      const isGold = forceGold || Math.random() < 0.18;
+      const patterns = ["strafe", "vertical", "diag", "figure8"];
       const pattern = isGold ? "gold" : patterns[Math.floor(Math.random() * patterns.length)];
       const plist = Object.values(players);
-      const assignOwner = !isGold && plist.length > 0 && Math.random() < 0.26;
+      const assignOwner = !isGold && plist.length > 0 && Math.random() < 0.25;
       const owner = assignOwner ? plist[Math.floor(Math.random() * plist.length)] : null;
-      const baseY = -0.16 + (Math.random() - 0.5) * 0.30;
+      const baseX = (Math.random() - 0.5) * 0.72;
+      const baseY = -0.10 + (Math.random() - 0.5) * 0.22;
       return {
         id,
-        x: (Math.random() - 0.5) * 1.25,
+        x: (Math.random() - 0.5) * 1.15,
         y: baseY,
+        baseX,
         baseY,
-        depth: Math.max(0.22, Math.min(0.88, depth)),
+        depth: Math.max(0.26, Math.min(0.84, depth)),
         pattern,
         phase: Math.random() * Math.PI * 2,
-        vx: (Math.random() < 0.5 ? -1 : 1) * (pattern === "gold" ? 0.52 : (pattern === "strafe" ? (0.34 + Math.random() * 0.22) : (0.22 + Math.random() * 0.18))),
+        vx: (Math.random() < 0.5 ? -1 : 1) * (pattern === "gold" ? 0.52 : (0.30 + Math.random() * 0.20)),
+        vy: (Math.random() < 0.5 ? -1 : 1) * (pattern === "vertical" ? 0.42 : (0.28 + Math.random() * 0.16)),
         isGold,
         ownerId: owner ? owner.id : null,
         ownerColor: owner ? owner.color : null,
@@ -834,64 +888,256 @@
 
     function initTVTargets() {
       targets = [];
-      for (let i = 0; i < 8; i++) targets.push(makeTarget(i, i === 7));
+      for (let i = 0; i < 4; i++) targets.push(makeTarget(i, i === 3));
+      civilians = [];
+      nextCivAt = hostNowMs() + 2600;
+      crate = null;
+      nextCrateAt = hostNowMs() + 4500;
+      freezeUntil = 0;
+    }
+
+    function spawnCrate() {
+      const def = CRATE_TYPES[Math.floor(Math.random() * CRATE_TYPES.length)];
+      crate = {
+        ...def,
+        x: Math.random() < 0.5 ? -0.92 : 0.92,
+        y: -0.22 + (Math.random() - 0.5) * 0.25,
+        baseY: -0.22 + (Math.random() - 0.5) * 0.25,
+        phase: Math.random() * Math.PI * 2,
+        bornAt: hostNowMs()
+      };
+      crate.vx = crate.x < 0 ? 0.26 : -0.26;
+    }
+
+    function spawnCivilian() {
+      const fromLeft = Math.random() < 0.5;
+      const depth = 0.42 + Math.random() * 0.34;
+      civilians.push({
+        id: "civ-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
+        x: fromLeft ? -1.02 : 1.02,
+        vx: (fromLeft ? 1 : -1) * (0.18 + Math.random() * 0.14),
+        depth,
+        phase: Math.random() * Math.PI * 2,
+        hitAt: 0,
+        shirt: ["#0ea5e9", "#10b981", "#f472b6", "#f59e0b"][Math.floor(Math.random() * 4)]
+      });
+    }
+
+    function drawCivilian(cv) {
+      const cx = CW * 0.5 + cv.x * (CW * 0.40);
+      const baseY = CH * (0.64 + (cv.depth - 0.4) * 0.12);
+      const sc = 0.78 + cv.depth * 0.38;
+      const bob = Math.abs(Math.sin(cv.phase * 2.2)) * 5;
+      const wave = Math.sin(cv.phase * 4.5) * 0.45;
+      const alpha = cv.hitAt > 0 ? Math.max(0, 1 - (hostNowMs() - cv.hitAt) / 360) : 1;
+      if (alpha <= 0.02) return;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, baseY - bob);
+      ctx.scale(sc, sc);
+
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath(); ctx.ellipse(0, 4 + bob, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Legs (walking swing)
+      const legSwing = Math.sin(cv.phase * 2.2) * 8;
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-6, -24); ctx.lineTo(-8 + legSwing, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -24); ctx.lineTo(8 - legSwing, 0); ctx.stroke();
+
+      // Torso
+      ctx.fillStyle = cv.shirt;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-16, -62, 32, 42, 10);
+      else ctx.rect(-16, -62, 32, 42);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Waving arm
+      ctx.save();
+      ctx.translate(15, -54);
+      ctx.rotate(-1.1 + wave);
+      ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.stroke();
+      ctx.restore();
+
+      // Left arm
+      ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(-15, -54); ctx.lineTo(-24, -36 - legSwing * 0.4); ctx.stroke();
+
+      // Head
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath(); ctx.arc(0, -76, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2; ctx.stroke();
+      // Eyes & friendly smile
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath(); ctx.arc(-5, -78, 2.1, 0, Math.PI * 2); ctx.arc(5, -78, 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -74, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+
+      // Clear DO-NOT-SHOOT red 🚫 / X badge above head
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.arc(0, -108, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-7, -115); ctx.lineTo(7, -101);
+      ctx.moveTo(7, -115); ctx.lineTo(-7, -101);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function explodeTarget(t, tx, ty, rad, player, mult = 1, labelExtra = "") {
+      t.hitAt = hostNowMs();
+      t.hitColor = player.color;
+      t.respawnAt = hostNowMs() + 650 + Math.random() * 550;
+      const isOwnBonus = t.ownerId && t.ownerId === player.id;
+      let pts = t.isGold ? 200 : 120;
+      if (isOwnBonus) pts *= 2;
+      pts *= mult;
+      player.score += pts;
+      player.hits += 1;
+      hitWaves.push({ x: tx, y: ty, r: rad * 0.4, maxR: rad * 2.7, col: player.color, life: 0.44, maxLife: 0.44 });
+      hitWaves.push({ x: tx, y: ty, r: rad * 0.25, maxR: rad * 1.9, col: "#ffffff", life: 0.30, maxLife: 0.30 });
+      spawnSparks(tx, ty, player.color, 26, true);
+      const prefix = labelExtra || (isOwnBonus ? "×2 " : (t.isGold ? "★ " : ""));
+      popups.push({
+        x: tx, y: ty - 22,
+        txt: `${prefix}${player.name} +${pts}`,
+        col: player.color,
+        photo: player.photo || "",
+        initial: (player.name || "?").slice(0, 1),
+        life: 1.05,
+        maxLife: 1.05
+      });
     }
 
     function handleTVShot(player, nx, ny) {
+      const weap = player.weapon || "pistol";
       player.shots += 1;
-      player.recoil = 1.0;
-      player.flash = 1.0;
+      player.recoil = weap === "shotgun" ? 1.55 : (weap === "smg" ? 0.65 : 1.05);
+      player.flash = weap === "laser" ? 1.3 : 1.0;
       player.tx = Math.max(-1, Math.min(1, nx));
       player.ty = Math.max(-1, Math.min(1, ny));
       const sx = CW * 0.5 + player.tx * (CW * 0.44);
       const sy = CH * 0.5 + player.ty * (CH * 0.38);
       sfx.shot();
 
-      // Check target hits (front-to-back)
-      const sorted = [...targets].sort((a, b) => b.depth - a.depth);
-      let hitTarget = null, bullseye = false;
-      for (const t of sorted) {
-        if (t.hitAt > 0 || t.up < 0.4) continue;
-        const tx = CW * 0.5 + t.x * (CW * 0.36);
-        const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
-        const baseRad = Math.max(22, (34 + t.depth * 30) * (CW / 1280 + 0.35) * 0.72);
-      const rad = t.isGold ? baseRad * 0.78 : baseRad;
-        const d = Math.hypot(sx - tx, sy - ty);
-        if (d <= rad) {
-          hitTarget = { t, tx, ty, rad };
-          bullseye = d <= rad * 0.38;
+      // Laser neon beam effect from blaster muzzle to crosshair
+      if (weap === "laser") {
+        const plist = Object.values(players);
+        const idx = plist.indexOf(player);
+        const bx = CW * ((idx + 1) / (plist.length + 1)) + player.x * 65;
+        laserBeams.push({ x1: bx, y1: CH - 85, x2: sx, y2: sy, col: "#d946ef", life: 0.28, maxLife: 0.28 });
+        screenShake = Math.max(screenShake, 7);
+      } else if (weap === "shotgun") {
+        screenShake = Math.max(screenShake, 12);
+        hitWaves.push({ x: sx, y: sy, r: 16, maxR: 130, col: "#fb7185", life: 0.26, maxLife: 0.26 });
+      }
+
+      // 1. Check item/weapon crate hit first
+      if (crate) {
+        const cx = CW * 0.5 + crate.x * (CW * 0.36);
+        const cy = CH * 0.45 + crate.y * (CH * 0.26);
+        if (Math.hypot(sx - cx, sy - cy) <= 44) {
+          const got = crate;
+          crate = null;
+          nextCrateAt = hostNowMs() + 6500 + Math.random() * 3500;
+          spawnSparks(cx, cy, got.col, 30, true);
+          hitWaves.push({ x: cx, y: cy, r: 18, maxR: 150, col: got.col, life: 0.45, maxLife: 0.45 });
+          sfx.hit(true);
+
+          if (got.type === "freeze") {
+            freezeUntil = hostNowMs() + 5000;
+            popups.push({ x: cx, y: cy - 20, txt: `❄️ ${player.name} 프리즈!`, col: "#67e8f9", photo: player.photo || "", initial: (player.name || "?").slice(0, 1), life: 1.2, maxLife: 1.2 });
+          } else if (got.type === "bomb") {
+            screenShake = 20;
+            for (const t of targets) {
+              if (t.hitAt > 0 || t.up < 0.25) continue;
+              const tx = CW * 0.5 + t.x * (CW * 0.36);
+              const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
+              const rad = Math.max(28, (40 + t.depth * 32) * (CW / 1280 + 0.35) * 0.78);
+              explodeTarget(t, tx, ty, rad, player, 1, "💣 ");
+            }
+          } else {
+            player.weapon = got.type;
+            player.specialAmmo = WEAPONS[got.type].maxAmmo;
+            send("weapon_state", { id: player.id, weapon: player.weapon, specialAmmo: player.specialAmmo, pickedIcon: got.icon, pickedLabel: got.label });
+            popups.push({ x: cx, y: cy - 20, txt: `${got.icon} ${player.name} ${got.label}!`, col: got.col, photo: player.photo || "", initial: (player.name || "?").slice(0, 1), life: 1.2, maxLife: 1.2 });
+          }
+          renderTVScoreboard();
+          broadcastTVState();
+          return;
+        }
+      }
+
+      // 1.5 Check DO-NOT-SHOOT civilian hit (Bomb protects civilians; Shotgun penalizes at most once)
+      const hitMultCiv = weap === "shotgun" ? 1.55 : 1.0;
+      let civPenalized = false;
+      for (const cv of civilians) {
+        if (cv.hitAt > 0) continue;
+        const cx = CW * 0.5 + cv.x * (CW * 0.40);
+        const cy = CH * (0.64 + (cv.depth - 0.4) * 0.12) - 48 * (0.78 + cv.depth * 0.38);
+        const cr = 36 * (0.78 + cv.depth * 0.38);
+        if (Math.hypot(sx - cx, sy - cy) <= cr * hitMultCiv) {
+          cv.hitAt = hostNowMs();
+          if (!civPenalized) {
+            civPenalized = true;
+            player.score = Math.max(0, player.score - 150);
+            penaltyFlash = 0.85;
+            screenShake = Math.max(screenShake, 11);
+            sfx.buzzer();
+            spawnSparks(cx, cy, "#ef4444", 18, false);
+            popups.push({
+              x: cx, y: cy - 30,
+              txt: `${player.name} 오발! -150`,
+              col: "#ef4444",
+              photo: player.photo || "",
+              initial: (player.name || "?").slice(0, 1),
+              life: 1.25,
+              maxLife: 1.25
+            });
+          }
+          if (weap !== "shotgun") {
+            if (player.weapon !== "pistol") {
+              player.specialAmmo = Math.max(0, (player.specialAmmo || 0) - 1);
+              if (player.specialAmmo <= 0) player.weapon = "pistol";
+              send("weapon_state", { id: player.id, weapon: player.weapon, specialAmmo: player.specialAmmo });
+            }
+            renderTVScoreboard();
+            broadcastTVState();
+            return;
+          }
           break;
         }
       }
 
-      if (hitTarget) {
-        const { t, tx, ty, rad } = hitTarget;
-        t.hitAt = hostNowMs();
-        t.hitColor = player.color;
-        t.respawnAt = hostNowMs() + 550 + Math.random() * 500;
-        const isOwnBonus = t.ownerId && t.ownerId === player.id;
-        let pts = t.isGold ? 200 : (bullseye ? 150 : 100);
-        if (isOwnBonus) pts *= 2;
-        player.score += pts;
-        player.hits += 1;
-        sfx.hit(t.isGold || bullseye || isOwnBonus);
-        // Dual expanding shockwave rings in shooter's unique color
-        hitWaves.push({ x: tx, y: ty, r: rad * 0.4, maxR: rad * 2.6, col: player.color, life: 0.42, maxLife: 0.42 });
-        hitWaves.push({ x: tx, y: ty, r: rad * 0.25, maxR: rad * 1.9, col: "#ffffff", life: 0.30, maxLife: 0.30 });
-        // Rich shard + spark shatter burst in shooter's color
-        spawnSparks(tx, ty, player.color, 28, true);
-        const tag = isOwnBonus ? `×2 ${player.name} +${pts}` : (t.isGold ? `★ ${player.name} +${pts}` : (bullseye ? `🎯 ${player.name} +${pts}` : `${player.name} +${pts}`));
-        popups.push({
-          x: tx, y: ty - 22,
-          txt: tag,
-          col: player.color,
-          photo: player.photo || "",
-          initial: (player.name || "?").slice(0, 1),
-          life: 1.05,
-          maxLife: 1.05
-        });
-      } else {
-        spawnSparks(sx, sy, "#cbd5e1", 7);
+      // 2. Check target hits (Shotgun hits all targets in wide cone; Laser gives x2)
+      const hitMult = weap === "shotgun" ? 2.15 : 1.0;
+      const scoreMult = weap === "laser" ? 2 : 1;
+      const sorted = [...targets].sort((a, b) => b.depth - a.depth);
+      let anyHit = false;
+      for (const t of sorted) {
+        if (t.hitAt > 0 || t.up < 0.35) continue;
+        const tx = CW * 0.5 + t.x * (CW * 0.36);
+        const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
+        const baseRad = Math.max(28, (40 + t.depth * 32) * (CW / 1280 + 0.35) * 0.78);
+        const rad = t.isGold ? baseRad * 0.80 : baseRad;
+        if (Math.hypot(sx - tx, sy - ty) <= rad * hitMult) {
+          explodeTarget(t, tx, ty, rad, player, scoreMult, weap === "laser" ? "⚡ " : "");
+          anyHit = true;
+          if (weap !== "shotgun") break;
+        }
+      }
+      if (anyHit) sfx.hit(weap === "laser" || weap === "shotgun");
+      else spawnSparks(sx, sy, "#cbd5e1", 7);
+
+      // Consume special weapon ammo; revert to pistol when empty
+      if (player.weapon !== "pistol") {
+        player.specialAmmo = Math.max(0, (player.specialAmmo || 0) - 1);
+        if (player.specialAmmo <= 0) player.weapon = "pistol";
+        send("weapon_state", { id: player.id, weapon: player.weapon, specialAmmo: player.specialAmmo });
       }
       renderTVScoreboard();
       broadcastTVState();
@@ -1035,6 +1281,30 @@
       ctx.restore();
     }
 
+    function drawCrate() {
+      if (!crate) return;
+      const cx = CW * 0.5 + crate.x * (CW * 0.36);
+      const cy = CH * 0.45 + crate.y * (CH * 0.26);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.shadowColor = crate.col;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = crate.col;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-28, -28, 56, 56, 12);
+      else ctx.rect(-28, -28, 56, 56);
+      ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.font = "28px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(crate.icon, 0, -2);
+      ctx.fillStyle = crate.col;
+      ctx.font = "900 10px sans-serif";
+      ctx.fillText(crate.label, 0, 20);
+      ctx.restore();
+    }
+
     function drawCrosshairAndBlaster(p, idx, total) {
       const sx = CW * 0.5 + p.x * (CW * 0.44);
       const sy = CH * 0.5 + p.y * (CH * 0.38);
@@ -1067,6 +1337,10 @@
         ctx.fillStyle = "#fff"; ctx.font = "900 11px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText((p.name || "?").slice(0, 1), 0, 38);
+      }
+      if (p.weapon && p.weapon !== "pistol") {
+        ctx.font = "18px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(WEAPONS[p.weapon].icon, 26, -16);
       }
       ctx.restore();
 
@@ -1117,18 +1391,26 @@
           }
           continue;
         }
-        t.phase += dt * (t.isGold ? 4.2 : 2.8);
-        if (t.pattern === "popup" && phase === "playing") {
-          const wave = Math.sin(t.phase * 0.9);
-          t.up = Math.max(0.18, Math.min(1, wave * 0.8 + 0.65));
-        } else {
-          t.up = Math.min(1, t.up + dt * 4.2);
-        }
+        const frozen = tNow < freezeUntil;
+        const speedMul = frozen ? 0.35 : 1.0;
+        const sdt = dt * speedMul;
+        t.phase += sdt * (t.isGold ? 3.8 : 2.4);
+        t.up = Math.min(1, t.up + dt * 4.2);
         if (phase === "playing") {
-          t.x += t.vx * dt;
-          if (t.x > 0.76 || t.x < -0.76) { t.x = Math.max(-0.76, Math.min(0.76, t.x)); t.vx *= -1; }
-          if (t.pattern === "wave" || t.pattern === "gold") {
-            t.y = t.baseY + Math.sin(t.phase) * (t.isGold ? 0.22 : 0.14);
+          if (t.pattern === "strafe" || t.pattern === "gold") {
+            t.x += t.vx * sdt;
+            if (t.x > 0.78 || t.x < -0.78) { t.x = Math.max(-0.78, Math.min(0.78, t.x)); t.vx *= -1; }
+            if (t.pattern === "gold") t.y = t.baseY + Math.sin(t.phase) * 0.22;
+          } else if (t.pattern === "vertical") {
+            t.y += t.vy * sdt;
+            if (t.y > 0.22 || t.y < -0.46) { t.y = Math.max(-0.46, Math.min(0.22, t.y)); t.vy *= -1; }
+          } else if (t.pattern === "diag") {
+            t.x += t.vx * sdt; t.y += t.vy * sdt;
+            if (t.x > 0.78 || t.x < -0.78) { t.x = Math.max(-0.78, Math.min(0.78, t.x)); t.vx *= -1; }
+            if (t.y > 0.22 || t.y < -0.46) { t.y = Math.max(-0.46, Math.min(0.22, t.y)); t.vy *= -1; }
+          } else if (t.pattern === "figure8") {
+            t.x = t.baseX + Math.sin(t.phase) * 0.42;
+            t.y = t.baseY + Math.sin(t.phase * 2) * 0.20;
           }
         }
       }
@@ -1142,12 +1424,82 @@
         p.flash = Math.max(0, p.flash - dt * 10);
       }
 
-      // Render frame
-      ctx.clearRect(0, 0, CW, CH);
+      // Spawn & move item crate periodically during play
+      if (phase === "playing") {
+        if (!crate && tNow >= nextCrateAt) spawnCrate();
+        if (crate) {
+          const cs = tNow < freezeUntil ? 0.35 : 1.0;
+          crate.phase += dt * 3.0 * cs;
+          crate.x += crate.vx * dt * cs;
+          crate.y = crate.baseY + Math.sin(crate.phase) * 0.14;
+          if (Math.abs(crate.x) > 1.05) { crate = null; nextCrateAt = tNow + 5500 + Math.random() * 3000; }
+        }
+      }
+
+      // Render frame with optional screen shake
+      screenShake = Math.max(0, screenShake - dt * 42);
+      ctx.save();
+      if (screenShake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+      ctx.clearRect(-24, -24, CW + 48, CH + 48);
       drawRangeBackground();
       const sortedTargets = [...targets].sort((a, b) => a.depth - b.depth);
       for (const t of sortedTargets) drawTarget(t);
+      // Spawn & update friendly civilians (max 2 active)
+      if (phase === "playing") {
+        if (civilians.length < 2 && tNow >= nextCivAt) {
+          spawnCivilian();
+          nextCivAt = tNow + 4500 + Math.random() * 3500;
+        }
+      }
+      const civSpeedMul = tNow < freezeUntil ? 0.35 : 1.0;
+      civilians = civilians.filter((cv) => {
+        if (cv.hitAt > 0 && tNow - cv.hitAt > 380) return false;
+        if (phase === "playing" && cv.hitAt === 0) {
+          cv.phase += dt * 2.4 * civSpeedMul;
+          cv.x += cv.vx * dt * civSpeedMul;
+        }
+        if (Math.abs(cv.x) > 1.15) return false;
+        return true;
+      });
+      for (const cv of civilians) drawCivilian(cv);
+
+      drawCrate();
+
+      // Laser beams
+      laserBeams = laserBeams.filter((b) => {
+        b.life -= dt; if (b.life <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = b.life / b.maxLife;
+        ctx.strokeStyle = b.col; ctx.lineWidth = 14 * (b.life / b.maxLife);
+        ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5 * (b.life / b.maxLife);
+        ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+        ctx.restore();
+        return true;
+      });
+
       plist.forEach((p, idx) => drawCrosshairAndBlaster(p, idx, plist.length));
+
+      // Freeze frost edge overlay
+      if (tNow < freezeUntil) {
+        ctx.save();
+        const fg = ctx.createRadialGradient(CW/2, CH/2, Math.min(CW, CH)*0.32, CW/2, CH/2, Math.max(CW, CH)*0.68);
+        fg.addColorStop(0, "rgba(103,232,249,0)");
+        fg.addColorStop(1, "rgba(56,189,248,0.42)");
+        ctx.fillStyle = fg; ctx.fillRect(0, 0, CW, CH);
+        ctx.restore();
+      }
+
+      // Red warning flash on civilian penalty
+      if (penaltyFlash > 0.02) {
+        penaltyFlash = Math.max(0, penaltyFlash - dt * 2.6);
+        ctx.save();
+        ctx.fillStyle = `rgba(239,68,68,${(penaltyFlash * 0.38).toFixed(3)})`;
+        ctx.fillRect(0, 0, CW, CH);
+        ctx.restore();
+      }
 
       // Expanding shockwave rings
       hitWaves = hitWaves.filter((w) => {
@@ -1224,6 +1576,7 @@
         return true;
       });
 
+      ctx.restore();
       rafId = requestAnimationFrame(tvLoop);
     }
 
@@ -1258,7 +1611,7 @@
     function startTVMatch() {
       const plist = Object.values(players);
       if (plist.length < 1) { toast("최소 1명 이상 휴대폰 컨트롤러가 연결되어야 합니다."); return; }
-      plist.forEach((p) => { p.score = 0; p.shots = 0; p.hits = 0; p.recoil = 0; p.flash = 0; });
+      plist.forEach((p) => { p.score = 0; p.shots = 0; p.hits = 0; p.recoil = 0; p.flash = 0; p.weapon = "pistol"; p.specialAmmo = 0; });
       initTVTargets();
       renderTVScoreboard();
       document.getElementById("tvCalibOverlay").classList.remove("show");
@@ -1344,20 +1697,39 @@
 
     // ---------- PHONE CONTROLLER LOGIC ----------
     function renderAmmo() {
-      const row = document.getElementById("ammoRow");
-      let html = "";
-      for (let i = 0; i < MAX_AMMO; i++) html += `<div class="bullet ${i >= ammo ? "spent" : ""}"></div>`;
-      row.innerHTML = html;
+      const wInfo = WEAPONS[myWeapon] || WEAPONS.pistol;
+      const pill = document.getElementById("phWeaponPill");
       const rBtn = document.getElementById("btnReload");
       const fBtn = document.getElementById("btnFire");
-      if (reloading) {
-        rBtn.textContent = "🔄 재장전 중...";
+      const row = document.getElementById("ammoRow");
+      if (myWeapon !== "pistol") {
+        pill.textContent = `${wInfo.icon} ${wInfo.label} · ${mySpecialAmmo}/${wInfo.maxAmmo}`;
+        pill.style.borderColor = wInfo.col;
+        pill.style.color = wInfo.col;
+        const slots = Math.min(12, wInfo.maxAmmo);
+        const lit = Math.ceil((mySpecialAmmo / wInfo.maxAmmo) * slots);
+        let html = "";
+        for (let i = 0; i < slots; i++) html += `<div class="bullet ${i >= lit ? "spent" : ""}" style="background:${wInfo.col};border-color:#fff;"></div>`;
+        row.innerHTML = html;
+        rBtn.textContent = `${wInfo.icon} 특수탄 사용 중`;
         rBtn.classList.remove("empty");
+        fBtn.classList.remove("empty");
       } else {
-        rBtn.textContent = `🔄 재장전 (${ammo}/${MAX_AMMO})`;
-        rBtn.classList.toggle("empty", ammo <= 0);
+        pill.textContent = `🔫 권총 · ${ammo}/${MAX_AMMO}`;
+        pill.style.borderColor = "#f97316";
+        pill.style.color = "#fde047";
+        let html = "";
+        for (let i = 0; i < MAX_AMMO; i++) html += `<div class="bullet ${i >= ammo ? "spent" : ""}"></div>`;
+        row.innerHTML = html;
+        if (reloading) {
+          rBtn.textContent = "🔄 재장전 중...";
+          rBtn.classList.remove("empty");
+        } else {
+          rBtn.textContent = `🔄 재장전 (${ammo}/${MAX_AMMO})`;
+          rBtn.classList.toggle("empty", ammo <= 0);
+        }
+        fBtn.classList.toggle("empty", ammo <= 0 || reloading);
       }
-      fBtn.classList.toggle("empty", ammo <= 0 || reloading);
     }
 
     function updatePhoneHUD(rank, total) {
@@ -1446,9 +1818,21 @@
     }
     document.getElementById("btnReload").addEventListener("click", doReload);
 
-    document.getElementById("btnFire").addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      sfx.ensure();
+    function fireOnce() {
+      if (myWeapon !== "pistol") {
+        if (mySpecialAmmo <= 0) { myWeapon = "pistol"; renderAmmo(); return; }
+        mySpecialAmmo -= 1;
+        renderAmmo();
+        sfx.shot();
+        if (navigator.vibrate) navigator.vibrate(myWeapon === "shotgun" ? 60 : (myWeapon === "smg" ? 20 : 40));
+        send("fire", { id: myId, x: Number(aimX.toFixed(3)), y: Number(aimY.toFixed(3)) });
+        if (mySpecialAmmo <= 0) {
+          myWeapon = "pistol";
+          if (smgTimer) { clearInterval(smgTimer); smgTimer = null; }
+          renderAmmo();
+        }
+        return;
+      }
       if (reloading) return;
       if (ammo <= 0) {
         sfx.empty();
@@ -1461,6 +1845,19 @@
       if (navigator.vibrate) navigator.vibrate(35);
       send("fire", { id: myId, x: Number(aimX.toFixed(3)), y: Number(aimY.toFixed(3)) });
       if (phase !== "playing") toast("연습 격발! 게임 시작 후 점수가 반영됩니다.");
+    }
+    const fireBtnEl = document.getElementById("btnFire");
+    fireBtnEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sfx.ensure();
+      fireOnce();
+      if (myWeapon === "smg") {
+        if (smgTimer) clearInterval(smgTimer);
+        smgTimer = setInterval(fireOnce, 115);
+      }
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+      fireBtnEl.addEventListener(ev, () => { if (smgTimer) { clearInterval(smgTimer); smgTimer = null; } });
     });
 
     // Phone round countdown label updater
@@ -1520,7 +1917,7 @@
     function hubForceLogout(msg) {
       localStorage.removeItem("partyHubApproved");
       try { alert(msg); } catch (_) {}
-      window.location.replace("./index.html?v=20261220h");
+      window.location.replace("./index.html?v=20261220i");
     }
     function attachGateLogoutWatcher() {
       if (!hubPlayerId) return;
