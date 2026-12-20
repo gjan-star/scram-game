@@ -888,9 +888,10 @@ body.is-playing .ph-avatar-btn {
               <small>전원 휴대폰에 동시에 빨간 경보 발동</small>
             </div>
             <div class="chip-group" id="pingChips">
+              <button class="chip host-only" data-sec="0">끄기</button>
               <button class="chip host-only" data-sec="30">30초</button>
-              <button class="chip active-red host-only" data-sec="120">2분</button>
-              <button class="chip host-only" data-sec="300">5분</button>
+              <button class="chip active-red host-only" data-sec="60">60초</button>
+              <button class="chip host-only" data-sec="90">90초</button>
             </div>
           </div>
 
@@ -1341,7 +1342,7 @@ body.is-playing .ph-avatar-btn {
         view: "lobby",
         seekerCount: 1,
         roundDurationSec: 900,
-        pingIntervalSec: 120,
+        pingIntervalSec: 60,
 
         matchStartAt: null,
         clockOffsetMs: 0,
@@ -1685,41 +1686,51 @@ body.is-playing .ph-avatar-btn {
         }
       }
 
+      function getVisibleMarkerState(p) {
+        const isMe = p.id === state.myId;
+        const isActiveMatch = Boolean(state.running && !state.ended && state.roleAssigned);
+        const pingActive = state.pingRevealTimer > 0;
+        const isSameTeam = isMe || p.role === state.myRole;
+        if (!isActiveMatch || isSameTeam || p.status === "CAUGHT") {
+          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return null;
+          return { lat: p.lat, lng: p.lng, isSnapshot: false };
+        }
+        // Active match, opponent (both SEEK->RUN and RUN->SEEK): hidden unless ping snapshot active
+        if (pingActive && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
+          return { lat: p.pingLat, lng: p.pingLng, isSnapshot: true };
+        }
+        return null;
+      }
+
       function renderPlayerMarkersOnMap() {
         if (!map) return;
         const activeIds = new Set();
-        const pingActive = state.pingRevealTimer > 0;
 
         state.players.forEach((p) => {
-          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return;
+          const vis = getVisibleMarkerState(p);
+          if (!vis) return;
           const isMe = p.id === state.myId;
-          let isWithinCatchRange = false;
-          if (state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE" && p.hasGps && getMe() && getMe().hasGps) {
-            const mePos = getMe();
-            isWithinCatchRange = haversineMeters(mePos.lat, mePos.lng, p.lat, p.lng) <= state.catchRadiusM;
-          }
-          const showRunner = isMe || !state.roleAssigned || state.myRole === "RUN" || pingActive || isWithinCatchRange || p.status === "CAUGHT";
-          if (!isMe && p.role === "RUN" && !showRunner) return;
 
           activeIds.add(p.id);
           let dotClass = "run";
           if (p.status === "CAUGHT") dotClass = "caught";
-          else if (pingActive && p.role === "RUN" && p.status === "ALIVE") dotClass = "ping-pulse";
+          else if (vis.isSnapshot) dotClass = "ping-pulse";
           else if (isMe) dotClass = "me";
           else if (p.role === "SEEK") dotClass = "seek";
 
+          const lbl = vis.isSnapshot ? `${p.name} (포착)` : p.name;
           const icon = L.divIcon({
             className: "",
-            html: `<div class="scram-marker"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${p.name}</div></div>`,
+            html: `<div class="scram-marker"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${lbl}</div></div>`,
             iconSize: [0, 0]
           });
 
           if (markerMap.has(p.id)) {
             const mk = markerMap.get(p.id);
-            mk.setLatLng([p.lat, p.lng]);
+            mk.setLatLng([vis.lat, vis.lng]);
             mk.setIcon(icon);
           } else {
-            const mk = L.marker([p.lat, p.lng], { icon }).addTo(map);
+            const mk = L.marker([vis.lat, vis.lng], { icon }).addTo(map);
             markerMap.set(p.id, mk);
           }
         });
@@ -2005,7 +2016,7 @@ body.is-playing .ph-avatar-btn {
 
         ch.on("broadcast", { event: "ping_alert" }, ({ payload }) => {
           if (!payload || payload.senderId === state.myId) return;
-          executeLocalPing(Boolean(payload.manual), payload.revealSec || 6);
+          executeLocalPing(Boolean(payload.manual), payload.revealSec || 8);
         });
 
         ch.on("broadcast", { event: "zone_update" }, ({ payload }) => {
@@ -2293,14 +2304,21 @@ body.is-playing .ph-avatar-btn {
             if (isMe) {
               distHtml = '<span>📍 GPS 수신 중</span>';
             } else if (me && me.hasGps) {
-              const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-              const isHiddenRunner = state.roleAssigned && state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE";
-              const visibleByPingOrProx = !isHiddenRunner || state.pingRevealTimer > 0 || d <= state.catchRadiusM;
-              if (visibleByPingOrProx) {
-                const nearCls = (isHiddenRunner && d <= state.catchRadiusM) ? " near" : "";
-                distHtml = `<span class="dist-chip${nearCls}">📍 ${d}m</span>`;
+              const isActiveMatch = Boolean(state.running && !state.ended && state.roleAssigned);
+              const isOpponent = isActiveMatch && p.role !== state.myRole && p.status !== "CAUGHT";
+              if (!isOpponent) {
+                const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+                distHtml = `<span class="dist-chip">📍 ${d}m</span>`;
               } else {
-                distHtml = '<span>📍 Ping 대기</span>';
+                const liveD = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+                if (state.myRole === "SEEK" && liveD <= state.catchRadiusM) {
+                  distHtml = `<span class="dist-chip near">📍 근접!</span>`;
+                } else if (state.pingRevealTimer > 0 && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
+                  const snapD = haversineMeters(me.lat, me.lng, p.pingLat, p.pingLng);
+                  distHtml = `<span class="dist-chip">📍 ~${snapD}m (포착)</span>`;
+                } else {
+                  distHtml = '<span>📍 Ping 대기</span>';
+                }
               }
             } else {
               distHtml = '<span>📍 GPS 공유 중</span>';
@@ -2465,25 +2483,35 @@ body.is-playing .ph-avatar-btn {
         revealTimers.push(setTimeout(doFlip, 1100));
       }
 
-      function executeLocalPing(manual = false, revealSec = 6) {
+      function executeLocalPing(manual = false, revealSec = 8) {
         state.pingRemaining = state.pingIntervalSec;
         state.pingRevealTimer = revealSec;
+        // Freeze opponent positions at the exact moment of ping
+        state.players.forEach((p) => {
+          if (p.hasGps && typeof p.lat === "number" && typeof p.lng === "number") {
+            p.pingLat = p.lat;
+            p.pingLng = p.lng;
+          } else {
+            p.pingLat = null;
+            p.pingLng = null;
+          }
+        });
         sound.playPing();
         try { if (navigator.vibrate) navigator.vibrate([180, 70, 220]); } catch (e) {}
         renderPlayerMarkersOnMap();
 
         const flash = document.getElementById("pingFlashOverlay");
         document.getElementById("pingFlashSub").textContent = manual
-          ? `방장 강제 Ping! 발동 — ${revealSec}초간 위치 노출`
-          : `정기 Ping! 발동 — ${revealSec}초간 도망자 위치 노출`;
+          ? `강제 Ping! 발동 — ${revealSec}초간 상대 마지막 위치 포착`
+          : `정기 Ping! 발동 — ${revealSec}초간 상대 마지막 위치 포착`;
         flash.classList.remove("show"); void flash.offsetWidth; flash.classList.add("show");
         setTimeout(() => flash.classList.remove("show"), 1750);
         updateHud();
       }
 
       function triggerHostPing(manual = false) {
-        executeLocalPing(manual, 6);
-        sendBroadcast("ping_alert", { manual, revealSec: 6 });
+        executeLocalPing(manual, 8);
+        sendBroadcast("ping_alert", { manual, revealSec: 8 });
       }
 
       function finishMatch(winner, fromRemote = false) {
@@ -2615,7 +2643,7 @@ body.is-playing .ph-avatar-btn {
       function updateHud() {
   document.body.classList.toggle("is-playing", Boolean(state.running && !state.ended));
         document.getElementById("hudRoundTime").textContent = fmtTime(state.roundRemaining);
-        document.getElementById("hudPingTime").textContent = fmtTime(state.pingRemaining);
+        document.getElementById("hudPingTime").textContent = state.pingIntervalSec > 0 ? fmtTime(state.pingRemaining) : "OFF";
         document.getElementById("hudMatchState").textContent = state.ended ? "종료" : (state.paused ? "일시정지" : (state.running ? "진행 중" : "대기"));
         document.getElementById("hudPingActiveTag").textContent = state.pingRevealTimer > 0 ? `노출 ${Math.ceil(state.pingRevealTimer)}초` : "대기";
         const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
@@ -2655,10 +2683,15 @@ body.is-playing .ph-avatar-btn {
         if (state.running && !state.paused && !state.ended) {
           if (state.roundEndAt) state.roundRemaining = Math.max(0, (state.roundEndAt - hostNowMs()) / 1000);
           else state.roundRemaining = Math.max(0, state.roundRemaining - dt);
-          state.pingRemaining -= dt;
+          if (state.pingIntervalSec > 0) {
+            state.pingRemaining -= dt;
+          }
           if (state.pingRevealTimer > 0) {
             state.pingRevealTimer = Math.max(0, state.pingRevealTimer - dt);
-            if (state.pingRevealTimer === 0) renderPlayerMarkersOnMap();
+            if (state.pingRevealTimer === 0) {
+              state.players.forEach((p) => { p.pingLat = null; p.pingLng = null; });
+              renderPlayerMarkersOnMap();
+            }
           }
           const storm = computeStormState(now);
           if (storm.active) {
@@ -2672,7 +2705,7 @@ body.is-playing .ph-avatar-btn {
             state.zoneRadiusM = storm.currentRadiusM;
             renderZoneOnMap(storm);
           }
-          if (state.isHost && state.pingRemaining <= 0) triggerHostPing(false);
+          if (state.isHost && state.pingIntervalSec > 0 && state.pingRemaining <= 0) triggerHostPing(false);
           if (state.isHost) checkWinConditions();
         }
         updateHud();
