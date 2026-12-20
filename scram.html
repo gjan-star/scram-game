@@ -757,8 +757,21 @@
       background: rgba(255, 42, 75, 0.24); color: #ff99ab;
       border-color: rgba(255, 42, 75, 0.55);
     }
-  </style>
-  <script src="./avatar.js?v=20261220i"></script>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing header.topbar,
+body.is-playing .topbar,
+body.is-playing .hub-back-link,
+body.is-playing #btnLeaveRoom,
+body.is-playing nav.bottom-nav,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
+  <script src="./avatar.js?v=20261220j"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -803,6 +816,10 @@
             <button class="mini-action-btn pin-btn" id="btnOpenPinModal" style="display:none;">🔑 PIN 해제</button>
           </div>
         </div>
+        <label id="autoApproveWrap" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 12px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);font-size:12.5px;color:#d1fae5;cursor:pointer;">
+          <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
+          <input type="checkbox" id="chkAutoApprove" checked style="width:18px;height:18px;accent-color:#22c55e;cursor:pointer;" />
+        </label>
 
         <div class="hero-banner">
           <div class="hero-kicker">● SUPABASE REALTIME + OPENSTREETMAP LIVE</div>
@@ -1318,6 +1335,7 @@
         rtStatus: "error",
         presenceCount: 0,
         awaitingApproval: false,
+        autoApprove: true,
 
         pendingRequests: [],
         view: "lobby",
@@ -1771,8 +1789,8 @@
         return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
       }
       function sendClockPing() {
-        if (!state.channel || state.isHost) return;
-        sendBroadcast("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
+        if (!rtChannel || state.rtStatus !== "connected" || state.isHost) return;
+        sendBroadcast("clock_ping", { type: "clock_ping", from: state.myId, t0: Date.now() });
       }
       function startClientClockSync() {
         if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
@@ -1786,6 +1804,43 @@
           event,
           payload: Object.assign({ senderId: state.myId, ts: Date.now() }, payload)
         }).catch(() => {});
+      }
+
+      function sendBroadcastRetry(event, payload = {}) {
+        [0, 200, 400].forEach((delay) => {
+          setTimeout(() => sendBroadcast(event, payload), delay);
+        });
+      }
+
+      function completeJoinApproval(playerObj) {
+        if (!state.awaitingApproval && state.inRoom) return;
+        clearTimeout(waitingTimer);
+        state.awaitingApproval = false;
+        state.inRoom = true;
+        const gw = document.getElementById("gateWait");
+        if (gw) gw.classList.remove("show");
+        const rgo = document.getElementById("roomGateOverlay");
+        if (rgo) rgo.classList.remove("show");
+        if (playerObj && !state.players.some((p) => p.id === state.myId)) {
+          state.players.push(playerObj);
+        }
+        startClientClockSync();
+        syncPermissionUI();
+        switchView("lobby");
+        showToast(`✅ 방 ${state.roomCode} 입장이 승인되었습니다!`);
+      }
+
+      function approvePlayerRequest(reqId, reqName, silent = false) {
+        state.pendingRequests = state.pendingRequests.filter((r) => r.id !== reqId);
+        let newP = state.players.find((p) => p.id === reqId);
+        if (!newP) {
+          newP = { id: reqId, name: reqName || "참가자", isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false };
+          state.players.push(newP);
+        }
+        sendBroadcastRetry("join_approved", { targetId: reqId, player: newP, players: state.players });
+        broadcastStateSync();
+        syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
+        if (!silent) showToast(`✅ ${newP.name}님 입장 승인 완료`);
       }
 
       function updatePresenceBadge() {
@@ -1845,13 +1900,22 @@
         });
 
         ch.on("broadcast", { event: "join_request" }, ({ payload }) => {
-          if (!payload || !state.isHost) return;
-          if (state.roomLocked) {
-            sendBroadcast("join_denied", { targetId: payload.id, reason: "locked" });
+          if (!payload || !state.isHost || !payload.id) return;
+          const existing = state.players.find((p) => p.id === payload.id);
+          if (existing) {
+            sendBroadcastRetry("join_approved", { targetId: payload.id, player: existing, players: state.players });
+            broadcastStateSync();
             return;
           }
-          if (!state.pendingRequests.some((r) => r.id === payload.id) &&
-              !state.players.some((p) => p.id === payload.id)) {
+          if (state.roomLocked) {
+            sendBroadcastRetry("join_denied", { targetId: payload.id, reason: "locked" });
+            return;
+          }
+          if (state.autoApprove) {
+            approvePlayerRequest(payload.id, payload.name, false);
+            return;
+          }
+          if (!state.pendingRequests.some((r) => r.id === payload.id)) {
             state.pendingRequests.push({ id: payload.id, name: payload.name, time: "방금 전" });
             renderPendingList();
             broadcastStateSync();
@@ -1860,19 +1924,11 @@
         });
 
         ch.on("broadcast", { event: "join_approved" }, ({ payload }) => {
-          if (payload && payload.targetId === myId) startClientClockSync();
           if (!payload || payload.targetId !== state.myId) return;
-          clearTimeout(waitingTimer);
-          state.awaitingApproval = false;
-          state.inRoom = true;
-          document.getElementById("gateWait").classList.remove("show");
-          document.getElementById("roomGateOverlay").classList.remove("show");
-          if (payload.player && !state.players.some((p) => p.id === state.myId)) {
-            state.players.push(payload.player);
+          if (Array.isArray(payload.players)) {
+            state.players = payload.players;
           }
-          syncPermissionUI();
-          switchView("lobby");
-          showToast(`✅ 방 ${state.roomCode} 입장이 승인되었습니다!`);
+          completeJoinApproval(payload.player);
         });
         ch.on("broadcast", { event: "join_denied" }, ({ payload }) => {
           if (!payload || payload.targetId !== state.myId) return;
@@ -1898,7 +1954,7 @@
           sendBroadcast("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
         });
         ch.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
-          if (state.isHost || !payload || payload.to !== myId) return;
+          if (state.isHost || !payload || payload.to !== state.myId) return;
           const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
           if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
           const rtt = now - t0;
@@ -2084,7 +2140,12 @@
           if (meInSync && oldMe && oldMe.hasGps) {
             meInSync.lat = oldMe.lat; meInSync.lng = oldMe.lng; meInSync.hasGps = true;
           }
-          if (meInSync) state.myRole = meInSync.role;
+          if (meInSync) {
+            state.myRole = meInSync.role;
+            if (state.awaitingApproval && !state.isHost) {
+              completeJoinApproval(meInSync);
+            }
+          }
         }
         renderZoneOnMap();
         renderPlayerMarkersOnMap();
@@ -2120,6 +2181,10 @@
         permBtn.className = "perm-badge " + (isHost ? "host" : "player");
         permBtn.textContent = isHost ? "👑 방장" : "🙋 참가자";
 
+        const aaWrap = document.getElementById("autoApproveWrap");
+        if (aaWrap) aaWrap.style.display = isHost ? "flex" : "none";
+        const aaChk = document.getElementById("chkAutoApprove");
+        if (aaChk) aaChk.checked = Boolean(state.autoApprove);
         const hostBar = document.getElementById("lobbyHostBar");
         hostBar.classList.toggle("locked-view", !isHost);
         document.getElementById("lobbyHostTitle").textContent = isHost ? "👑 방장 제어판 활성화" : "🙋 참가자 모드 (보기 전용)";
@@ -2184,13 +2249,7 @@
             const ok = document.createElement("button");
             ok.className = "p-action rescue"; ok.textContent = "승인";
             ok.addEventListener("click", () => {
-              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
-              const newP = { id: req.id, name: req.name, isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false };
-              state.players.push(newP);
-              sendBroadcast("join_approved", { targetId: req.id, player: newP });
-              broadcastStateSync();
-              syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
-              showToast(`${req.name}님 입장 승인 완료`);
+              approvePlayerRequest(req.id, req.name, false);
             });
             const no = document.createElement("button");
             no.className = "p-action catch"; no.textContent = "거절";
@@ -2335,7 +2394,10 @@
 
         updateHeaderRole(); syncLobbySummary(); renderRoster(); renderPlayerMarkersOnMap();
 
-        sendBroadcast("match_start", {
+        const matchId = "sc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+        state.seenMatchIds.add(matchId);
+        sendBroadcastRetry("match_start", {
+          matchId,
           roles: rolesMap,
           matchStartAt: state.matchStartAt,
           roundEndAt: state.roundEndAt,
@@ -2425,6 +2487,7 @@
       }
 
       function finishMatch(winner, fromRemote = false) {
+  document.body.classList.remove("is-playing");
         if (state.ended) return;
         state.ended = true; state.running = false;
         const box = document.getElementById("winnerBox");
@@ -2539,15 +2602,7 @@
         document.getElementById("view-" + name).classList.add("active");
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
         if (name === "map") {
-          (function prefillHubNick() {
-        const hn = localStorage.getItem("partyHubNickname") || "";
-        if (!hn) return;
-        ["hostNickInput", "playerNickInput", "inpHostNick", "inpPlayerNick"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el && !el.value) el.value = hn;
-        });
-      })();
-      initLeafletMap();
+          initLeafletMap();
           setTimeout(() => {
             if (map) map.invalidateSize();
             renderZoneOnMap();
@@ -2558,6 +2613,7 @@
       }
 
       function updateHud() {
+  document.body.classList.toggle("is-playing", Boolean(state.running && !state.ended));
         document.getElementById("hudRoundTime").textContent = fmtTime(state.roundRemaining);
         document.getElementById("hudPingTime").textContent = fmtTime(state.pingRemaining);
         document.getElementById("hudMatchState").textContent = state.ended ? "종료" : (state.paused ? "일시정지" : (state.running ? "진행 중" : "대기"));
@@ -2647,7 +2703,39 @@
         gateError.classList.remove("show"); gateHostError.classList.remove("show"); gateWait.classList.remove("show");
       });
 
+      function prefillHubNick(force = false) {
+        const hn = localStorage.getItem("partyHubNickname") || "";
+        if (!hn) return;
+        ["hostNickInput", "playerNickInput", "inpHostNick", "inpPlayerNick"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && (force || !el.value.trim())) el.value = hn;
+        });
+      }
+      prefillHubNick(true);
+      ["hostNickInput", "playerNickInput"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          const v = el.value.trim();
+          if (v) localStorage.setItem("partyHubNickname", v);
+        });
+      });
+      const _chkAA = document.getElementById("chkAutoApprove");
+      if (_chkAA) {
+        _chkAA.addEventListener("change", (ev) => {
+          state.autoApprove = Boolean(ev.target.checked);
+          if (state.autoApprove && state.isHost && state.pendingRequests.length > 0) {
+            const batch = [...state.pendingRequests];
+            batch.forEach((r) => approvePlayerRequest(r.id, r.name, true));
+            showToast(`⚡ 대기 중인 ${batch.length}명을 즉시 자동 승인했습니다.`);
+          } else {
+            showToast(state.autoApprove ? "⚡ 자동 승인 켜짐 (잠금 전 즉시 입장)" : "🔒 수동 승인 모드로 전환됨");
+          }
+        });
+      }
+
       document.getElementById("tabGatePlayer").addEventListener("click", () => {
+        prefillHubNick(false);
         document.getElementById("tabGatePlayer").classList.add("active", "player");
         document.getElementById("tabGateHost").classList.remove("active", "host");
         document.getElementById("gateHostForm").style.display = "none";
@@ -2668,6 +2756,7 @@
 
         gateHostError.classList.remove("show");
         state.adminPin = pinVal; state.isHost = true; state.roomLocked = false;
+        localStorage.setItem("partyHubNickname", nickVal);
         state.myNickname = nickVal; state.pendingRequests = [];
         state.roleAssigned = false; state.running = false;
         state.players = [{ id: state.myId, name: nickVal, isHostPlayer: true, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false }];
@@ -2693,6 +2782,7 @@
         if (!/^\d{4}$/.test(codeVal)) { showGateError("4자리 숫자 방 코드를 입력해 주세요."); return; }
         if (!nickVal) { showGateError("사용할 닉네임을 입력해 주세요."); return; }
 
+        localStorage.setItem("partyHubNickname", nickVal);
         state.roomCode = codeVal; state.myNickname = nickVal;
         state.isHost = false; state.awaitingApproval = true;
         gateError.classList.remove("show");
@@ -2708,6 +2798,7 @@
           gateWait.textContent = `방 ${codeVal}에 입장 요청을 보냈습니다. 방장의 승인을 기다리는 중...`;
           sendBroadcast("state_request", {});
           sendBroadcast("join_request", { id: state.myId, name: nickVal });
+          setTimeout(() => { if (state.awaitingApproval && rtChannel) sendBroadcast("join_request", { id: state.myId, name: nickVal }); }, 450);
           clearTimeout(waitingTimer);
           waitingTimer = setTimeout(() => {
             if (state.awaitingApproval) {
@@ -2991,7 +3082,7 @@
         const now = Date.now();
         if (now - state.lastRecoverTs < 2000) return;
         state.lastRecoverTs = now;
-        if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: myId }); }
+        if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: state.myId }); }
       }
       document.addEventListener("visibilitychange", _onScResume);
       window.addEventListener("pageshow", _onScResume);
