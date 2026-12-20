@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>TV 사격장 — 폰 자이로 컨트롤러</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220i"></script>
+  <script src="./avatar.js?v=20261220j"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -302,14 +302,45 @@
       font-size: 14px; font-weight: 800;
     }
     .rank-row.first { background: rgba(250,204,21,0.18); border-color: #facc15; color: #fef08a; }
-  </style>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing .topbar,
+body.is-playing a.nav-btn,
+body.is-playing #btnTVLeave,
+body.is-playing #btnPhoneLeave,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+.motion-reload-flash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(56, 189, 248, 0.22);
+  border: 2px solid rgba(56, 189, 248, 0.85);
+  border-radius: inherit;
+  color: #e0f2fe;
+  font-size: 20px;
+  font-weight: 900;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  z-index: 6;
+}
+.motion-reload-flash.show { opacity: 1; }
+</style>
 </head>
 <body>
   <!-- 1. LOBBY VIEW -->
   <section class="screen active" id="viewLobby">
     <div class="topbar">
       <div class="top-left">
-        <a class="nav-btn" href="./index.html?v=20261220i">← 허브</a>
+        <a class="nav-btn" href="./index.html?v=20261220j">← 허브</a>
         <span class="rt-pill" id="rtBadge">연결 대기</span>
       </div>
       <div class="top-right">
@@ -423,10 +454,12 @@
     <div class="aim-preview-wrap" id="aimPreview">
       <div class="aim-hint" id="phHint">TV 중앙을 가리키고 아래 [🎯 영점 잡기]를 누르세요!</div>
       <div class="aim-cross" id="aimDot" style="left:50%;top:50%;"></div>
+      <div class="motion-reload-flash" id="phReloadFlash">🔄 모션 장전 완료!</div>
     </div>
 
     <div>
       <button type="button" class="btn-sec" id="btnGyroPerm" style="margin-bottom:8px;display:none;border-color:#fb923c;color:#fed7aa;">📲 iOS 모션 센서 허용하기</button>
+      <div style="text-align:center;font-size:11.5px;color:#cbd5e1;margin-bottom:6px;opacity:.92;">💡 폰을 크게 들거나 흔들면 재장전!</div>
       <div class="ctrl-mid-btns">
         <button type="button" class="btn-cal" id="btnCalibrate">🎯 영점 잡기</button>
         <button type="button" class="btn-reload" id="btnReload">🔄 재장전 (8/8)</button>
@@ -462,7 +495,7 @@
     let channel = null;
     let role = "tv"; // "tv" | "phone"
     let roomCode = "";
-    let phase = "lobby"; // "lobby" | "countdown" | "playing" | "ended"
+    let phase = "lobby"; document.body.classList.remove("is-playing"); // "lobby" | "countdown" | "playing" | "ended"
     let isHost = false;
     let players = {}; // { [id]: { id, name, color, photo, calibrated, x, y, tx, ty, score, shots, hits, recoil, flash } }
     let targets = []; // TV authoritative targets
@@ -527,6 +560,15 @@
     let lastAimSent = 0;
     let ammo = MAX_AMMO;
     let reloading = false;
+    let lastMotionReloadAt = 0;
+    let prevAccG = null;
+    let prevOrient = null;
+    let reloadFlashTimer = null;
+    const MOTION_RELOAD_COOLDOWN_MS = 750;
+    const MOTION_ACC_THRESHOLD = 13.5;
+    const MOTION_ACCG_DELTA_THRESHOLD = 14.5;
+    const MOTION_ORIENT_DELTA_DEG = 38;
+    const MOTION_ORIENT_WINDOW_MS = 220;
     let calibrated = false;
     let myShots = 0, myHits = 0, myScore = 0;
 
@@ -658,7 +700,7 @@
       if (channel && sbClient) { try { sbClient.removeChannel(channel); } catch (_) {} }
       channel = null;
       roomCode = "";
-      phase = "lobby";
+      phase = "lobby"; document.body.classList.remove("is-playing");
       players = {};
       targets = [];
       setRt("", "연결 대기");
@@ -779,7 +821,7 @@
 
       channel.on("broadcast", { event: "end_match" }, ({ payload }) => {
         if (isHost) return;
-        phase = "ended";
+        phase = "ended"; document.body.classList.remove("is-playing");
         document.getElementById("cdOverlay").classList.remove("show");
         document.getElementById("phHint").textContent = "라운드 종료! TV 순위를 확인하세요 🏆";
         if (payload && Array.isArray(payload.scores)) {
@@ -1628,7 +1670,7 @@
     }
 
     function finishTVMatch() {
-      phase = "ended";
+      phase = "ended"; document.body.classList.remove("is-playing");
       document.getElementById("tvStatePill").textContent = "라운드 종료";
       const sorted = Object.values(players).sort((a, b) => b.score - a.score);
       const listEl = document.getElementById("tvResultList");
@@ -1647,7 +1689,7 @@
 
     function startCountdownLoop() {
       if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
-      phase = "countdown";
+      phase = "countdown"; document.body.classList.add("is-playing");
       const ov = document.getElementById("cdOverlay");
       const txt = document.getElementById("cdText");
       let lastIdx = -2;
@@ -1665,7 +1707,7 @@
         if (elapsed >= 3550) {
           clearInterval(cdTimer); cdTimer = null;
           ov.classList.remove("show");
-          phase = "playing";
+          phase = "playing"; document.body.classList.add("is-playing");
           if (isHost) {
             document.getElementById("tvStatePill").textContent = "🔥 사격 진행 중!";
             document.getElementById("tvTimerPill").textContent = String(ROUND_SEC);
@@ -1739,8 +1781,57 @@
       document.getElementById("phRank").textContent = rank > 0 ? `${rank}/${total}` : "-";
     }
 
+    function canMotionReload(now) {
+      if (isHost) return false;
+      if (myWeapon !== "pistol") return false;
+      if (reloading || ammo >= MAX_AMMO) return false;
+      if (now - lastMotionReloadAt < MOTION_RELOAD_COOLDOWN_MS) return false;
+      return true;
+    }
+
+    function triggerMotionReload(now) {
+      if (!canMotionReload(now)) return false;
+      lastMotionReloadAt = now;
+      doReload(true);
+      return true;
+    }
+
+    function onDeviceMotion(e) {
+      if (isHost) return;
+      const now = Date.now();
+      const acc = e.acceleration;
+      if (acc && typeof acc.x === "number" && typeof acc.y === "number" && typeof acc.z === "number") {
+        const mag = Math.hypot(acc.x, acc.y, acc.z);
+        if (mag > MOTION_ACC_THRESHOLD) {
+          triggerMotionReload(now);
+        }
+        return;
+      }
+      const ag = e.accelerationIncludingGravity;
+      if (ag && typeof ag.x === "number" && typeof ag.y === "number" && typeof ag.z === "number") {
+        if (prevAccG) {
+          const delta = Math.hypot(ag.x - prevAccG.x, ag.y - prevAccG.y, ag.z - prevAccG.z);
+          if (delta > MOTION_ACCG_DELTA_THRESHOLD) {
+            triggerMotionReload(now);
+          }
+        }
+        prevAccG = { x: ag.x, y: ag.y, z: ag.z };
+      }
+    }
+
     function onOrientation(e) {
       if (isHost) return;
+      const nowOrient = Date.now();
+      if (typeof e.beta === "number" && typeof e.gamma === "number") {
+        if (prevOrient && (nowOrient - prevOrient.t) <= MOTION_ORIENT_WINDOW_MS) {
+          const dBeta = Math.abs(wrapAngleDeg(e.beta - prevOrient.beta));
+          const dGamma = Math.abs(wrapAngleDeg(e.gamma - prevOrient.gamma));
+          if (dBeta >= MOTION_ORIENT_DELTA_DEG || dGamma >= MOTION_ORIENT_DELTA_DEG) {
+            triggerMotionReload(nowOrient);
+          }
+        }
+        prevOrient = { beta: e.beta, gamma: e.gamma, t: nowOrient };
+      }
       if (typeof e.alpha === "number") rawAlpha = e.alpha;
       if (typeof e.beta === "number") rawBeta = e.beta;
       gyroActive = true;
@@ -1761,13 +1852,17 @@
     }
 
     function attachGyro() {
-      window.removeEventListener("deviceorientation", onOrientation);
+      window.removeEventListener("deviceorientation", onOrientation, true);
       window.addEventListener("deviceorientation", onOrientation, true);
+      window.removeEventListener("devicemotion", onDeviceMotion, true);
+      window.addEventListener("devicemotion", onDeviceMotion, true);
     }
 
     function checkGyroPermissionUI() {
       const btn = document.getElementById("btnGyroPerm");
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      const needOrient = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+      const needMotion = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
+      if (needOrient || needMotion) {
         btn.style.display = "block";
       } else {
         btn.style.display = "none";
@@ -1777,11 +1872,22 @@
 
     document.getElementById("btnGyroPerm").addEventListener("click", async () => {
       try {
-        const res = await DeviceOrientationEvent.requestPermission();
-        if (res === "granted") {
+        let orientGranted = true;
+        let motionGranted = true;
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          orientGranted = (await DeviceOrientationEvent.requestPermission()) === "granted";
+        }
+        if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          try {
+            motionGranted = (await DeviceMotionEvent.requestPermission()) === "granted";
+          } catch (_) {
+            motionGranted = false;
+          }
+        }
+        if (orientGranted || motionGranted) {
           document.getElementById("btnGyroPerm").style.display = "none";
           attachGyro();
-          toast("✅ 모션 센서 허용 완료!");
+          toast(motionGranted ? "✅ 조준·모션 재장전 센서 허용 완료!" : "✅ 조준 센서 허용 완료! (수동·기울기 재장전 지원)");
         } else {
           toast("모션 센서 권한이 거부되었습니다.");
         }
@@ -1805,10 +1911,22 @@
       toast("🎯 TV 중앙 영점이 잡혔습니다!");
     });
 
-    function doReload() {
-      if (reloading || ammo === MAX_AMMO) return;
+    function doReload(isMotion = false) {
+      if (myWeapon !== "pistol" || reloading || ammo === MAX_AMMO) return;
       reloading = true;
       sfx.reload();
+      if (isMotion) {
+        if (navigator.vibrate) navigator.vibrate([35, 30, 55]);
+        const flashEl = document.getElementById("phReloadFlash");
+        if (flashEl) {
+          flashEl.classList.add("show");
+          if (reloadFlashTimer) clearTimeout(reloadFlashTimer);
+          reloadFlashTimer = setTimeout(() => flashEl.classList.remove("show"), 650);
+        }
+        toast("🔄 모션 장전 완료!");
+      } else if (navigator.vibrate) {
+        navigator.vibrate(25);
+      }
       renderAmmo();
       setTimeout(() => {
         ammo = MAX_AMMO;
@@ -1816,7 +1934,7 @@
         renderAmmo();
       }, 850);
     }
-    document.getElementById("btnReload").addEventListener("click", doReload);
+    document.getElementById("btnReload").addEventListener("click", () => doReload(false));
 
     function fireOnce() {
       if (myWeapon !== "pistol") {
@@ -1882,7 +2000,7 @@
     document.getElementById("btnTVStart").addEventListener("click", startTVMatch);
     document.getElementById("btnTVReplay").addEventListener("click", startTVMatch);
     document.getElementById("btnTVBackLobby").addEventListener("click", () => {
-      phase = "lobby";
+      phase = "lobby"; document.body.classList.remove("is-playing");
       document.getElementById("tvResultOverlay").classList.remove("show");
       document.getElementById("tvCalibOverlay").classList.add("show");
       document.getElementById("tvStatePill").textContent = "대기 중";
@@ -1917,7 +2035,7 @@
     function hubForceLogout(msg) {
       localStorage.removeItem("partyHubApproved");
       try { alert(msg); } catch (_) {}
-      window.location.replace("./index.html?v=20261220i");
+      window.location.replace("./index.html?v=20261220j");
     }
     function attachGateLogoutWatcher() {
       if (!hubPlayerId) return;
