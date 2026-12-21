@@ -298,6 +298,20 @@ body.is-playing #tiltLabel {
           <button type="button" id="btnSledAvatar"></button>
         </div>
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
+        <div id="sledLobbyGyroCard" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.08);border:1px solid rgba(2,132,199,0.35);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;">
+            <span style="font-size:12px;font-weight:900;color:#0284c7;">🧭 자이로 사전 설정 (기울기 전용)</span>
+            <span id="sledGyroStatus" style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.25);color:#334155;">확인 중</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
+            <button type="button" id="btnSledGyroPerm" class="btn-secondary" style="font-size:12px;padding:8px 10px;">📡 센서 미리 허용</button>
+            <select id="selSledGyroSens" aria-label="눈썰매 자이로 감도" style="border:1px solid rgba(2,132,199,0.45);border-radius:9px;padding:7px 8px;font-size:12px;font-weight:800;background:#fff;color:#0f172a;">
+              <option value="0.7">감도 낮음 (0.7×)</option>
+              <option value="1" selected>감도 보통 (1.0×)</option>
+              <option value="1.4">감도 높음 (1.4×)</option>
+            </select>
+          </div>
+        </div>
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
           <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
@@ -777,7 +791,7 @@ body.is-playing #tiltLabel {
       // Physics (pure gyro gamma steering — NO left/right buttons)
       if (!state.finished) {
         const tilt = Math.max(-35, Math.min(35, state.rawGamma - state.zeroGamma));
-        const steer = tilt / 25;
+        const steer = (tilt / 25) * (state.gyroSens || 1.0);
         state.vx += steer * 4.0 * dt;
         state.vx *= Math.pow(0.24, dt);
         state.x += state.vx * dt;
@@ -1419,6 +1433,60 @@ body.is-playing #tiltLabel {
     window.addEventListener("pageshow", _onSlResume);
     window.addEventListener("focus", _onSlResume);
   
+
+      // === SLED LOBBY GYRO PRE-SETUP ===
+      state.gyroSens = (() => { try { const v = parseFloat(localStorage.getItem("ph_sled_gyro_sens")); return (Number.isFinite(v) && v > 0) ? v : 1.0; } catch(_) { return 1.0; } })();
+      let _sledGyroState = (typeof window.DeviceOrientationEvent === "undefined")
+        ? "unsupported"
+        : ((typeof DeviceOrientationEvent.requestPermission === "function") ? "prompt" : "granted");
+
+      function syncSledGyroUI() {
+        const badge = document.getElementById("sledGyroStatus");
+        if (badge) {
+          if (_sledGyroState === "granted") { badge.textContent = "허용됨"; badge.style.background = "rgba(34,197,94,0.2)"; badge.style.color = "#15803d"; }
+          else if (_sledGyroState === "unsupported") { badge.textContent = "미지원"; badge.style.background = "rgba(239,68,68,0.18)"; badge.style.color = "#b91c1c"; }
+          else { badge.textContent = "미허용"; badge.style.background = "rgba(245,158,11,0.22)"; badge.style.color = "#b45309"; }
+        }
+        const sel = document.getElementById("selSledGyroSens");
+        if (sel) sel.value = String(state.gyroSens);
+      }
+
+      const _btnSledPerm = document.getElementById("btnSledGyroPerm");
+      if (_btnSledPerm) {
+        _btnSledPerm.addEventListener("click", async () => {
+          if (typeof window.DeviceOrientationEvent === "undefined") {
+            _sledGyroState = "unsupported"; syncSledGyroUI();
+            toast("이 기기는 자이로 센서를 지원하지 않습니다."); return;
+          }
+          try {
+            if (typeof DeviceOrientationEvent.requestPermission === "function") {
+              const r = await DeviceOrientationEvent.requestPermission();
+              if (r !== "granted") {
+                _sledGyroState = "prompt"; syncSledGyroUI();
+                toast("자이로 권한이 거부되었습니다."); return;
+              }
+            }
+            _sledGyroState = "granted";
+            if (typeof attachGyro === "function") attachGyro();
+            syncSledGyroUI();
+            toast("✅ 자이로 센서 허용 완료! 출발 시 바로 기울기 조종됩니다.");
+          } catch (_) {
+            toast("센서 권한 요청 실패");
+          }
+        });
+      }
+
+      const _selSledSens = document.getElementById("selSledGyroSens");
+      if (_selSledSens) {
+        _selSledSens.value = String(state.gyroSens);
+        _selSledSens.addEventListener("change", () => {
+          const v = parseFloat(_selSledSens.value);
+          state.gyroSens = (Number.isFinite(v) && v > 0) ? v : 1.0;
+          try { localStorage.setItem("ph_sled_gyro_sens", String(state.gyroSens)); } catch (_) {}
+          toast(`자이로 감도 저장: ${state.gyroSens}x`);
+        });
+      }
+      syncSledGyroUI();
 
       // === SOLO MODE (inside main IIFE scope) ===
       const _btnSolo = document.getElementById("btnStartSolo");
