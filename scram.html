@@ -860,6 +860,7 @@ body.is-playing .ph-avatar-btn {
 }
 </style>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -1220,6 +1221,7 @@ body.is-playing .ph-avatar-btn {
           <button class="btn-primary" id="btnCreateRoom" style="background: linear-gradient(135deg, #ff9f1a 0%, #e06100 100%); box-shadow: 0 8px 24px rgba(255,159,26,0.32);">
             👑 방 만들고 실시간 연결
           </button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);">🤖 봇과 혼자하기 (싱글)</button>
           <div class="gate-error" id="gateHostError"></div>
         </div>
 
@@ -2291,6 +2293,7 @@ body.is-playing .ph-avatar-btn {
           config: { broadcast: { self: true }, presence: { key: state.myId } }
         });
         rtChannel = ch;
+        if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "scram.html", name: "SCRAM 술래잡기", room: roomCode, nick: (state.nickname || localStorage.getItem("partyHubNickname") || ""), playerId: state.myId, role: state.isHost ? "방장" : "참가자", status: state.running ? "진행중" : (state.ended ? "종료" : "대기중"), count: state.players.length || 1 });
 
         ch.on("presence", { event: "sync" }, () => {
           state.presenceCount = Object.keys(ch.presenceState() || {}).length;
@@ -3735,5 +3738,67 @@ body.is-playing .ph-avatar-btn {
     <path d="M100,100 L100,10 A90,90 0 0,1 164,36 Z" fill="url(#radarBeam)"/>
   </svg>
   <div id="scramEdgePulse" aria-hidden="true"></div>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({
+        inputSel: "#playerCodeInput",
+        nickSel: "#playerNickInput",
+        btnSel: "#btnJoinRoom",
+        onBeforeJoin: () => {
+          const tab = document.getElementById("tabPlayer") || document.getElementById("btnRolePlayer");
+          if (tab) tab.click();
+          const form = document.getElementById("gatePlayerForm");
+          if (form) form.style.display = "block";
+        }
+      });
+    }
+  </script>
+  <script>
+    (function() {
+      let _scBotTimer = null;
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (_scBotTimer) { clearInterval(_scBotTimer); _scBotTimer = null; }
+        const baseLat = (window._lastGpsLat || 35.335);
+        const baseLng = (window._lastGpsLng || 129.037);
+        const nick = (document.getElementById("hostNickInput")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        const joinBtn = document.getElementById("btnCreateRoom");
+        const nickEl = document.getElementById("hostNickInput");
+        if (nickEl && !nickEl.value.trim()) nickEl.value = nick;
+        if (joinBtn) joinBtn.click();
+        setTimeout(() => {
+          try {
+            if (typeof state !== "undefined") {
+              state.isSolo = true;
+              state.zoneAnchor = state.zoneAnchor || { lat: baseLat, lng: baseLng };
+              const addBot = (id, name, role, dLat, dLng) => {
+                if (!state.players.some((p) => p.id === id)) {
+                  state.players.push({ id, name, role, status: role === "SEEK" ? "SEEKER" : "ALIVE", lat: baseLat + dLat, lng: baseLng + dLng, heading: Math.random() * 360, isBot: true });
+                }
+              };
+              addBot("bot-1", "🤖 추격봇", "SEEK", 0.0012, -0.0010);
+              addBot("bot-2", "🤖 도망봇A", "RUN", -0.0011, 0.0013);
+              addBot("bot-3", "🤖 도망봇B", "RUN", 0.0008, 0.0015);
+              if (typeof renderRoster === "function") renderRoster();
+              if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
+              if (typeof toast === "function") toast("🤖 가상 구역 AI 봇 3명이 추가되었습니다! 시작 버튼을 누르세요.");
+              _scBotTimer = setInterval(() => {
+                if (!state.running || state.ended) return;
+                state.players.forEach((p) => {
+                  if (!p.isBot) return;
+                  const ang = Math.random() * Math.PI * 2;
+                  p.lat = (p.lat || baseLat) + Math.sin(ang) * 0.00018;
+                  p.lng = (p.lng || baseLng) + Math.cos(ang) * 0.00018;
+                  p.heading = (ang * 180 / Math.PI + 360) % 360;
+                });
+                if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
+              }, 2200);
+            }
+          } catch (_) {}
+        }, 700);
+      });
+    })();
+  </script>
 </body>
 </html>

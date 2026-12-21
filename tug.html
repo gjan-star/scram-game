@@ -327,6 +327,7 @@ body.is-playing .hud-overlay-bottom {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -350,6 +351,7 @@ body.is-playing .hud-overlay-bottom {
 
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
 
         <div id="joinPanel" style="display:none; margin-top:10px;">
@@ -715,6 +717,7 @@ body.is-playing .hud-overlay-bottom {
         document.getElementById("waitApprovalBanner").style.display = "block";
       }
       saveTugSession(code, asHost);
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "tug.html", name: "줄다리기", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyTeams();
@@ -1538,6 +1541,38 @@ body.is-playing .hud-overlay-bottom {
     window.addEventListener("pageshow", _onTgResume);
     window.addEventListener("focus", _onTgResume);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      let _tugBotTimer = null;
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (_tugBotTimer) { clearInterval(_tugBotTimer); _tugBotTimer = null; }
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+        const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+        const players = [
+          { id: myId, name: nick, team: "A", taps: 0, isHost: true, photo: myPhoto },
+          { id: "bot-a1", name: "🤖 아군봇", team: "A", taps: 0, isBot: true, photo: "" },
+          { id: "bot-b1", name: "🤖 파워봇1", team: "B", taps: 0, isBot: true, photo: "" },
+          { id: "bot-b2", name: "🤖 파워봇2", team: "B", taps: 0, isBot: true, photo: "" }
+        ];
+        startMatchLocal({ matchId: "solo-tg-" + Date.now(), players, startAt: Date.now() + 400 });
+        toast("🤖 봇 팀과 줄다리기 시작! 연타해서 이기세요!");
+        _tugBotTimer = setInterval(() => {
+          if (!state.running || state.ended) { clearInterval(_tugBotTimer); _tugBotTimer = null; return; }
+          if (Math.random() < 0.42) applyPull("bot-a1", "A");
+          if (state.running && !state.ended && Math.random() < 0.56) applyPull("bot-b1", "B");
+          if (state.running && !state.ended && Math.random() < 0.48) applyPull("bot-b2", "B");
+        }, 420);
+      });
+    })();
   </script>
 </body>
 </html>

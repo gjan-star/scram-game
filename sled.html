@@ -9,6 +9,7 @@
   <title>펭귄 썰매 대회 · 모바일 자이로 레이스</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
   <style>
     :root {
       --sky-top: #1d9bf0;
@@ -299,6 +300,7 @@ body.is-playing #tiltLabel {
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
         <div id="joinPanel" style="display:none;margin-top:10px;">
           <div class="row-2">
@@ -616,6 +618,7 @@ body.is-playing #tiltLabel {
       } else {
         document.getElementById("onlineRoomBox").style.display = "none"; document.getElementById("waitApprovalBanner").style.display = "block";
       }
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "sled.html", name: "눈썰매 레이스", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyMembers();
@@ -749,6 +752,15 @@ body.is-playing #tiltLabel {
         return;
       }
       for (const p of state.players) {
+        if (p.isBot && !p.finishTime) {
+          if (!p._botSpd) p._botSpd = 38 + Math.random() * 14;
+          p.dist = Math.min(GOAL_DIST, (p.dist || 0) + p._botSpd * dt);
+          p.x = Math.sin((now / 1000) * (1.2 + (p._botPhase || 0)) + (p._botPhase || 0)) * 0.55;
+          p.targetX = p.x; p.targetDist = p.dist;
+          if (Math.random() < dt * 0.8) { p.coins = (p.coins || 0) + 1; p.score = (p.score || 0) + 10; }
+          if (p.dist >= GOAL_DIST) { p.finishTime = t - state.startAt; checkAllFinished(); }
+          continue;
+        }
         if (p.id !== myId) {
           const k = Math.min(1, dt * 11);
           if (typeof p.targetX === "number") p.x += (p.targetX - (p.x || 0)) * k;
@@ -1297,6 +1309,7 @@ body.is-playing #tiltLabel {
     function showResultModal(fromRemote = false) {
       if (resultShown) return;
       resultShown = true;
+      if (window.PartyHubSync && state.roomCode) window.PartyHubSync.saveActiveRoom({ file: "sled.html", name: "눈썰매 레이스", room: state.roomCode, nick: state.nickname, playerId: myId, role: state.isHost ? "방장" : "참가자", status: "종료", count: state.players.length || 1 });
       if (!fromRemote && channel && (state.isHost || state.approved)) {
         sendStartBurst("match_end", { players: state.players, matchId: state.activeMatchId || "", from: myId });
       }
@@ -1406,6 +1419,30 @@ body.is-playing #tiltLabel {
     window.addEventListener("pageshow", _onSlResume);
     window.addEventListener("focus", _onSlResume);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+        const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+        state.players = [
+          { id: myId, name: nick, photo: myPhoto, isHost: true, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 },
+          { id: "bot-1", name: "🤖 북극곰봇", photo: "", isBot: true, _botPhase: 0.4, _botSpd: 44, x: -0.4, dist: 0, finishTime: null, score: 0, coins: 0 },
+          { id: "bot-2", name: "🤖 펭귄봇", photo: "", isBot: true, _botPhase: 1.7, _botSpd: 48, x: 0.3, dist: 0, finishTime: null, score: 0, coins: 0 },
+          { id: "bot-3", name: "🤖 눈여우봇", photo: "", isBot: true, _botPhase: 3.1, _botSpd: 41, x: 0.6, dist: 0, finishTime: null, score: 0, coins: 0 }
+        ];
+        startRaceLocal({ players: state.players, seed: Math.floor(Math.random() * 999999) + 1, matchId: "solo-sl-" + Date.now(), startAt: Date.now() + 900 });
+        toast("🤖 봇 3명과 눈썰매 레이스 시작! (폰을 기울여 조종)");
+      });
+    })();
   </script>
 </body>
 </html>

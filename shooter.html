@@ -9,6 +9,7 @@
   <title>TV 사격장 — 폰 자이로 컨트롤러</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -380,6 +381,7 @@ body.is-playing .tv-board {
             큰 화면(TV·태블릿·노트북)에서 방을 열고 <strong>4자리 코드</strong>를 띄우면, 친구들이 각자 휴대폰으로 참가합니다. (최대 4명 쾌적)
           </p>
           <button type="button" class="btn-primary" id="btnCreateTV">📺 사격장 스크린 열기</button>
+          <button type="button" class="btn-sec" id="btnStartSolo" style="margin-top:8px;width:100%;">🤖 봇과 혼자 사격 (터치/마우스)</button>
         </div>
 
         <div class="card" id="phoneSetupCard" style="display:none;">
@@ -723,6 +725,7 @@ body.is-playing .tv-board {
       if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       roomCode = code;
       isHost = asHost;
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "shooter.html", name: "TV 사격장", room: code, nick: myNick || (asHost ? "TV 스크린" : "슈터"), playerId: myId, role: asHost ? "TV" : "폰", status: phase === "playing" ? "진행중" : (phase === "ended" ? "종료" : "대기중"), count: Object.keys(players).length || 1 });
       clockOffsetMs = 0; bestRttMs = Infinity;
       setRt("", "연결 중...");
 
@@ -1218,121 +1221,328 @@ body.is-playing .tv-board {
     }
 
     function drawRangeBackground() {
-      // Bright indoor range ceiling
-      const ceilG = ctx.createLinearGradient(0, 0, 0, CH * 0.28);
-      ceilG.addColorStop(0, "#cbd5e1");
-      ceilG.addColorStop(1, "#e2e8f0");
+      const topY = CH * 0.255;
+      const wallBotY = CH * 0.64;
+      const leftX = CW * 0.12;
+      const rightX = CW * 0.88;
+
+      // 1) Warm wood-paneled ceiling with recessed light gradient
+      const ceilG = ctx.createLinearGradient(0, 0, 0, topY + 24);
+      ceilG.addColorStop(0, "#70421b");
+      ceilG.addColorStop(0.28, "#b57a3c");
+      ceilG.addColorStop(0.62, "#e8be7d");
+      ceilG.addColorStop(0.86, "#d79f59");
+      ceilG.addColorStop(1, "#6c401c");
       ctx.fillStyle = ceilG;
-      ctx.fillRect(0, 0, CW, CH * 0.28);
+      ctx.fillRect(0, 0, CW, topY + 20);
 
-      // Back wall (warm cream plaster)
-      const wallG = ctx.createLinearGradient(0, CH * 0.2, 0, CH * 0.68);
-      wallG.addColorStop(0, "#f8fafc");
-      wallG.addColorStop(1, "#e2e8f0");
-      ctx.fillStyle = wallG;
-      ctx.fillRect(0, CH * 0.2, CW, CH * 0.48);
+      // Horizontal wood panel seams & subtle wood grain bands
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const y = (topY / 6) * i;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(62,33,12,0.12)" : "rgba(255,235,190,0.08)";
+        ctx.fillRect(0, y, CW, topY / 6);
+      }
+      // Subtle diagonal shadow beam across right-center ceiling
+      ctx.fillStyle = "rgba(42,21,8,0.22)";
+      ctx.beginPath();
+      ctx.moveTo(CW * 0.48, 0);
+      ctx.lineTo(CW * 0.72, 0);
+      ctx.lineTo(CW * 0.86, topY + 12);
+      ctx.lineTo(CW * 0.66, topY + 12);
+      ctx.closePath();
+      ctx.fill();
+      // Warm bright ceiling light glow across middle
+      const cGlow = ctx.createRadialGradient(CW * 0.5, CH * 0.14, 30, CW * 0.5, CH * 0.16, CW * 0.48);
+      cGlow.addColorStop(0, "rgba(255,247,214,0.52)");
+      cGlow.addColorStop(1, "rgba(255,247,214,0)");
+      ctx.fillStyle = cGlow;
+      ctx.fillRect(0, 0, CW, topY + 40);
+      // Dark front header fascia beams
+      ctx.fillStyle = "#5c3416";
+      ctx.fillRect(0, 0, CW, CH * 0.045);
+      ctx.fillStyle = "#3a1f0b";
+      ctx.fillRect(0, CH * 0.045, CW, 4);
+      ctx.restore();
 
-      // Side perspective walls
-      ctx.fillStyle = "#d6dde6";
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(CW * 0.14, CH * 0.22); ctx.lineTo(CW * 0.14, CH * 0.65); ctx.lineTo(0, CH); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(CW, 0); ctx.lineTo(CW * 0.86, CH * 0.22); ctx.lineTo(CW * 0.86, CH * 0.65); ctx.lineTo(CW, CH); ctx.closePath(); ctx.fill();
+      // 2) Dark sloped bulletproof rubber/steel backstop wall
+      const backG = ctx.createLinearGradient(0, topY, 0, wallBotY);
+      backG.addColorStop(0, "#101216");
+      backG.addColorStop(0.28, "#1f2228");
+      backG.addColorStop(0.68, "#292c33");
+      backG.addColorStop(1, "#181a1f");
+      ctx.fillStyle = backG;
+      ctx.fillRect(leftX - 8, topY, rightX - leftX + 16, wallBotY - topY);
 
-      // Overhead strip lights
-      for (let i = 0; i < 3; i++) {
-        const lx = CW * (0.28 + i * 0.22);
-        ctx.fillStyle = "rgba(255,255,255,0.95)";
-        ctx.fillRect(lx - 48, CH * 0.08, 96, 12);
-        const glow = ctx.createRadialGradient(lx, CH * 0.12, 8, lx, CH * 0.18, 170);
-        glow.addColorStop(0, "rgba(254,249,195,0.45)");
-        glow.addColorStop(1, "rgba(254,249,195,0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(lx - 170, CH * 0.05, 340, 220);
+      // Subtle dark rubber texture speckles on backstop
+      ctx.fillStyle = "rgba(255,255,255,0.025)";
+      for (let i = 0; i < 42; i++) {
+        const bx = leftX + ((i * 73) % Math.max(1, Math.floor(rightX - leftX)));
+        const by = topY + 18 + ((i * 41) % Math.max(1, Math.floor(wallBotY - topY - 26)));
+        ctx.fillRect(bx, by, 14, 2);
       }
 
-      // Shooting lane wooden floor
-      const floorG = ctx.createLinearGradient(0, CH * 0.65, 0, CH);
-      floorG.addColorStop(0, "#cbd5e1");
-      floorG.addColorStop(0.25, "#b59b7c");
-      floorG.addColorStop(1, "#7c6548");
-      ctx.fillStyle = floorG;
-      ctx.fillRect(0, CH * 0.65, CW, CH * 0.35);
+      // 3) Side perspective walls: upper dark acoustic foam + lower light brick masonry
+      const drawSideWall = (isLeft) => {
+        const xEdge = isLeft ? 0 : CW;
+        const xIn = isLeft ? leftX : rightX;
+        const midTopY = CH * 0.44;
+        const midEdgeY = CH * 0.50;
 
-      // Perspective lane lines
-      ctx.strokeStyle = "rgba(255,255,255,0.32)";
-      ctx.lineWidth = 2;
-      for (let i = -2; i <= 2; i++) {
+        // Upper dark acoustic panel zone
+        ctx.fillStyle = isLeft ? "#24272c" : "#2c2f36";
         ctx.beginPath();
-        ctx.moveTo(CW * 0.5 + i * CW * 0.11, CH * 0.65);
-        ctx.lineTo(CW * 0.5 + i * CW * 0.28, CH);
+        ctx.moveTo(xEdge, 0);
+        ctx.lineTo(xIn, topY);
+        ctx.lineTo(xIn, midTopY);
+        ctx.lineTo(xEdge, midEdgeY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Acoustic grid ribs
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xEdge, 0); ctx.lineTo(xIn, topY); ctx.lineTo(xIn, midTopY); ctx.lineTo(xEdge, midEdgeY);
+        ctx.closePath(); ctx.clip();
+        ctx.strokeStyle = "rgba(10,12,15,0.65)";
+        ctx.lineWidth = 2;
+        for (let r = 0; r <= 6; r++) {
+          const t = r / 6;
+          ctx.beginPath();
+          ctx.moveTo(xEdge, midEdgeY * t);
+          ctx.lineTo(xIn, topY + (midTopY - topY) * t);
+          ctx.stroke();
+        }
+        for (let c = 1; c < 6; c++) {
+          const t = c / 6;
+          const cx = xEdge + (xIn - xEdge) * t;
+          ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, CH * 0.55); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Lower warm off-white / gray brick masonry
+        const brickG = ctx.createLinearGradient(xEdge, midEdgeY, xIn, wallBotY);
+        brickG.addColorStop(0, "#d8d3c8");
+        brickG.addColorStop(1, "#a7a296");
+        ctx.fillStyle = brickG;
+        ctx.beginPath();
+        ctx.moveTo(xEdge, midEdgeY);
+        ctx.lineTo(xIn, midTopY);
+        ctx.lineTo(xIn, wallBotY);
+        ctx.lineTo(xEdge, CH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Brick courses
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xEdge, midEdgeY); ctx.lineTo(xIn, midTopY); ctx.lineTo(xIn, wallBotY); ctx.lineTo(xEdge, CH);
+        ctx.closePath(); ctx.clip();
+        ctx.strokeStyle = "rgba(92,86,74,0.34)";
+        ctx.lineWidth = 1.2;
+        for (let r = 1; r < 10; r++) {
+          const t = r / 10;
+          const y0 = midEdgeY + (CH - midEdgeY) * t;
+          const y1 = midTopY + (wallBotY - midTopY) * t;
+          ctx.beginPath(); ctx.moveTo(xEdge, y0); ctx.lineTo(xIn, y1); ctx.stroke();
+        }
+        for (let c = 1; c < 7; c++) {
+          const t = c / 7;
+          const cx = xEdge + (xIn - xEdge) * t;
+          ctx.beginPath(); ctx.moveTo(cx, midTopY - 20); ctx.lineTo(cx, CH); ctx.stroke();
+        }
+        ctx.restore();
+
+        // White distance plaques on wall ("5 M", "10 M")
+        const drawPlaque = (t, label) => {
+          const px = xEdge + (xIn - xEdge) * t;
+          const py = midEdgeY + (midTopY - midEdgeY) * t - 26;
+          const pw = 34 * (1 - t * 0.35), ph = 18 * (1 - t * 0.35);
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
+          ctx.strokeStyle = "#475569"; ctx.lineWidth = 1; ctx.strokeRect(px - pw / 2, py - ph / 2, pw, ph);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = `900 ${Math.max(8, Math.round(10 * (1 - t * 0.25)))}px sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(label, px, py + 0.5);
+        };
+        drawPlaque(0.32, "5 M");
+        drawPlaque(0.72, "10 M");
+      };
+      drawSideWall(true);
+      drawSideWall(false);
+
+      // 4) Gray concrete floor with white lane lines & yellow distance labels (3 m, 5 m, 7 m, 10 m)
+      const floorG = ctx.createLinearGradient(0, wallBotY, 0, CH);
+      floorG.addColorStop(0, "#75777b");
+      floorG.addColorStop(0.25, "#94969a");
+      floorG.addColorStop(1, "#6f7175");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, wallBotY, CW, CH - wallBotY);
+
+      // Subtle floor sheen
+      const fSheen = ctx.createRadialGradient(CW * 0.5, CH * 0.78, 20, CW * 0.5, CH * 0.80, CW * 0.45);
+      fSheen.addColorStop(0, "rgba(255,250,235,0.16)");
+      fSheen.addColorStop(1, "rgba(255,250,235,0)");
+      ctx.fillStyle = fSheen;
+      ctx.fillRect(0, wallBotY, CW, CH - wallBotY);
+
+      // Bright yellow safety curb at base of backstop wall
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(leftX, wallBotY - 6, rightX - leftX, 9);
+      ctx.fillStyle = "#ca8a04";
+      ctx.fillRect(leftX, wallBotY + 3, rightX - leftX, 3);
+
+      // White perspective lane dividers (5 lanes)
+      const numLanes = 5;
+      ctx.strokeStyle = "rgba(248,250,252,0.78)";
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i <= numLanes; i++) {
+        const f = i / numLanes;
+        const xTop = leftX + (rightX - leftX) * f;
+        const xBot = -CW * 0.14 + CW * 1.28 * f;
+        ctx.beginPath();
+        ctx.moveTo(xTop, wallBotY + 6);
+        ctx.lineTo(xBot, CH);
         ctx.stroke();
       }
 
-      // Decorative red & white barrels (left & right cover props)
-      drawBarrel(CW * 0.12, CH * 0.66, Math.min(82, CW * 0.07));
-      drawBarrel(CW * 0.88, CH * 0.66, Math.min(82, CW * 0.07));
-      drawBarrel(CW * 0.20, CH * 0.72, Math.min(60, CW * 0.05));
-      drawBarrel(CW * 0.80, CH * 0.72, Math.min(60, CW * 0.05));
-
-      // Backstop target rail
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(CW * 0.14, CH * 0.62, CW * 0.72, 10);
-    }
-
-    function drawBarrel(cx, baseY, h) {
-      const w = h * 0.68;
+      // Yellow painted distance markings inside lanes ("3 m", "5 m", "7 m", "10 m")
+      const distMarks = [
+        { lbl: "10 m", t: 0.11, sz: 10 },
+        { lbl: "7 m",  t: 0.28, sz: 12 },
+        { lbl: "5 m",  t: 0.52, sz: 15 },
+        { lbl: "3 m",  t: 0.82, sz: 19 }
+      ];
       ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
-      ctx.beginPath(); ctx.ellipse(cx, baseY + 6, w * 0.62, 10, 0, 0, Math.PI * 2); ctx.fill();
-      // Main cylinder
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(cx - w / 2, baseY - h, w, h);
-      // White stripe
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(cx - w / 2, baseY - h * 0.62, w, h * 0.24);
-      // Top rim
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath(); ctx.ellipse(cx, baseY - h, w / 2, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#991b1b"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      distMarks.forEach((dm) => {
+        const y = wallBotY + 6 + (CH - wallBotY - 6) * dm.t;
+        ctx.font = `900 ${dm.sz}px sans-serif`;
+        ctx.fillStyle = "rgba(250,204,21,0.92)";
+        for (let i = 0; i < numLanes; i++) {
+          const f = (i + 0.5) / numLanes;
+          const xTop = leftX + (rightX - leftX) * f;
+          const xBot = -CW * 0.14 + CW * 1.28 * f;
+          const lx = xTop + (xBot - xTop) * dm.t;
+          ctx.save();
+          ctx.translate(lx, y);
+          ctx.scale(1.18, 0.58);
+          ctx.fillText(dm.lbl, 0, 0);
+          ctx.restore();
+        }
+      });
       ctx.restore();
+
+      // 5) Overhead metallic target rails converging toward back wall
+      for (let i = 0; i <= numLanes; i++) {
+        const f = i / numLanes;
+        const xTop = leftX + (rightX - leftX) * f;
+        const xEdge = CW * 0.5 + (f - 0.5) * CW * 1.48;
+        // Rail shadow
+        ctx.strokeStyle = "rgba(15,23,42,0.45)";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(xEdge, -4); ctx.lineTo(xTop, topY + 28); ctx.stroke();
+        // Metallic rail top
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(xEdge, -6); ctx.lineTo(xTop, topY + 26); ctx.stroke();
+        // Vertical ceiling support hanger bars
+        for (let s = 1; s <= 2; s++) {
+          const st = s * 0.34;
+          const hx = xEdge + (xTop - xEdge) * st;
+          const hy = -6 + (topY + 32) * st;
+          ctx.strokeStyle = "rgba(71,85,105,0.8)";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, hy); ctx.stroke();
+        }
+      }
+      // Horizontal backstop rail bar
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(leftX, topY + 24, rightX - leftX, 5);
     }
 
     function drawTarget(t) {
       const tx = CW * 0.5 + t.x * (CW * 0.36);
-      const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
-      const rad = Math.max(24, (34 + t.depth * 30) * (CW / 1280 + 0.35) * 0.72);
+      const ty = CH * (0.45 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.23) + (1 - t.up) * -72;
+      const rad = Math.max(24, (32 + t.depth * 28) * (CW / 1280 + 0.35) * 0.72);
       const alpha = t.hitAt > 0 ? Math.max(0, 1 - (hostNowMs() - t.hitAt) / 220) : t.up;
       if (alpha <= 0.02) return;
 
+      const sheetW = rad * 2.08;
+      const sheetH = rad * 2.38;
+      const railY = CH * 0.255 + 26;
+
       ctx.save();
       ctx.globalAlpha = alpha;
-      // Stand pole
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(tx - 4, ty + rad * 0.7, 8, CH * 0.68 - (ty + rad * 0.7));
 
-      // Concentric bullseye rings
+      // Soft shadow cast onto dark backstop wall (upper-left lighting like 268979.jpg)
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.fillRect(tx - sheetW / 2 + 12, ty - sheetH / 2 + 14, sheetW, sheetH);
+
+      // Vertical suspension metal rod from overhead rail down to paper target clip
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx, railY);
+      ctx.lineTo(tx, ty - sheetH / 2 + 2);
+      ctx.stroke();
+      // Top trolley clip
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(tx - 6, railY - 3, 12, 8);
+      // Paper clamp bar
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(tx - sheetW * 0.28, ty - sheetH / 2 - 4, sheetW * 0.56, 8);
+
+      // Square white paper target sheet
+      const sheetBg = t.isGold ? "#fef9c3" : "#f5f5f0";
+      ctx.fillStyle = sheetBg;
+      ctx.fillRect(tx - sheetW / 2, ty - sheetH / 2, sheetW, sheetH);
+      ctx.strokeStyle = t.isGold ? "#d97706" : "#9ca3af";
+      ctx.lineWidth = t.isGold ? 2.5 : 1.5;
+      ctx.strokeRect(tx - sheetW / 2, ty - sheetH / 2, sheetW, sheetH);
+
+      // Concentric bullseye rings inside the paper target
+      const bullR = rad * 0.78;
       const rings = t.isGold
-        ? ["#b45309", "#facc15", "#fef08a", "#ffffff"]
-        : ["#b91c1c", "#ef4444", "#ffffff", "#ef4444"];
-      const ratios = [1, 0.74, 0.48, 0.24];
+        ? ["#92400e", "#d97706", "#facc15", "#fef08a", "#b45309"]
+        : ["#27272a", "#52525b", "#a1a1aa", "#e4e4e7", "#dc2626"];
+      const ratios = [1, 0.78, 0.56, 0.36, 0.16];
       rings.forEach((col, i) => {
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(tx, ty, rad * ratios[i], 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(tx, ty + 2, bullR * ratios[i], 0, Math.PI * 2);
+        ctx.fill();
       });
+
+      // Subtle crosshair scoring lines on paper target
+      ctx.strokeStyle = "rgba(39,39,42,0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tx - bullR * 1.12, ty + 2); ctx.lineTo(tx + bullR * 1.12, ty + 2);
+      ctx.moveTo(tx, ty + 2 - bullR * 1.12); ctx.lineTo(tx, ty + 2 + bullR * 1.12);
+      ctx.stroke();
+
+      // Target owner multiplier badge (existing mechanic preserved)
       if (t.ownerColor) {
         ctx.strokeStyle = t.ownerColor;
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.arc(tx, ty, rad + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeRect(tx - sheetW / 2 - 3, ty - sheetH / 2 - 3, sheetW + 6, sheetH + 6);
         ctx.fillStyle = t.ownerColor;
-        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - 20, ty - rad - 22, 40, 18, 9); else ctx.rect(tx - 20, ty - rad - 22, 40, 18); ctx.fill();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(tx - 20, ty - sheetH / 2 - 26, 40, 18, 9);
+        else ctx.rect(tx - 20, ty - sheetH / 2 - 26, 40, 18);
+        ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.font = "900 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("×2", tx, ty - rad - 13);
+        ctx.fillText("×2", tx, ty - sheetH / 2 - 17);
       }
       if (t.isGold) {
         ctx.fillStyle = "#b45309";
-        ctx.font = `900 ${Math.round(rad * 0.46)}px sans-serif`;
+        ctx.font = `900 ${Math.round(rad * 0.42)}px sans-serif`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("★", tx, ty + 1);
+        ctx.fillText("★", tx, ty + 2);
       }
       ctx.restore();
     }
@@ -1400,27 +1610,126 @@ body.is-playing .tv-board {
       }
       ctx.restore();
 
-      // Bottom blaster/pistol model following player's aim horizontally
-      const baseX = CW * ((idx + 1) / (total + 1)) + p.x * 65;
-      const baseY = CH + 12 + p.recoil * 26;
-      const aimAngle = Math.atan2(sy - (CH - 20), sx - baseX) + Math.PI / 2;
+      // First-person tactical scoped rifle viewmodel (emerald lens optic + left hand)
+      const isMainGun = (idx === 0 || total === 1);
+      const baseX = isMainGun ? CW * 0.78 + p.x * 58 : CW * ((idx + 1) / (total + 1)) + p.x * 52;
+      const baseY = CH + 10 + p.recoil * 26;
+      const aimX = (sx - baseX) * 0.00055;
+      const aimY = (sy - CH * 0.5) * 0.00035;
+      const sc = isMainGun ? Math.min(1.22, Math.max(0.76, CW / 1100)) : Math.min(0.68, Math.max(0.45, CW / 1700));
+
       ctx.save();
       ctx.translate(baseX, baseY);
-      ctx.rotate(Math.max(-0.55, Math.min(0.55, aimAngle * 0.55)));
-      // Blaster body
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(-16, -98, 32, 86);
+      ctx.rotate(Math.max(-0.24, Math.min(0.24, aimX * 0.75 + aimY * 0.15)) - p.recoil * 0.06);
+      ctx.scale(sc, sc);
+
+      // Barrel & suppressor extending forward-left into the range
+      ctx.fillStyle = "#1b1d21";
+      ctx.beginPath();
+      ctx.moveTo(-165, -245); ctx.lineTo(-150, -252); ctx.lineTo(-42, -138); ctx.lineTo(-64, -124);
+      ctx.closePath(); ctx.fill();
+      // Suppressor highlight
+      ctx.strokeStyle = "#4b5563"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-154, -248); ctx.lineTo(-98, -188); ctx.stroke();
+
+      // Front iron sight post
+      ctx.fillStyle = "#111317";
+      ctx.fillRect(-118, -240, 8, 28);
+
+      // Handguard & upper receiver with Picatinny rail
+      ctx.fillStyle = "#2b2928";
+      ctx.beginPath();
+      ctx.moveTo(-112, -196);
+      ctx.lineTo(10, -108);
+      ctx.lineTo(95, -4);
+      ctx.lineTo(-22, -4);
+      ctx.lineTo(-125, -142);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#141416"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Picatinny rail teeth along top
+      ctx.fillStyle = "#18181b";
+      for (let r = 0; r < 10; r++) {
+        const rx = -98 + r * 11;
+        const ry = -182 + r * 8.2;
+        ctx.fillRect(rx, ry, 7, 5);
+      }
+
+      // Side receiver cooling vents
+      ctx.fillStyle = "#090a0c";
+      for (let v = 0; v < 3; v++) {
+        ctx.fillRect(-88 + v * 16, -132 + v * 10, 11, 5);
+      }
+
+      // Subtle team/player accent stripe on receiver
       ctx.fillStyle = p.color;
-      ctx.fillRect(-12, -92, 24, 46);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-7, -116, 14, 22);
-      // Muzzle flash
+      ctx.fillRect(-52, -98, 26, 6);
+
+      // Left hand silhouette gripping the foregrip/handguard
+      const skinG = ctx.createLinearGradient(-150, -90, -70, 0);
+      skinG.addColorStop(0, "#d9a273");
+      skinG.addColorStop(0.55, "#b77c4e");
+      skinG.addColorStop(1, "#7c4c2a");
+      ctx.fillStyle = skinG;
+      ctx.beginPath();
+      ctx.moveTo(-136, 4);
+      ctx.quadraticCurveTo(-132, -74, -108, -110);
+      ctx.quadraticCurveTo(-92, -130, -82, -112);
+      ctx.lineTo(-76, -82);
+      ctx.quadraticCurveTo(-68, -42, -76, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Scope mount rings
+      ctx.fillStyle = "#16171a";
+      ctx.fillRect(-48, -172, 22, 26);
+      ctx.fillRect(-6, -142, 26, 30);
+
+      // Cylindrical optic scope body
+      ctx.fillStyle = "#222428";
+      ctx.beginPath();
+      ctx.ellipse(-34, -182, 42, 34, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1a1c20";
+      ctx.beginPath();
+      ctx.moveTo(-58, -210); ctx.lineTo(38, -134); ctx.lineTo(14, -92); ctx.lineTo(-78, -166);
+      ctx.closePath(); ctx.fill();
+
+      // Eyepiece rim facing player
+      ctx.fillStyle = "#111215";
+      ctx.beginPath();
+      ctx.ellipse(24, -112, 34, 42, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3f434a"; ctx.lineWidth = 3; ctx.stroke();
+
+      // Iconic emerald-green coated scope lens (like 268979.jpg)
+      const lensG = ctx.createRadialGradient(18, -120, 4, 24, -112, 28);
+      lensG.addColorStop(0, "#34d399");
+      lensG.addColorStop(0.55, "#059669");
+      lensG.addColorStop(1, "#064e3b");
+      ctx.fillStyle = lensG;
+      ctx.beginPath();
+      ctx.ellipse(24, -112, 23, 29, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      // Lens specular glint
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(15, -125, 5, 10, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Muzzle flash on shot
       if (p.flash > 0.1) {
-        ctx.globalAlpha = p.flash;
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath(); ctx.arc(0, -124, 22 + p.flash * 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#fb923c";
-        ctx.beginPath(); ctx.arc(0, -124, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.flash);
+        const fx = -168, fy = -256;
+        const mg = ctx.createRadialGradient(fx, fy, 4, fx, fy, 46 + p.flash * 26);
+        mg.addColorStop(0, "#fef9c3");
+        mg.addColorStop(0.4, "#fb923c");
+        mg.addColorStop(1, "rgba(251,146,60,0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(fx, fy, 46 + p.flash * 26, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -2159,6 +2468,68 @@ body.is-playing .tv-board {
       checkHubStatusOnLoad();
     }
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({
+        inputSel: "#inpCode",
+        nickSel: "#inpNick",
+        btnSel: "#btnJoinPhone",
+        onBeforeJoin: () => {
+          const btnPhone = document.getElementById("tabPhone") || document.getElementById("btnModePhone");
+          if (btnPhone) btnPhone.click();
+          const pc = document.getElementById("phoneSetupCard");
+          if (pc) pc.style.display = "block";
+        }
+      });
+    }
+  </script>
+  <script>
+    (function() {
+      let _shBotTimer = null;
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (_shBotTimer) { clearInterval(_shBotTimer); _shBotTimer = null; }
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        isHost = true; isSolo = true; roomCode = "SOLO";
+        document.getElementById("viewSetup").classList.remove("active");
+        document.getElementById("viewTV").classList.add("active");
+        if (typeof resizeRangeCanvas === "function") resizeRangeCanvas();
+        players = {
+          [myId]: { id: myId, name: nick, color: "#38bdf8", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0 },
+          "bot-1": { id: "bot-1", name: "🤖 스나이퍼봇", color: "#fbbf24", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true },
+          "bot-2": { id: "bot-2", name: "🤖 레인저봇", color: "#4ade80", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true }
+        };
+        const cv = document.getElementById("rangeCanvas");
+        if (cv && !cv._soloClickBound) {
+          cv._soloClickBound = true;
+          cv.addEventListener("pointerdown", (e) => {
+            if (!isSolo || phase !== "playing") return;
+            const r = cv.getBoundingClientRect();
+            const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+            const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+            if (players[myId] && typeof handleTVShot === "function") handleTVShot(players[myId], nx, ny);
+          });
+        }
+        startTVMatch();
+        toast("🤖 화면을 직접 탭/클릭해 사격하세요!");
+        _shBotTimer = setInterval(() => {
+          if (phase === "ended") { clearInterval(_shBotTimer); _shBotTimer = null; return; }
+          if (phase !== "playing") return;
+          ["bot-1", "bot-2"].forEach((bid) => {
+            const b = players[bid];
+            if (!b) return;
+            b.shots += 1;
+            if (Math.random() < (bid === "bot-1" ? 0.62 : 0.48)) {
+              b.hits += 1;
+              b.score += Math.random() < 0.2 ? 25 : 10;
+            }
+          });
+          if (typeof renderTVScoreboard === "function") renderTVScoreboard();
+        }, 1150);
+      });
+    })();
   </script>
 </body>
 </html>
