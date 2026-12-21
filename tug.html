@@ -308,8 +308,25 @@
       0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
       100% { opacity: 0; transform: translate(-50%, -130%) scale(1.2); }
     }
-  </style>
-  <script src="./avatar.js?v=20261220i"></script>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing header.top-bar,
+body.is-playing .top-bar,
+body.is-playing .back-link,
+body.is-playing #btnExitLobby,
+body.is-playing #btnBackToLobby,
+body.is-playing #btnRestartMatch,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn,
+body.is-playing .tug-hud,
+body.is-playing .hud-overlay-top,
+body.is-playing .hud-overlay-bottom {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
+  <script src="./avatar.js?v=20261220j"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -440,6 +457,7 @@
       <div class="mvp-box" id="mvpBox">👑 MVP: -</div>
       <button type="button" class="btn-primary" id="btnRestartMatch">🔁 같은 팀으로 재대결</button>
       <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">팀 교체 / 로비로</button>
+      <a class="btn-secondary" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
 
@@ -480,7 +498,14 @@
     const sfx = new SFX();
 
     const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
-    const myId = hubPlayerId || ("tug-" + Math.random().toString(36).slice(2, 9));
+    const myId = hubPlayerId || (() => {
+      try {
+        let sid = sessionStorage.getItem("ph_id_tug");
+        if (!sid) { sid = "tug-" + Math.random().toString(36).slice(2, 9); sessionStorage.setItem("ph_id_tug", sid); }
+        return sid;
+      } catch (_) { return "tug-" + Math.random().toString(36).slice(2, 9); }
+    })();
+    const TUG_SESSION_KEY = "ph_session_tug";
     const savedNick = localStorage.getItem("partyHubNickname") || "";
 
     const state = {
@@ -492,6 +517,10 @@
       players: [],   // { id, name, team: 'A'|'B', taps: 0, isHost }
       pending: [],
       running: false,
+      ended: false,
+      winnerTeam: null,
+      matchId: "",
+      endBroadcasted: false,
       startAt: 0,
       pullSeq: 0,
       clockOffsetMs: 0,
@@ -556,6 +585,30 @@
     function send(event, payload) {
       if (!channel) return;
       channel.send({ type: "broadcast", event, payload }).catch(() => {});
+    }
+    function broadcastStateSync() {
+      if (!state.isHost) return;
+      send("state_sync", {
+        players: state.players,
+        running: state.running,
+        ended: state.ended,
+        winnerTeam: state.winnerTeam,
+        ropePos: state.ropePos,
+        matchId: state.matchId
+      });
+    }
+    function saveTugSession(code, asHost) {
+      try { sessionStorage.setItem(TUG_SESSION_KEY, JSON.stringify({ code, asHost, nick: state.nickname, id: myId, ts: Date.now() })); } catch (_) {}
+    }
+    function clearTugSession() {
+      try { sessionStorage.removeItem(TUG_SESSION_KEY); } catch (_) {}
+    }
+    function broadcastMatchEnd(winnerTeam) {
+      if (!channel) return;
+      sendStartBurst("match_end", { matchId: state.matchId, winnerTeam, ropePos: state.ropePos, players: state.players });
+      if (state.isHost) {
+        [0, 220, 460].forEach((d) => setTimeout(() => { if (channel && state.isHost) broadcastStateSync(); }, d));
+      }
     }
 
     function getMyTeam() {
@@ -641,14 +694,14 @@
       renderLobbyTeams();
     }
 
-    function disconnectRoom() {
+    function disconnectOnline() {
       if (channel && sbClient) { try { sbClient.removeChannel(channel); } catch (_) {} }
-      channel = null; state.roomCode = ""; state.approved = false; state.players = []; state.pending = []; state.running = false;
+      clearTugSession(); channel = null; state.roomCode = ""; state.approved = false; state.players = []; state.pending = []; state.running = false; state.ended = false; state.winnerTeam = null;
       setRtBadge("", "연결 대기");
     }
 
     function connectOnline(code, asHost, nick) {
-      disconnectRoom();
+      disconnectOnline();
       const client = getClient();
       if (!client) { setRtBadge("err", "연결 실패"); toast("Supabase 라이브러리를 불러오지 못했습니다."); return; }
       setRtBadge("mid", "연결 중...");
@@ -661,6 +714,7 @@
         document.getElementById("onlineRoomBox").style.display = "none";
         document.getElementById("waitApprovalBanner").style.display = "block";
       }
+      saveTugSession(code, asHost);
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyTeams();
@@ -683,7 +737,7 @@
         if (changed) renderLobbyTeams();
       });
 
-      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) broadcastStateSync(); });
       channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
         if (!state.isHost || !payload || !payload.id) return;
         if (state.players.some((p) => p.id === payload.id)) {
@@ -707,11 +761,32 @@
       channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
         if (!payload || payload.targetId !== myId) return;
         document.getElementById("waitApprovalBanner").style.display = "none";
-        disconnectRoom(); toast("❌ 방장이 거절했습니다.");
+        disconnectOnline(); toast("❌ 방장이 거절했습니다.");
       });
       channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
-        if (!payload || (!state.approved && !state.isHost)) return;
+        if (!payload) return;
+        if (!state.approved && !state.isHost) {
+          if (Array.isArray(payload.players) && payload.players.some((p) => p.id === myId)) {
+            state.approved = true;
+            document.getElementById("waitApprovalBanner").style.display = "none";
+            document.getElementById("onlineRoomBox").style.display = "block";
+          } else return;
+        }
         if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyTeams(); }
+        if (typeof payload.ropePos === "number") state.ropePos = payload.ropePos;
+        if (payload.matchId) state.matchId = payload.matchId;
+        if (payload.ended && payload.winnerTeam) {
+          finishMatch(payload.winnerTeam, true);
+        } else if (payload.running && !payload.ended && !state.running && !state.ended) {
+          state.running = true;
+          document.body.classList.add("is-playing");
+          document.getElementById("resultOverlay").classList.remove("show");
+          document.getElementById("viewSetup").classList.remove("active");
+          document.getElementById("viewPlay").classList.add("active");
+          resizeTugCanvas(); startTugLoop(); renderArena();
+        } else if (state.running) {
+          renderArena();
+        }
       });
       channel.on("broadcast", { event: "team_change" }, ({ payload }) => {
         if (!payload) return;
@@ -759,9 +834,17 @@
         applyPull(payload.id, payload.team);
       });
       channel.on("broadcast", { event: "match_end" }, ({ payload }) => {
-        if (!payload) return;
+        if (!payload || !payload.winnerTeam) return;
+        if (payload.matchId && state.matchId && payload.matchId !== state.matchId && state.running) return;
         if (Array.isArray(payload.players)) state.players = payload.players;
-        finishMatch(payload.winnerTeam);
+        if (typeof payload.ropePos === "number") state.ropePos = payload.ropePos;
+        renderArena();
+        const wasEnded = state.ended && state.winnerTeam === payload.winnerTeam;
+        finishMatch(payload.winnerTeam, true);
+        if (state.isHost && !wasEnded) {
+          state.endBroadcasted = true;
+          broadcastMatchEnd(payload.winnerTeam);
+        }
       });
       channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find((x) => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyTeams(); } });
       channel.on("broadcast", { event: "back_lobby" }, returnToLobbyLocal);
@@ -774,8 +857,13 @@
             const req = () => { if (!channel || state.approved) return; send("join_request", { id: myId, name: state.nickname, photo: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }); send("state_request", {}); };
             req(); setTimeout(req, 400); setTimeout(req, 1000); setTimeout(req, 2200);
           } else { toast(`방 ${code} 생성 완료!`); }
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setRtBadge("err", "연결 실패");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setRtBadge("err", "재연결 중...");
+          setTimeout(() => {
+            if (!document.hidden && state.roomCode && (!channel || channel.state === "closed" || channel.state === "errored")) {
+              connectOnline(state.roomCode, state.isHost);
+            }
+          }, 1200);
         }
       });
     }
@@ -800,9 +888,14 @@
     }
 
     function startMatchLocal(payload) {
+      document.body.classList.add("is-playing");
       state.players = (payload.players || []).map((p) => ({ ...p, taps: 0 }));
       state.ropePos = 0;
       state.pullSeq = 0;
+      state.ended = false;
+      state.winnerTeam = null;
+      state.endBroadcasted = false;
+      state.matchId = payload.matchId || `tg:${payload.startAt || Date.now()}`;
       state.startAt = payload.startAt || hostNowMs();
       state.seenPullIds.clear();
       state.running = true;
@@ -839,11 +932,11 @@
       }
       renderArena();
       if (state.ropePos <= -WIN_DIFF) {
-        if (state.isHost) send("match_end", { winnerTeam: "A", players: state.players });
-        finishMatch("A");
+        if (!state.endBroadcasted) { state.endBroadcasted = true; broadcastMatchEnd("A"); }
+        finishMatch("A", false);
       } else if (state.ropePos >= WIN_DIFF) {
-        if (state.isHost) send("match_end", { winnerTeam: "B", players: state.players });
-        finishMatch("B");
+        if (!state.endBroadcasted) { state.endBroadcasted = true; broadcastMatchEnd("B"); }
+        finishMatch("B", false);
       }
     }
 
@@ -891,9 +984,12 @@
         state.ropePos === 0 ? "중앙" : state.ropePos < 0 ? `A팀 우세 +${Math.abs(state.ropePos)}` : `B팀 우세 +${Math.abs(state.ropePos)}`;
     }
 
-    function finishMatch(winnerTeam) {
-      if (!state.running && document.getElementById("resultOverlay").classList.contains("show")) return;
+    function finishMatch(winnerTeam, fromRemote = false) {
+      document.body.classList.remove("is-playing");
+      if (state.ended && state.winnerTeam === winnerTeam && document.getElementById("resultOverlay").classList.contains("show")) return;
       state.running = false;
+      state.ended = true;
+      state.winnerTeam = winnerTeam;
       sfx.win();
       // Dramatic falling animation for losing team
       state.fallActive = true;
@@ -911,7 +1007,11 @@
     }
 
     function returnToLobbyLocal() {
+      document.body.classList.remove("is-playing");
       state.running = false;
+      state.ended = false;
+      state.winnerTeam = null;
+      state.endBroadcasted = false;
       stopTugLoop();
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
@@ -1265,7 +1365,74 @@
         tCtx.restore();
         return true;
       });
+
+      drawTugCanvasHud(tCtx, tW, tH);
     }
+
+    function drawTugRoundPill(ctx, x, y, w, h, r, bg, stroke) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+      if (bg) { ctx.fillStyle = bg; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.6; ctx.stroke(); }
+    }
+
+    function drawTugCanvasHud(ctx, w, h) {
+      const tA = state.players.filter((p) => p.team === "A").reduce((sum, p) => sum + (p.taps || 0), 0);
+      const tB = state.players.filter((p) => p.team === "B").reduce((sum, p) => sum + (p.taps || 0), 0);
+      const me = state.players.find((p) => p.id === myId);
+      const myTaps = me ? (me.taps || 0) : 0;
+
+      ctx.save();
+      ctx.font = "900 13px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+
+      // Top team score pills
+      const txtA = `A팀 ${tA}`, txtB = `B팀 ${tB}`, txtMe = `내 터치 ${myTaps}`;
+      const wA = Math.max(72, ctx.measureText(txtA).width + 22);
+      const wB = Math.max(72, ctx.measureText(txtB).width + 22);
+      const wM = Math.max(84, ctx.measureText(txtMe).width + 22);
+
+      drawTugRoundPill(ctx, 12, 12, wA, 30, 15, "rgba(236,72,153,0.22)", "#ec4899");
+      ctx.fillStyle = "#fbcfe8"; ctx.fillText(txtA, 12 + wA / 2, 27.5);
+
+      drawTugRoundPill(ctx, w - wB - 12, 12, wB, 30, 15, "rgba(16,185,129,0.22)", "#10b981");
+      ctx.fillStyle = "#a7f3d0"; ctx.fillText(txtB, w - wB / 2 - 12, 27.5);
+
+      drawTugRoundPill(ctx, w / 2 - wM / 2, 12, wM, 30, 15, "rgba(15,23,42,0.75)", "rgba(148,163,184,0.35)");
+      ctx.fillStyle = "#f8fafc"; ctx.fillText(txtMe, w / 2, 27.5);
+
+      // Cliff win-line labels
+      ctx.font = "800 11px sans-serif";
+      ctx.textAlign = "left"; ctx.fillStyle = "#f472b6";
+      ctx.fillText("◀ 💗 A팀 승리선", 14, 56);
+      ctx.textAlign = "right"; ctx.fillStyle = "#34d399";
+      ctx.fillText("B팀 승리선 💚 ▶", w - 14, 56);
+
+      // Bottom tug advantage meter
+      const barW = Math.min(280, w - 40);
+      const barX = w / 2 - barW / 2;
+      const barY = h - 34;
+      drawTugRoundPill(ctx, barX, barY - 4, barW, 8, 4, "rgba(15,23,42,0.75)", "rgba(255,255,255,0.25)");
+      const ratio = Math.max(-1, Math.min(1, state.visualRopePos / WIN_DIFF));
+      const fillX = w / 2 + Math.min(0, ratio) * (barW / 2);
+      const fillW = Math.abs(ratio) * (barW / 2);
+      if (fillW > 2) {
+        drawTugRoundPill(ctx, fillX, barY - 4, fillW, 8, 4, ratio < 0 ? "#ec4899" : "#10b981", null);
+      }
+      ctx.beginPath(); ctx.arc(w / 2 + ratio * (barW / 2), barY, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#facc15"; ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+
+      const statusTxt = state.ropePos === 0 ? "중앙" : state.ropePos < 0 ? `A팀 우세 +${Math.abs(state.ropePos)}` : `B팀 우세 +${Math.abs(state.ropePos)}`;
+      ctx.font = "800 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillStyle = state.ropePos === 0 ? "#f8fafc" : state.ropePos < 0 ? "#f472b6" : "#34d399";
+      ctx.fillText(statusTxt, w / 2, barY - 16);
+
+      ctx.restore();
+    }
+
 
     // Bind UI
     document.getElementById("inpNickname").value = savedNick;
@@ -1346,14 +1513,30 @@
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
 
     function _onTgResume() {
-      if (document.hidden || !channel) return;
+      if (document.hidden) return;
       const now = Date.now();
-      if (now - state.lastRecoverTs < 2000) return;
+      if (now - (state.lastRecoverTs || 0) < 1500) return;
       state.lastRecoverTs = now;
+      if (!channel || channel.state === "closed" || channel.state === "errored") {
+        try {
+          const raw = sessionStorage.getItem(TUG_SESSION_KEY);
+          if (raw) {
+            const s = JSON.parse(raw);
+            if (s && s.code && (Date.now() - (s.ts || 0) < 3600000)) {
+              state.nickname = s.nick || state.nickname;
+              connectOnline(s.code, Boolean(s.asHost));
+              return;
+            }
+          }
+        } catch (_) {}
+        return;
+      }
       if (!state.isHost) { sendClockPing(); send("state_request", { from: myId }); }
+      else { broadcastStateSync(); }
     }
     document.addEventListener("visibilitychange", _onTgResume);
     window.addEventListener("pageshow", _onTgResume);
+    window.addEventListener("focus", _onTgResume);
   })();
   </script>
 </body>

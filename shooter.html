@@ -310,7 +310,9 @@ body.is-playing #btnTVLeave,
 body.is-playing #btnPhoneLeave,
 body.is-playing .bottom-nav,
 body.is-playing footer,
-body.is-playing .ph-avatar-btn {
+body.is-playing .ph-avatar-btn,
+body.is-playing .tv-hud,
+body.is-playing .tv-board {
   display: none !important;
 }
 /* === END PLAYING UI LOCK === */
@@ -432,6 +434,7 @@ body.is-playing .ph-avatar-btn {
           <button type="button" class="btn-primary" id="btnTVReplay">🔄 다시 시작</button>
           <button type="button" class="btn-sec" id="btnTVBackLobby">대기 화면</button>
         </div>
+        <a class="btn-sec" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
       </div>
     </div>
   </section>
@@ -487,7 +490,13 @@ body.is-playing .ph-avatar-btn {
     const MAX_AMMO = 8;
     const AIM_THROTTLE_MS = 55; // ~18Hz to protect Supabase free tier
 
-    const myId = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+    const myId = (() => {
+      try {
+        let sid = sessionStorage.getItem("ph_id_shooter");
+        if (!sid) { sid = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6); sessionStorage.setItem("ph_id_shooter", sid); }
+        return sid;
+      } catch (_) { return "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6); }
+    })();
     const savedNick = localStorage.getItem("partyHubNickname") || "";
     if (savedNick) document.getElementById("inpNick").value = savedNick;
 
@@ -796,6 +805,11 @@ body.is-playing .ph-avatar-btn {
           }
         }
         if (payload.roundEndAt) roundEndAt = payload.roundEndAt;
+        if (payload.phase === "ended" && !isHost) {
+          document.body.classList.remove("is-playing");
+          const h = document.getElementById("phHint");
+          if (h) h.textContent = "🏆 라운드 종료! TV 화면에서 최종 순위를 확인하세요.";
+        }
       });
 
       channel.on("broadcast", { event: "start_match" }, ({ payload }) => {
@@ -1618,9 +1632,83 @@ body.is-playing .ph-avatar-btn {
         return true;
       });
 
+      drawTVCanvasHud(tNow);
       ctx.restore();
       rafId = requestAnimationFrame(tvLoop);
     }
+
+    function drawTVRoundPill(c, x, y, w, h, r, bg, stroke, lw = 2) {
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, w, h, r);
+      else c.rect(x, y, w, h);
+      if (bg) { c.fillStyle = bg; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+    }
+
+    function drawTVCanvasHud(tNow) {
+      ctx.save();
+      ctx.textBaseline = "middle";
+
+      // Top-left room code & state pills
+      const codeTxt = roomCode || "----";
+      ctx.font = "900 18px -apple-system, BlinkMacSystemFont, sans-serif";
+      const cw = Math.max(92, ctx.measureText(codeTxt).width + 28);
+      drawTVRoundPill(ctx, 18, 16, cw, 38, 19, "rgba(15,23,42,0.82)", "#facc15", 2);
+      ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
+      ctx.fillText(codeTxt, 18 + cw / 2, 35.5);
+
+      const stTxt = phase === "playing" ? "사격 중" : phase === "ended" ? "종료" : "대기 중";
+      ctx.font = "800 14px sans-serif";
+      const sw = Math.max(76, ctx.measureText(stTxt).width + 24);
+      drawTVRoundPill(ctx, 18 + cw + 10, 16, sw, 38, 19, "rgba(15,23,42,0.78)", "rgba(148,163,184,0.45)", 1.5);
+      ctx.fillStyle = phase === "playing" ? "#4ade80" : "#e2e8f0";
+      ctx.fillText(stTxt, 18 + cw + 10 + sw / 2, 35.5);
+
+      // Top-right timer pill
+      const leftSec = phase === "playing" ? Math.max(0, Math.ceil((roundEndAt - tNow) / 1000)) : 60;
+      const tTxt = `${leftSec}`;
+      ctx.font = "900 26px -apple-system, BlinkMacSystemFont, sans-serif";
+      const tw = Math.max(72, ctx.measureText(tTxt).width + 32);
+      drawTVRoundPill(ctx, CW - tw - 18, 14, tw, 44, 22, "rgba(15,23,42,0.85)", leftSec <= 10 && phase === "playing" ? "#ef4444" : "#38bdf8", 2.5);
+      ctx.fillStyle = leftSec <= 10 && phase === "playing" ? "#fca5a5" : "#fef08a";
+      ctx.fillText(tTxt, CW - tw / 2 - 18, 36.5);
+
+      // Bottom scoreboard chips
+      const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 6);
+      if (sorted.length > 0) {
+        const chipH = 38, gap = 10;
+        ctx.font = "800 14px sans-serif";
+        const widths = sorted.map((p, idx) => Math.max(110, ctx.measureText(`${idx + 1}. ${p.name}  ${p.score || 0}`).width + 52));
+        const totalW = widths.reduce((a, b) => a + b, 0) + gap * (sorted.length - 1);
+        let sx = Math.max(16, (CW - totalW) / 2);
+        const sy = CH - chipH - 16;
+        sorted.forEach((p, idx) => {
+          const w = widths[idx];
+          drawTVRoundPill(ctx, sx, sy, w, chipH, 19, "rgba(15,23,42,0.84)", p.color || "#38bdf8", 2);
+          const avX = sx + 20, avY = sy + chipH / 2;
+          const img = getAvatarImg(p.photo);
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.save();
+            ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.clip();
+            ctx.drawImage(img, avX - 12, avY - 12, 24, 24);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = p.color || "#38bdf8";
+            ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fff"; ctx.font = "900 12px sans-serif"; ctx.textAlign = "center";
+            ctx.fillText((p.name || "?").slice(0, 1), avX, avY + 0.5);
+          }
+          ctx.fillStyle = "#f8fafc"; ctx.font = "800 13px sans-serif"; ctx.textAlign = "left";
+          ctx.fillText(`${idx + 1}. ${p.name}`, sx + 38, avY + 0.5);
+          ctx.fillStyle = "#facc15"; ctx.font = "900 15px sans-serif"; ctx.textAlign = "right";
+          ctx.fillText(`${p.score || 0}`, sx + w - 12, avY + 0.5);
+          sx += w + gap;
+        });
+      }
+
+      ctx.restore();
+    }
+
 
     function renderTVShooterGrid() {
       const grid = document.getElementById("tvShooterGrid");
@@ -1682,9 +1770,10 @@ body.is-playing .ph-avatar-btn {
         </div>`;
       }).join("");
       document.getElementById("tvResultOverlay").classList.add("show");
-      send("end_match", {
+      const _endPayload = {
         scores: sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, shots: p.shots, hits: p.hits }))
-      });
+      };
+      sendStartBurst("end_match", _endPayload);
     }
 
     function startCountdownLoop() {
@@ -2021,6 +2110,7 @@ body.is-playing .ph-avatar-btn {
     }
     document.addEventListener("visibilitychange", onAppResume);
     window.addEventListener("pageshow", onAppResume);
+    window.addEventListener("focus", onAppResume);
   })();
   </script>
 

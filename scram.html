@@ -770,6 +770,94 @@ body.is-playing .ph-avatar-btn {
   display: none !important;
 }
 /* === END PLAYING UI LOCK === */
+.map-stage { position: relative; overflow: hidden !important; }
+.map-rotate-wrap {
+  position: absolute;
+  width: 150vmax;
+  height: 150vmax;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(0deg);
+  transform-origin: center center;
+  transition: transform 0.16s linear;
+  will-change: transform;
+}
+.map-rotate-wrap #leafletMap { width: 100% !important; height: 100% !important; }
+.scram-upright {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: rotate(var(--map-rot, 0deg));
+  transition: transform 0.16s linear;
+}
+.scram-cone-wrap {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(var(--cone-deg, 0deg));
+  pointer-events: none;
+  z-index: -1;
+}
+.scram-item-marker {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.7);
+  transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
+  animation: itemFloat 1.8s ease-in-out infinite;
+}
+@keyframes itemFloat { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.3); } }
+.scram-fake-ping {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 42, 75, 0.85);
+  border: 2px solid #fff;
+  transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
+  animation: markerPing 0.7s ease-out infinite;
+}
+.active-buff-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+  pointer-events: none;
+  margin-top: 4px;
+}
+.buff-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.oob-countdown {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.btn-ping:disabled {
+  opacity: 0.48 !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.45);
+}
 </style>
   <script src="./avatar.js?v=20261220j"></script>
 </head>
@@ -921,7 +1009,7 @@ body.is-playing .ph-avatar-btn {
       <!-- 2. Real Leaflet Map View -->
       <section class="view map-view" id="view-map">
         <div class="map-stage">
-          <div id="leafletMap"></div>
+          <div class="map-rotate-wrap" id="mapRotateWrap"><div id="leafletMap"></div></div>
 
           <div class="map-hud-top">
             <div class="hud-timer-box">
@@ -940,6 +1028,7 @@ body.is-playing .ph-avatar-btn {
             </div>
           </div>
 
+          <div class="active-buff-bar" id="activeBuffBar"></div>
           <div class="map-status-chips">
             <span class="mini-badge blue" id="badgeAliveCount">생존 0 / 0</span>
             <span class="mini-badge" id="badgeRadius">존 500m</span>
@@ -947,6 +1036,8 @@ body.is-playing .ph-avatar-btn {
             <span class="mini-badge" id="badgeCatchRadius">검거 15m</span>
             <span class="mini-badge on" id="badgePresence">접속 0명</span>
             <button class="mini-badge theme-btn" id="btnTileTheme" title="다크/라이트 지도 전환">🌙 다크맵</button>
+            <button class="mini-badge theme-btn" id="btnHeadingToggle" title="헤딩업/북쪽 고정 전환">🧭 헤딩업 ON</button>
+            <button class="mini-badge warn" id="btnCompassPerm" style="display:none;">🧭 방향 허용</button>
             <span class="mini-badge warn" id="badgeRoomLock" style="display:none;">🔒 입장 마감</span>
           </div>
 
@@ -959,6 +1050,7 @@ body.is-playing .ph-avatar-btn {
             <div class="oob-card">
               <h3>⚠️ 플레이 존 이탈!</h3>
               <p>실제 GPS 위치가 붉은 원 밖입니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
+              <div class="oob-countdown" id="oobCountdown">20초 후 자동 탈락</div>
             </div>
           </div>
 
@@ -972,9 +1064,9 @@ body.is-playing .ph-avatar-btn {
 
         <div class="map-controls">
           <div class="map-action-bar">
-            <button class="btn-ping host-only" id="btnManualPing">
+            <button class="btn-ping host-only" id="btnManualPing" disabled title="자동 핑 전용">
               <span>📡</span>
-              <span id="pingBtnLabel">강제 Ping! 발송</span>
+              <span id="pingBtnLabel">자동 핑 전용</span>
             </button>
             <button class="btn-gps" id="btnToggleGps">
               <span>📍</span>
@@ -1208,6 +1300,7 @@ body.is-playing .ph-avatar-btn {
         <p class="winner-desc" id="winnerDesc">제한 시간 동안 생존자가 끝까지 버텼습니다.</p>
         <button class="btn-primary host-only" id="btnPlayAgain">로비로 돌아가기</button>
         <button class="btn-sec" id="btnCloseWinner" style="width: 100%; margin-top: 8px;">지도 계속 보기</button>
+        <a class="btn-sec" href="./index.html" style="width: 100%; margin-top: 8px; text-decoration: none; display: flex; align-items: center; justify-content: center;">🏠 종료 / 다른 게임</a>
       </div>
     </div>
 
@@ -1326,7 +1419,13 @@ body.is-playing .ph-avatar-btn {
       }
 
       const state = {
-        myId: makeClientId(),
+        myId: (() => {
+          try {
+            let sid = sessionStorage.getItem("ph_id_scram");
+            if (!sid) { sid = localStorage.getItem("partyHubPlayerId") || makeClientId(); sessionStorage.setItem("ph_id_scram", sid); }
+            return sid;
+          } catch (_) { return makeClientId(); }
+        })(),
         roomCode: randomFourDigits(),
         adminPin: "1234",
         roomLocked: false,
@@ -1353,6 +1452,21 @@ body.is-playing .ph-avatar-btn {
         roundRemaining: 900,
         pingRemaining: 120,
         pingRevealTimer: 0,
+        radarRevealUntil: 0,
+        radarBoostUntil: 0,
+        myHeading: 0,
+        headingUp: true,
+        oobSinceTs: null,
+        oobRemainSec: 20,
+        items: [],
+        fakePings: [],
+        jammingForSeekUntil: 0,
+        jammingForRunUntil: 0,
+        netBoostUntil: 0,
+        hasShield: false,
+        shieldInvulnUntil: 0,
+        stealthUntil: 0,
+        skipNextPingUntil: 0,
         running: false,
         paused: false,
         ended: false,
@@ -1479,7 +1593,7 @@ body.is-playing .ph-avatar-btn {
         if (
           !state.running || state.paused || state.ended ||
           !state.roleAssigned || state.myRole !== "SEEK" ||
-          !me || !me.hasGps
+          !me || !me.hasGps || me.status === "OUT" || me.status === "CAUGHT"
         ) {
           state.proximityTargetId = null;
           state.proximityTargetDist = null;
@@ -1490,8 +1604,9 @@ body.is-playing .ph-avatar-btn {
         let closest = null;
         state.players.forEach((p) => {
           if (p.id === state.myId || p.role !== "RUN" || p.status !== "ALIVE" || !p.hasGps) return;
+          const effRadius = state.catchRadiusM + ((state.myRole === "SEEK" && Date.now() < state.netBoostUntil) ? 10 : 0);
           const dist = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-          if (dist <= state.catchRadiusM && (!closest || dist < closest.dist)) {
+          if (dist <= effRadius && (!closest || dist < closest.dist)) {
             closest = { id: p.id, name: p.name, dist };
           }
         });
@@ -1509,7 +1624,24 @@ body.is-playing .ph-avatar-btn {
       }
 
       function triggerCatchEvent(target, dist, catcherName) {
-        if (!target || target.status === "CAUGHT") return;
+        if (!target || target.status === "CAUGHT" || target.status === "OUT") return;
+        const nowTs = Date.now();
+        if (target.id === state.myId && (state.hasShield || nowTs < state.shieldInvulnUntil)) {
+          if (state.hasShield) {
+            state.hasShield = false;
+            state.shieldInvulnUntil = nowTs + 5000;
+            sendBroadcast("shield_used", { id: state.myId, name: target.name });
+            showToast("🛡️ 방어막 발동! 1회 검거 무효 (5초 무적)");
+            sound.tone(760, 0.2, "triangle", 0.14);
+            updateBuffBar();
+          }
+          return;
+        }
+        if (target.hasShield) {
+          target.hasShield = false;
+          showToast(`🛡️ ${target.name}님의 방어막이 검거를 막았습니다!`);
+          return;
+        }
         target.status = "CAUGHT";
         sound.playCatch();
         if (navigator.vibrate) navigator.vibrate([120, 60, 220]);
@@ -1686,20 +1818,254 @@ body.is-playing .ph-avatar-btn {
         }
       }
 
+      const ITEM_DEFS = {
+        stealth:    { icon: "👻", label: "은신" },
+        radar:      { icon: "📡", label: "레이더" },
+        fake_ping:  { icon: "🎯", label: "가짜 핑" },
+        shield_net: { icon: "🛡️", label: "방어막/그물" },
+        jamming:    { icon: "🌫️", label: "재밍" }
+      };
+      const ITEM_KEYS = Object.keys(ITEM_DEFS);
+      const itemMarkerMap = new Map();
+      const fakePingMarkerMap = new Map();
+
+      function randomPointInZone(anchor, maxRadiusM) {
+        const r = maxRadiusM * Math.sqrt(Math.random());
+        const theta = Math.random() * Math.PI * 2;
+        const dLat = (r * Math.cos(theta)) / 111320;
+        const dLng = (r * Math.sin(theta)) / (111320 * Math.cos(anchor.lat * Math.PI / 180));
+        return { lat: anchor.lat + dLat, lng: anchor.lng + dLng };
+      }
+
+      function spawnItemInZone(idOverride) {
+        if (!state.zoneAnchor) return null;
+        const rad = Math.max(40, (state.zoneRadiusM || 500) * 0.85);
+        const pt = randomPointInZone(state.zoneAnchor, rad);
+        const type = ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)];
+        return {
+          id: idOverride || ("it-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6)),
+          type,
+          icon: ITEM_DEFS[type].icon,
+          label: ITEM_DEFS[type].label,
+          lat: pt.lat,
+          lng: pt.lng
+        };
+      }
+
+      function spawnInitialItems() {
+        if (!state.zoneAnchor) return;
+        const count = 5 + Math.floor(Math.random() * 3); // 5~7개
+        state.items = [];
+        for (let i = 0; i < count; i++) {
+          const it = spawnItemInZone();
+          if (it) state.items.push(it);
+        }
+      }
+
+      function applyItemEffect(item, pickerRole, isMine) {
+        const nowTs = Date.now();
+        if (item.type === "stealth") {
+          if (isMine) {
+            if (pickerRole === "RUN") { state.skipNextPingUntil = nowTs + 90000; showToast("👻 은신 획득! 다음 자동 핑 1회 위치·시야 숨김"); }
+            else { state.stealthUntil = nowTs + 15000; showToast("👻 은신 획득! 15초간 도망자 화면에서 숨김"); }
+          }
+          const pl = state.players.find((x) => x.id === item.pickerId);
+          if (pl) {
+            if (pickerRole === "RUN") pl.skipNextPingUntil = nowTs + 90000;
+            else pl.stealthUntil = nowTs + 15000;
+          }
+        } else if (item.type === "radar") {
+          if (isMine) {
+            if (pickerRole === "SEEK") {
+              state.radarRevealUntil = nowTs + 8000;
+              snapshotAllPlayersForPing();
+              showToast("📡 레이더 가동! 8초간 도망자 위치·시야각 스캔");
+            } else {
+              state.radarBoostUntil = nowTs + 12000;
+              showToast("📡 레이더 가동! 12초간 가장 가까운 술래 방향·거리 표시");
+            }
+          }
+        } else if (item.type === "fake_ping") {
+          const fp = {
+            id: "fp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+            lat: item.lat,
+            lng: item.lng,
+            forTeam: pickerRole === "RUN" ? "SEEK" : "RUN",
+            expiresAt: nowTs + 12000
+          };
+          state.fakePings.push(fp);
+          if (isMine) showToast("🎯 가짜 핑 설치! 12초간 상대 시선 분산");
+        } else if (item.type === "shield_net") {
+          if (pickerRole === "RUN") {
+            if (isMine) { state.hasShield = true; showToast("🛡️ 방어막 획득! 1회 검거 무효"); }
+            const pl = state.players.find((x) => x.id === item.pickerId);
+            if (pl) pl.hasShield = true;
+          } else if (isMine) {
+            state.netBoostUntil = nowTs + 25000;
+            showToast("🧲 그물 획득! 25초간 검거 반경 +10m 확대");
+          }
+        } else if (item.type === "jamming") {
+          if (pickerRole === "RUN") state.jammingForSeekUntil = nowTs + 15000;
+          else state.jammingForRunUntil = nowTs + 15000;
+          if (isMine) showToast("🌫️ 재밍 발동! 15초간 상대 시야각 차단");
+        }
+        updateBuffBar();
+        renderPlayerMarkersOnMap();
+      }
+
+      function checkItemAutoPickup() {
+        if (!state.running || state.ended || !state.roleAssigned) return;
+        const me = getMe();
+        if (!me || !me.hasGps || me.status === "OUT" || me.status === "CAUGHT") return;
+        for (let i = state.items.length - 1; i >= 0; i--) {
+          const it = state.items[i];
+          const d = haversineMeters(me.lat, me.lng, it.lat, it.lng);
+          if (d <= 15) {
+            state.items.splice(i, 1);
+            try { if (navigator.vibrate) navigator.vibrate([45, 30, 65]); } catch (_) {}
+            sound.tone(880, 0.14, "sine", 0.14);
+            const picked = Object.assign({}, it, { pickerId: state.myId, pickerRole: state.myRole });
+            applyItemEffect(picked, state.myRole, true);
+            sendBroadcast("item_pickup", { itemId: it.id, pickerId: state.myId, pickerRole: state.myRole, type: it.type, lat: it.lat, lng: it.lng });
+            if (state.isHost) {
+              setTimeout(() => {
+                if (!state.running || state.ended) return;
+                const resp = spawnItemInZone();
+                if (resp) { state.items.push(resp); sendBroadcast("item_spawn", { item: resp }); renderItemMarkers(); }
+              }, 45000);
+            }
+            renderItemMarkers();
+            break;
+          }
+        }
+      }
+
+      function applyMapRotation() {
+        const deg = state.headingUp ? -Number(state.myHeading || 0) : 0;
+        const wrap = document.getElementById("mapRotateWrap");
+        if (wrap) wrap.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
+        const stage = document.querySelector(".map-stage");
+        if (stage && stage.style && stage.style.setProperty) {
+          stage.style.setProperty("--map-rot", `${state.headingUp ? Number(state.myHeading || 0) : 0}deg`);
+        }
+      }
+
+      function updateBuffBar() {
+        const bar = document.getElementById("activeBuffBar");
+        if (!bar) return;
+        const nowTs = Date.now();
+        const chips = [];
+        if (state.hasShield) chips.push("🛡️ 방어막");
+        if (nowTs < state.shieldInvulnUntil) chips.push(`🛡️ 무적 ${Math.ceil((state.shieldInvulnUntil - nowTs)/1000)}s`);
+        if (nowTs < state.stealthUntil) chips.push(`👻 은신 ${Math.ceil((state.stealthUntil - nowTs)/1000)}s`);
+        if (nowTs < state.skipNextPingUntil) chips.push("👻 핑은신 대기");
+        if (nowTs < state.netBoostUntil) chips.push(`🧲 ${state.catchRadiusM + 10}m ${Math.ceil((state.netBoostUntil - nowTs)/1000)}s`);
+        if (nowTs < state.radarRevealUntil) chips.push(`📡 스캔 ${Math.ceil((state.radarRevealUntil - nowTs)/1000)}s`);
+        if (nowTs < state.radarBoostUntil) {
+          const me = getMe();
+          let nearTxt = "";
+          if (me && me.hasGps) {
+            let best = null;
+            state.players.forEach((p) => {
+              if (p.role === "SEEK" && p.status !== "OUT" && p.hasGps) {
+                const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+                if (!best || d < best.d) best = { d, name: p.name };
+              }
+            });
+            if (best) nearTxt = ` ${best.d}m`;
+          }
+          chips.push(`📡 술래${nearTxt} ${Math.ceil((state.radarBoostUntil - nowTs)/1000)}s`);
+        }
+        if ((state.myRole === "SEEK" && nowTs < state.jammingForSeekUntil) || (state.myRole === "RUN" && nowTs < state.jammingForRunUntil)) {
+          chips.push("🌫️ 시야 재밍됨");
+        }
+        bar.innerHTML = chips.map((c) => `<span class="buff-chip">${c}</span>`).join("");
+      }
+
+      function snapshotAllPlayersForPing() {
+        const nowTs = Date.now();
+        state.players.forEach((p) => {
+          if (p.skipNextPingUntil && nowTs < p.skipNextPingUntil) {
+            p.pingLat = null; p.pingLng = null; p.pingHeading = null;
+            p.skipNextPingUntil = 0;
+            if (p.id === state.myId) state.skipNextPingUntil = 0;
+            return;
+          }
+          if (p.hasGps && typeof p.lat === "number" && typeof p.lng === "number") {
+            p.pingLat = p.lat;
+            p.pingLng = p.lng;
+            p.pingHeading = typeof p.heading === "number" ? p.heading : 0;
+          } else {
+            p.pingLat = null; p.pingLng = null; p.pingHeading = null;
+          }
+        });
+      }
+
       function getVisibleMarkerState(p) {
         const isMe = p.id === state.myId;
+        const nowTs = Date.now();
         const isActiveMatch = Boolean(state.running && !state.ended && state.roleAssigned);
-        const pingActive = state.pingRevealTimer > 0;
+        const pingActive = state.pingRevealTimer > 0 || nowTs < state.radarRevealUntil;
         const isSameTeam = isMe || p.role === state.myRole;
-        if (!isActiveMatch || isSameTeam || p.status === "CAUGHT") {
+        const isElim = p.status === "CAUGHT" || p.status === "OUT";
+
+        // Lobby, Ended, Same Team, or Eliminated: always live
+        if (!isActiveMatch || isSameTeam || isElim) {
           if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return null;
-          return { lat: p.lat, lng: p.lng, isSnapshot: false };
+          return { lat: p.lat, lng: p.lng, heading: typeof p.heading === "number" ? p.heading : 0, isSnapshot: false };
         }
-        // Active match, opponent (both SEEK->RUN and RUN->SEEK): hidden unless ping snapshot active
-        if (pingActive && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
-          return { lat: p.pingLat, lng: p.pingLng, isSnapshot: true };
+        // Asymmetric rule:
+        // 1) RUN sees SEEK live position + view cone (unless SEEK stealth active)
+        if (state.myRole === "RUN" && p.role === "SEEK") {
+          if (p.stealthUntil && nowTs < p.stealthUntil) return null;
+          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return null;
+          return { lat: p.lat, lng: p.lng, heading: typeof p.heading === "number" ? p.heading : 0, isSnapshot: false };
+        }
+        // 2) SEEK sees RUN ONLY during ping/radar as a frozen snapshot (position + heading)
+        if (state.myRole === "SEEK" && p.role === "RUN") {
+          if (pingActive && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
+            return { lat: p.pingLat, lng: p.pingLng, heading: typeof p.pingHeading === "number" ? p.pingHeading : 0, isSnapshot: true };
+          }
+          return null;
         }
         return null;
+      }
+
+      function renderItemMarkers() {
+        if (!map) return;
+        const keep = new Set();
+        if (state.running && !state.ended) {
+          state.items.forEach((it) => {
+            keep.add(it.id);
+            const icon = L.divIcon({
+              className: "",
+              html: `<div class="scram-item-marker" title="${it.label}">${it.icon}</div>`,
+              iconSize: [0, 0]
+            });
+            if (itemMarkerMap.has(it.id)) {
+              const mk = itemMarkerMap.get(it.id); mk.setLatLng([it.lat, it.lng]); mk.setIcon(icon);
+            } else {
+              itemMarkerMap.set(it.id, L.marker([it.lat, it.lng], { icon }).addTo(map));
+            }
+          });
+        }
+        for (const [id, mk] of itemMarkerMap.entries()) {
+          if (!keep.has(id)) { map.removeLayer(mk); itemMarkerMap.delete(id); }
+        }
+        // Fake pings
+        const nowTs = Date.now();
+        state.fakePings = state.fakePings.filter((fp) => nowTs < fp.expiresAt);
+        const keepFp = new Set();
+        state.fakePings.forEach((fp) => {
+          if (fp.forTeam !== state.myRole) return;
+          keepFp.add(fp.id);
+          const icon = L.divIcon({ className: "", html: `<div class="scram-fake-ping"></div>`, iconSize: [0, 0] });
+          if (fakePingMarkerMap.has(fp.id)) fakePingMarkerMap.get(fp.id).setLatLng([fp.lat, fp.lng]);
+          else fakePingMarkerMap.set(fp.id, L.marker([fp.lat, fp.lng], { icon }).addTo(map));
+        });
+        for (const [id, mk] of fakePingMarkerMap.entries()) {
+          if (!keepFp.has(id)) { map.removeLayer(mk); fakePingMarkerMap.delete(id); }
+        }
       }
 
       function renderPlayerMarkersOnMap() {
@@ -1718,10 +2084,17 @@ body.is-playing .ph-avatar-btn {
           else if (isMe) dotClass = "me";
           else if (p.role === "SEEK") dotClass = "seek";
 
-          const lbl = vis.isSnapshot ? `${p.name} (포착)` : p.name;
+          const nowTs = Date.now();
+          const jammed = (state.myRole === "SEEK" && nowTs < state.jammingForSeekUntil) || (state.myRole === "RUN" && nowTs < state.jammingForRunUntil);
+          const coneCol = p.role === "SEEK" ? "rgba(255,42,75,0.42)" : (isMe ? "rgba(56,189,248,0.45)" : "rgba(255,159,26,0.38)");
+          const showCone = !jammed && p.status !== "CAUGHT" && p.status !== "OUT";
+          const coneHtml = showCone
+            ? `<div class="scram-cone-wrap" style="--cone-deg:${Math.round(vis.heading || 0)}deg;"><svg viewBox="0 0 84 84" width="84" height="84"><path d="M42,42 L18,6 A42,42 0 0,1 66,6 Z" fill="${coneCol}"/></svg></div>`
+            : "";
+          const lbl = vis.isSnapshot ? `${p.name} (포착)` : (p.status === "OUT" ? `${p.name} (이탈)` : p.name);
           const icon = L.divIcon({
             className: "",
-            html: `<div class="scram-marker"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${lbl}</div></div>`,
+            html: `<div class="scram-marker">${coneHtml}<div class="scram-upright"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${lbl}</div></div></div>`,
             iconSize: [0, 0]
           });
 
@@ -1746,19 +2119,38 @@ body.is-playing .ph-avatar-btn {
       function checkRealOutOfBounds() {
         const me = getMe();
         const overlay = document.getElementById("oobOverlay");
-        if (!me || !me.hasGps || !state.zoneAnchor || !state.running) {
-          overlay.classList.remove("show");
+        const cdEl = document.getElementById("oobCountdown");
+        if (!me || !me.hasGps || !state.zoneAnchor || !state.running || state.ended || me.status === "OUT" || me.status === "CAUGHT") {
+          state.oobSinceTs = null;
+          state.oobRemainSec = 20;
+          if (overlay) overlay.classList.remove("show");
           return;
         }
         const dist = haversineMeters(me.lat, me.lng, state.zoneAnchor.lat, state.zoneAnchor.lng);
         if (dist > state.zoneRadiusM) {
-          overlay.classList.add("show");
-          if (Date.now() - state.lastOobSound > 2400) {
+          const nowTs = Date.now();
+          if (!state.oobSinceTs) state.oobSinceTs = nowTs;
+          const elapsedSec = Math.floor((nowTs - state.oobSinceTs) / 1000);
+          const remain = Math.max(0, 20 - elapsedSec);
+          state.oobRemainSec = remain;
+          if (cdEl) cdEl.textContent = `${remain}초 후 자동 탈락`;
+          if (overlay) overlay.classList.add("show");
+          if (nowTs - state.lastOobSound > 2400) {
             sound.playOob();
-            state.lastOobSound = Date.now();
+            state.lastOobSound = nowTs;
+          }
+          if (remain <= 0) {
+            me.status = "OUT";
+            if (overlay) overlay.classList.remove("show");
+            showCatchAlertBanner(`⚠️ ${me.name}님이 구역 밖 이탈(20초 초과)로 자동 탈락했습니다!`);
+            sendBroadcastRetry("oob_out", { id: state.myId, name: me.name });
+            renderRoster(); renderPlayerMarkersOnMap(); updateHud(); updateProximityCatchUI();
+            if (state.isHost) { broadcastStateSync(); checkWinConditions(); }
           }
         } else {
-          overlay.classList.remove("show");
+          state.oobSinceTs = null;
+          state.oobRemainSec = 20;
+          if (overlay) overlay.classList.remove("show");
         }
       }
 
@@ -1873,6 +2265,7 @@ body.is-playing .ph-avatar-btn {
           paused: state.paused,
           running: state.running,
           ended: state.ended,
+          winner: state.lastWinner || "",
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
           initialRadiusM: state.initialRadiusM,
@@ -1880,7 +2273,11 @@ body.is-playing .ph-avatar-btn {
           catchRadiusM: state.catchRadiusM,
           shrinkEnabled: state.shrinkEnabled,
           players: state.players,
-          pendingRequests: state.pendingRequests
+          pendingRequests: state.pendingRequests,
+          items: state.items,
+          fakePings: state.fakePings,
+          jammingForSeekUntil: state.jammingForSeekUntil,
+          jammingForRunUntil: state.jammingForRunUntil
         });
       }
 
@@ -1992,6 +2389,7 @@ body.is-playing .ph-avatar-btn {
           if (payload.zoneAnchor) state.zoneAnchor = payload.zoneAnchor;
           if (typeof payload.zoneRadiusM === "number") state.zoneRadiusM = payload.zoneRadiusM;
           if (typeof payload.catchRadiusM === "number") { state.catchRadiusM = payload.catchRadiusM; syncCatchRadiusUI(); }
+          if (Array.isArray(payload.items)) { state.items = payload.items; renderItemMarkers(); }
           if (Array.isArray(payload.players)) state.players = payload.players;
           state.myRole = (payload.roles && payload.roles[state.myId]) || "RUN";
           state.roleAssigned = true;
@@ -2055,10 +2453,50 @@ body.is-playing .ph-avatar-btn {
           if (!target) return;
           target.lat = payload.lat;
           target.lng = payload.lng;
+          if (typeof payload.heading === "number") target.heading = payload.heading;
           target.hasGps = true;
           renderPlayerMarkersOnMap();
           updateProximityCatchUI();
           renderRoster();
+        });
+
+        ch.on("broadcast", { event: "oob_out" }, ({ payload }) => {
+          if (!payload || !payload.id) return;
+          const target = state.players.find((p) => p.id === payload.id);
+          if (!target || target.status === "OUT" || target.status === "CAUGHT") return;
+          target.status = "OUT";
+          showCatchAlertBanner(`⚠️ ${target.name}님이 구역 이탈로 탈락했습니다!`);
+          renderRoster(); renderPlayerMarkersOnMap(); updateHud(); updateProximityCatchUI();
+          if (state.isHost) { broadcastStateSync(); checkWinConditions(); }
+        });
+
+        ch.on("broadcast", { event: "item_spawn" }, ({ payload }) => {
+          if (!payload || !payload.item) return;
+          if (!state.items.some((x) => x.id === payload.item.id)) {
+            state.items.push(payload.item); renderItemMarkers();
+          }
+        });
+
+        ch.on("broadcast", { event: "item_pickup" }, ({ payload }) => {
+          if (!payload || !payload.itemId || payload.senderId === state.myId) return;
+          const idx = state.items.findIndex((x) => x.id === payload.itemId);
+          if (idx >= 0) state.items.splice(idx, 1);
+          applyItemEffect({ id: payload.itemId, type: payload.type, lat: payload.lat, lng: payload.lng, pickerId: payload.pickerId }, payload.pickerRole, false);
+          renderItemMarkers();
+          if (state.isHost) {
+            setTimeout(() => {
+              if (!state.running || state.ended) return;
+              const resp = spawnItemInZone();
+              if (resp) { state.items.push(resp); sendBroadcast("item_spawn", { item: resp }); renderItemMarkers(); }
+            }, 45000);
+          }
+        });
+
+        ch.on("broadcast", { event: "shield_used" }, ({ payload }) => {
+          if (!payload || !payload.id) return;
+          const pl = state.players.find((x) => x.id === payload.id);
+          if (pl) pl.hasShield = false;
+          showToast(`🛡️ ${payload.name || "도망자"}님이 방어막으로 검거를 막았습니다!`);
         });
 
         ch.on("broadcast", { event: "status_update" }, ({ payload }) => {
@@ -2128,6 +2566,8 @@ body.is-playing .ph-avatar-btn {
         if (typeof p.paused === "boolean") state.paused = p.paused;
         if (typeof p.running === "boolean") state.running = p.running;
         if (typeof p.ended === "boolean") state.ended = p.ended;
+        if (p.winner) state.lastWinner = p.winner;
+        if (p.ended && p.winner && !document.getElementById("winnerOverlay").classList.contains("show")) { finishMatch(p.winner, true); }
         if (p.matchStartAt) state.matchStartAt = p.matchStartAt;
         if (p.roundEndAt) state.roundEndAt = p.roundEndAt;
         if (p.zoneAnchor) state.zoneAnchor = p.zoneAnchor;
@@ -2144,6 +2584,10 @@ body.is-playing .ph-avatar-btn {
         }
         if (typeof p.shrinkEnabled === "boolean") state.shrinkEnabled = p.shrinkEnabled;
         if (Array.isArray(p.pendingRequests)) state.pendingRequests = p.pendingRequests;
+        if (Array.isArray(p.items)) { state.items = p.items; renderItemMarkers(); }
+        if (Array.isArray(p.fakePings)) { state.fakePings = p.fakePings; renderItemMarkers(); }
+        if (typeof p.jammingForSeekUntil === "number") state.jammingForSeekUntil = p.jammingForSeekUntil;
+        if (typeof p.jammingForRunUntil === "number") state.jammingForRunUntil = p.jammingForRunUntil;
         if (Array.isArray(p.players)) {
           const oldMe = state.players.find((x) => x.id === state.myId);
           state.players = p.players;
@@ -2409,6 +2853,10 @@ body.is-playing .ph-avatar-btn {
         state.pingRevealTimer = 0;
         state.ended = false;
         state.paused = false;
+        state.oobSinceTs = null;
+        state.oobRemainSec = 20;
+        state.fakePings = [];
+        spawnInitialItems();
 
         updateHeaderRole(); syncLobbySummary(); renderRoster(); renderPlayerMarkersOnMap();
 
@@ -2427,6 +2875,7 @@ body.is-playing .ph-avatar-btn {
           initialRadiusM: state.initialRadiusM,
           finalRadiusM: state.finalRadiusM,
           catchRadiusM: state.catchRadiusM,
+          items: state.items,
           players: state.players
         });
 
@@ -2486,16 +2935,8 @@ body.is-playing .ph-avatar-btn {
       function executeLocalPing(manual = false, revealSec = 8) {
         state.pingRemaining = state.pingIntervalSec;
         state.pingRevealTimer = revealSec;
-        // Freeze opponent positions at the exact moment of ping
-        state.players.forEach((p) => {
-          if (p.hasGps && typeof p.lat === "number" && typeof p.lng === "number") {
-            p.pingLat = p.lat;
-            p.pingLng = p.lng;
-          } else {
-            p.pingLat = null;
-            p.pingLng = null;
-          }
-        });
+        // Freeze opponent positions + headings at the exact moment of ping (respects stealth!)
+        snapshotAllPlayersForPing();
         sound.playPing();
         try { if (navigator.vibrate) navigator.vibrate([180, 70, 220]); } catch (e) {}
         renderPlayerMarkersOnMap();
@@ -2541,13 +2982,16 @@ body.is-playing .ph-avatar-btn {
         }
         document.getElementById("winnerOverlay").classList.add("show");
         updateHud();
-        if (!fromRemote && state.isHost) sendBroadcast("match_end", { winner });
+        state.lastWinner = winner;
+        if (!fromRemote && state.isHost) sendBroadcastRetry("match_end", { winner });
       }
 
       function checkWinConditions() {
         if (!state.roleAssigned || state.ended || state.players.length < 2) return;
         const aliveRunners = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
+        const activeSeekers = state.players.filter((p) => p.role === "SEEK" && p.status !== "OUT" && p.status !== "CAUGHT").length;
         if (aliveRunners === 0) finishMatch("SEEK");
+        else if (activeSeekers === 0) finishMatch("RUN");
         else if (state.roundRemaining <= 0) finishMatch("RUN");
       }
 
@@ -2582,7 +3026,12 @@ body.is-playing .ph-avatar-btn {
             document.getElementById("gpsNotice").classList.add("hidden");
             document.getElementById("gpsCoordHint").textContent = `오차 ±${Math.round(accuracy)}m`;
 
-            if (me) { me.lat = latitude; me.lng = longitude; me.hasGps = true; }
+            if (typeof pos.coords.heading === "number" && !Number.isNaN(pos.coords.heading) && !state._hasCompass) {
+              state.myHeading = pos.coords.heading;
+              applyMapRotation();
+            }
+            if (me) { me.lat = latitude; me.lng = longitude; me.hasGps = true; me.heading = state.myHeading; }
+            checkItemAutoPickup();
 
             if (firstLock) {
               if (state.isHost && !state.zoneAnchor) {
@@ -2607,7 +3056,7 @@ body.is-playing .ph-avatar-btn {
             const now = Date.now();
             if (now - lastLocBroadcastTs >= 2500) {
               lastLocBroadcastTs = now;
-              sendBroadcast("loc_update", { id: state.myId, lat: latitude, lng: longitude });
+              sendBroadcast("loc_update", { id: state.myId, lat: latitude, lng: longitude, heading: Math.round(state.myHeading || 0) });
             }
           },
           (err) => {
@@ -2943,7 +3392,7 @@ body.is-playing .ph-avatar-btn {
         state.running = true; switchView("map"); updateHud();
       });
 
-      document.getElementById("btnManualPing").addEventListener("click", () => {
+      document.getElementById("btnManualPing").addEventListener("click", (ev) => { ev.preventDefault(); showToast("자동 핑 전용 모드입니다."); return;
         if (!requireHost("강제 Ping! 발송")) return;
         triggerHostPing(true);
       });
@@ -3117,8 +3566,57 @@ body.is-playing .ph-avatar-btn {
         state.lastRecoverTs = now;
         if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: state.myId }); }
       }
+      function onCompassOrient(e) {
+        let h = null;
+        if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+          h = e.webkitCompassHeading;
+        } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+          h = (360 - e.alpha) % 360;
+        }
+        if (h === null) return;
+        state._hasCompass = true;
+        state.myHeading = (h + 360) % 360;
+        const me = getMe();
+        if (me) me.heading = state.myHeading;
+        applyMapRotation();
+      }
+      function attachCompass() {
+        window.removeEventListener("deviceorientationabsolute", onCompassOrient, true);
+        window.removeEventListener("deviceorientation", onCompassOrient, true);
+        window.addEventListener("deviceorientationabsolute", onCompassOrient, true);
+        window.addEventListener("deviceorientation", onCompassOrient, true);
+      }
+      const _btnHT = document.getElementById("btnHeadingToggle");
+      if (_btnHT) {
+        _btnHT.addEventListener("click", () => {
+          state.headingUp = !state.headingUp;
+          _btnHT.textContent = state.headingUp ? "🧭 헤딩업 ON" : "🧭 북쪽 고정";
+          applyMapRotation();
+        });
+      }
+      const _btnCP = document.getElementById("btnCompassPerm");
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        if (_btnCP) {
+          _btnCP.style.display = "inline-flex";
+          _btnCP.addEventListener("click", async () => {
+            try {
+              const r = await DeviceOrientationEvent.requestPermission();
+              if (r === "granted") { _btnCP.style.display = "none"; attachCompass(); showToast("🧭 나침반/시야각 센서 허용 완료!"); }
+            } catch (_) { showToast("방향 센서 권한 요청 실패"); }
+          });
+        }
+      } else {
+        attachCompass();
+      }
+      setInterval(() => {
+        if (state.running && !state.ended) {
+          updateBuffBar();
+          renderItemMarkers();
+        }
+      }, 1000);
       document.addEventListener("visibilitychange", _onScResume);
       window.addEventListener("pageshow", _onScResume);
+    window.addEventListener("focus", _onScResume);
     })();
   </script>
 

@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>펭귄 썰매 대회 · 모바일 자이로 레이스</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220i"></script>
+  <script src="./avatar.js?v=20261220j"></script>
   <style>
     :root {
       --sky-top: #1d9bf0;
@@ -245,7 +245,24 @@
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  </style>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing header.top-bar,
+body.is-playing .top-bar,
+body.is-playing .back-link,
+body.is-playing #btnExitLobby,
+body.is-playing #btnBackToLobby,
+body.is-playing #btnRestartMatch,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn,
+body.is-playing .arcade-hud-left,
+body.is-playing .bottom-progress-hud,
+body.is-playing #tiltLabel {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -358,8 +375,13 @@
       <h2 style="margin:4px 0 6px;font-size:24px;color:#0284c7;font-weight:900;" id="podiumTitle">완주!</h2>
       <p style="margin:0 0 12px;font-size:12.5px;color:#475569;font-weight:700;" id="podiumSub">설원 레이스 최종 결과</p>
       <div id="podiumList" style="margin:12px 0 16px;"></div>
-      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 경주하기</button>
-      <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
+      <p style="margin:10px 0 8px;font-size:12.5px;font-weight:800;color:#334155;" id="nextGamePrompt">다음 게임 계속할까요?</p>
+      <p style="margin:0 0 8px;font-size:12px;color:#0284c7;display:none;" id="waitHostChoice">⏳ 방장의 선택을 기다리는 중...</p>
+      <button type="button" class="btn-primary" id="btnRestartMatch">🔁 한 판 더 하기</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+        <button type="button" class="btn-secondary" id="btnBackToLobby">🔄 대기실(로비)로</button>
+        <a class="btn-secondary" href="./index.html" style="text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
+      </div>
     </div>
   </div>
 
@@ -381,7 +403,8 @@
     ];
 
     const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
-    const myId = hubPlayerId || ("sled-" + Math.random().toString(36).slice(2, 9));
+    const _slSessId = (() => { try { let v = sessionStorage.getItem("ph_id_sled"); if (!v) { v = "sled-" + Math.random().toString(36).slice(2, 9); sessionStorage.setItem("ph_id_sled", v); } return v; } catch(_) { return "sled-" + Math.random().toString(36).slice(2, 9); } })();
+    const myId = hubPlayerId || _slSessId;
     const savedNick = localStorage.getItem("partyHubNickname") || "";
 
     const state = {
@@ -574,7 +597,7 @@
       if (!silent) toast(`${req.name}님 승인 완료`);
     }
 
-    function disconnectRoom() {
+    function disconnectOnline() {
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
       if (channel && sbClient) try { sbClient.removeChannel(channel); } catch (_) {}
@@ -583,7 +606,7 @@
     }
 
     function connectOnline(code, asHost, nick) {
-      disconnectRoom();
+      disconnectOnline();
       const client = getClient(); if (!client) { setRtBadge("err", "연결 실패"); return; }
       setRtBadge("mid", "연결 중...");
       state.isHost = asHost; state.roomCode = code; state.nickname = nick || (asHost ? "방장" : "참가자"); state.approved = asHost;
@@ -603,7 +626,7 @@
         Object.keys(pres).forEach(pid => { if (pid === myId) return; const e = pres[pid][0] || {}; if (!state.players.some(p => p.id === pid) && !state.pending.some(x => x.id === pid)) { const req = { id: pid, name: e.name || "참가자", photo: e.photo || "" }; if (state.autoApprove) { approveJoiner(req, true); } else { state.pending.push(req); ch = true; } } });
         if (ch) renderLobbyMembers();
       });
-      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players, running: state.running, ended: resultShown, matchId: state.activeMatchId || "" }); });
       channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
         if (!state.isHost || !payload || !payload.id) return;
         if (state.players.some(p => p.id === payload.id)) { send("join_approved", { targetId: payload.id, players: state.players }); return; }
@@ -615,8 +638,20 @@
         document.getElementById("waitApprovalBanner").style.display = "none"; document.getElementById("onlineRoomBox").style.display = "block";
         renderLobbyMembers(); toast("✅ 입장 승인 완료!");
       });
-      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectRoom(); toast("❌ 거절되었습니다."); });
-      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => { if (!payload || (!state.approved && !state.isHost)) return; if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectOnline(); toast("❌ 거절되었습니다."); });
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
+        if (!payload || (!state.approved && !state.isHost)) return;
+        if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); }
+        if (payload.ended && !resultShown) { showResultModal(true); }
+      });
+      channel.on("broadcast", { event: "match_end" }, ({ payload }) => {
+        if (!payload) return;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        if (state.isHost && payload.from && payload.from !== myId) {
+          sendStartBurst("match_end", { players: state.players, matchId: payload.matchId || state.activeMatchId || "", from: myId });
+        }
+        showResultModal(true);
+      });
       channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find(x => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyMembers(); } });
       channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
         if (!state.isHost || !payload || !payload.from) return;
@@ -643,7 +678,10 @@
           if (payload.sentAt && p._lastSentAt && payload.sentAt < p._lastSentAt) return;
           if (payload.sentAt) p._lastSentAt = payload.sentAt;
           p.targetX = typeof payload.x === "number" ? payload.x : p.x;
-          p.targetDist = typeof payload.dist === "number" ? payload.dist : p.dist;
+          if (typeof payload.dist === "number") {
+            p.targetDist = payload.dist;
+            if (payload.dist >= GOAL_DIST || payload.finishTime) p.dist = GOAL_DIST;
+          }
           p.targetAirZ = typeof payload.airZ === "number" ? payload.airZ : (p.airZ || 0);
           if (typeof payload.score === "number") p.score = payload.score;
           if (typeof payload.coins === "number") p.coins = payload.coins;
@@ -675,6 +713,9 @@
     }
 
     function startRaceLocal(payload) {
+      document.body.classList.add("is-playing");
+      resultShown = false;
+      if (finishGraceTimer) { clearTimeout(finishGraceTimer); finishGraceTimer = null; }
       if (state.rafId) cancelAnimationFrame(state.rafId);
       if (state.syncTimer) clearInterval(state.syncTimer);
       state.players = (payload.players || []).map(p => ({ ...p, x: 0, dist: 0, airZ: 0, targetX: 0, targetDist: 0, targetAirZ: 0, _lastSentAt: 0, finishTime: null, score: 0, coins: 0 }));
@@ -686,7 +727,7 @@
       state.running = true; state.finished = false; state.startAt = payload.startAt || Date.now();
       state.x = 0; state.vx = 0; state.dist = 0; state.speed = 46; state.airZ = 0; state.airVz = 0;
       state.coins = 0; state.score = 0; state.stunUntil = 0; state.boostUntil = 0;
-      document.getElementById("resultOverlay").classList.remove("show");
+      const _ro = document.getElementById("resultOverlay"); if (_ro) { _ro.classList.remove("show"); _ro.style.display = ""; }
       document.getElementById("viewSetup").classList.remove("active");
       document.getElementById("viewPlay").classList.add("active");
       state.lastFrame = performance.now();
@@ -1187,30 +1228,133 @@
         return true;
       });
 
+      drawSledCanvasHud(ctx, w, h);
       ctx.restore();
     }
 
+    function drawSledRoundPill(ctx, x, y, w, h, r, bg, stroke) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+      if (bg) { ctx.fillStyle = bg; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
+
+    function drawSledCanvasHud(ctx, w, h) {
+      const sorted = [...state.players].sort((a, b) => (b.dist || 0) - (a.dist || 0));
+      const rank = Math.max(1, sorted.findIndex((p) => p.id === myId) + 1);
+      const scoreVal = state.score || 0;
+      const coinVal = state.coins || 0;
+      const distVal = Math.round(state.dist || 0);
+      const pct = Math.max(0, Math.min(1, (state.dist || 0) / GOAL_DIST));
+      const relTilt = Math.round((state.rawGamma || 0) - (state.zeroGamma || 0));
+      const tiltTxt = `${relTilt > 0 ? "+" : ""}${relTilt}°`;
+
+      ctx.save();
+      ctx.font = "900 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      // Top-left arcade pills
+      const pills = [
+        { txt: `👑 ${scoreVal}`, bg: "rgba(15,23,42,0.72)", col: "#fde047", border: "rgba(250,204,21,0.5)" },
+        { txt: `P ${coinVal}`, bg: "rgba(15,23,42,0.72)", col: "#bae6fd", border: "rgba(56,189,248,0.5)" },
+        { txt: `🏁 ${rank}위 · ${distVal}m`, bg: "rgba(15,23,42,0.72)", col: "#f8fafc", border: "rgba(255,255,255,0.35)" }
+      ];
+      let py = 12;
+      pills.forEach((pl) => {
+        const pw = Math.max(70, ctx.measureText(pl.txt).width + 20);
+        drawSledRoundPill(ctx, 12, py, pw, 26, 13, pl.bg, pl.border);
+        ctx.fillStyle = pl.col;
+        ctx.fillText(pl.txt, 22, py + 13.5);
+        py += 31;
+      });
+
+      // Top-right tilt pill (placed below/beside calibrate button area)
+      const tw = Math.max(48, ctx.measureText(tiltTxt).width + 18);
+      drawSledRoundPill(ctx, w - tw - 12, 48, tw, 24, 12, "rgba(15,23,42,0.72)", "rgba(125,211,252,0.45)");
+      ctx.fillStyle = "#e0f2fe"; ctx.textAlign = "center";
+      ctx.fillText(tiltTxt, w - tw / 2 - 12, 60.5);
+
+      // Bottom progress gauge bar
+      const gw = Math.min(280, w - 48);
+      const gx = w / 2 - gw / 2;
+      const gy = h - 30;
+      drawSledRoundPill(ctx, gx, gy, gw, 18, 9, "rgba(15,23,42,0.65)", "rgba(255,255,255,0.5)");
+      const fw = Math.max(18, gw * pct);
+      drawSledRoundPill(ctx, gx, gy, fw, 18, 9, "#0ea5e9", null);
+      ctx.fillStyle = "#ffffff"; ctx.font = "900 11px sans-serif";
+      ctx.fillText(`${Math.round(pct * 100)}%`, w / 2, gy + 9.5);
+      ctx.font = "15px sans-serif";
+      ctx.fillText("🛷", gx + Math.max(10, Math.min(gw - 10, gw * pct)), gy - 10);
+
+      ctx.restore();
+    }
+
+    let finishGraceTimer = null;
+    let resultShown = false;
+
+    function showResultModal(fromRemote = false) {
+      if (resultShown) return;
+      resultShown = true;
+      if (!fromRemote && channel && (state.isHost || state.approved)) {
+        sendStartBurst("match_end", { players: state.players, matchId: state.activeMatchId || "", from: myId });
+      }
+      if (finishGraceTimer) { clearTimeout(finishGraceTimer); finishGraceTimer = null; }
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+      if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+      state.running = false;
+      document.body.classList.remove("is-playing");
+      const sorted = [...state.players].sort((a, b) => {
+        const af = a.finishTime ? 0 : 1;
+        const bf = b.finishTime ? 0 : 1;
+        if (af !== bf) return af - bf;
+        if (af === 0) return (a.finishTime - b.finishTime) || ((b.score || 0) - (a.score || 0));
+        return (b.dist || 0) - (a.dist || 0);
+      });
+      const listEl = document.getElementById("podiumList");
+      if (listEl) {
+        listEl.innerHTML = sorted.map((p, i) => {
+          const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "위";
+          const rec = p.finishTime ? `${(p.finishTime / 1000).toFixed(2)}초` : `${Math.round(p.dist || 0)}m`;
+          return `<div class="rank-row${i === 0 ? " first" : ""}">
+            <span style="display:inline-flex;align-items:center;gap:6px;">${medal} ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:24px;height:24px;" alt=""/>` : "🐧"} ${p.name}</span>
+            <span>${rec} · ${p.score || 0}점</span>
+          </div>`;
+        }).join("");
+      }
+      const titleEl = document.getElementById("podiumTitle");
+      if (titleEl && sorted[0]) titleEl.textContent = `${sorted[0].name} 1등 우승!`;
+      const btnRe = document.getElementById("btnRestartMatch");
+      const btnLo = document.getElementById("btnBackToLobby");
+      const waitEl = document.getElementById("waitHostChoice");
+      if (btnRe) btnRe.style.display = state.isHost ? "block" : "none";
+      if (btnLo) btnLo.style.display = state.isHost ? "inline-flex" : "none";
+      if (waitEl) waitEl.style.display = state.isHost ? "none" : "block";
+      const ov = document.getElementById("resultOverlay");
+      if (ov) { ov.classList.add("show"); ov.style.display = "flex"; ov.style.zIndex = "950"; }
+    }
+
     function checkAllFinished() {
-      if (state.players.length > 0 && state.players.every(p => p.dist >= GOAL_DIST)) {
-        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
-        if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
-        const sorted = [...state.players].sort((a, b) => (a.finishTime || 9e9) - (b.finishTime || 9e9) || (b.score || 0) - (a.score || 0));
-        document.getElementById("podiumList").innerHTML = sorted.map((p, i) => `
-          <div class="rank-row${i === 0 ? " first" : ""}">
-            <span style="display:inline-flex;align-items:center;gap:6px;">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1) + "위"} ${p.photo ? `<img class="ph-avatar-circle" src="${p.photo}" style="width:24px;height:24px;" alt=""/>` : "🐧"} ${p.name}</span>
-            <span>${p.finishTime ? (p.finishTime / 1000).toFixed(2) + "초" : "완주"} · ${p.score || 0}점</span>
-          </div>`).join("");
-        document.getElementById("podiumTitle").textContent = `${sorted[0].name} 1등 우승!`;
-        document.getElementById("btnRestartMatch").style.display = state.isHost ? "block" : "none";
-        document.getElementById("resultOverlay").classList.add("show");
+      if (resultShown || state.players.length === 0) return;
+      const allDone = state.players.every(p => p.dist >= GOAL_DIST || Boolean(p.finishTime));
+      if (allDone) {
+        showResultModal();
+        return;
+      }
+      const anyDone = state.players.some(p => p.dist >= GOAL_DIST || Boolean(p.finishTime));
+      if (anyDone && !finishGraceTimer) {
+        toast("🏁 1등 완주! 10초 뒤 최종 순위를 발표합니다.");
+        finishGraceTimer = setTimeout(() => { showResultModal(); }, 10000);
       }
     }
 
     function returnToLobbyLocal() {
+      document.body.classList.remove("is-playing");
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
       state.running = false;
-      document.getElementById("resultOverlay").classList.remove("show");
+      const _ro = document.getElementById("resultOverlay"); if (_ro) { _ro.classList.remove("show"); _ro.style.display = ""; }
       document.getElementById("viewPlay").classList.remove("active");
       document.getElementById("viewSetup").classList.add("active");
       renderLobbyMembers();
@@ -1251,7 +1395,8 @@
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
 
     function _onSlResume() {
-      if (document.hidden || !channel) return;
+      if (document.hidden) return;
+      if (!channel || channel.state === "closed" || channel.state === "errored") { if (state.roomCode) { try { connectOnline(state.roomCode, state.isHost); } catch (_) {} } return; }
       const now = Date.now();
       if (now - state.lastRecoverTs < 2000) return;
       state.lastRecoverTs = now;
@@ -1259,6 +1404,7 @@
     }
     document.addEventListener("visibilitychange", _onSlResume);
     window.addEventListener("pageshow", _onSlResume);
+    window.addEventListener("focus", _onSlResume);
   })();
   </script>
 </body>
