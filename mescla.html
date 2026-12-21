@@ -408,8 +408,21 @@
       transition: all 0.2s ease; max-width: calc(100% - 28px); text-align: center;
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  </style>
-  <script src="./avatar.js?v=20261220i"></script>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing header.topbar,
+body.is-playing .topbar,
+body.is-playing .pill-link,
+body.is-playing #btnManualOpen,
+body.is-playing #btnBackSetup,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
+  <script src="./avatar.js?v=20261220j"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -548,6 +561,7 @@
         <button class="btn-primary" id="btnReplay" style="padding:12px;font-size:14px;">다시 하기</button>
         <button class="btn-secondary" id="btnBackSetup">로비로</button>
       </div>
+      <a class="btn-secondary" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
 
@@ -640,7 +654,13 @@
     }
     const sfx = new SFX();
 
-    const myId = "m-" + Math.random().toString(36).slice(2, 9);
+    const myId = (() => {
+      try {
+        let sid = sessionStorage.getItem("ph_id_mescla");
+        if (!sid) { sid = localStorage.getItem("partyHubPlayerId") || ("m-" + Math.random().toString(36).slice(2, 9)); sessionStorage.setItem("ph_id_mescla", sid); }
+        return sid;
+      } catch (_) { return "m-" + Math.random().toString(36).slice(2, 9); }
+    })();
     const state = {
       isHost: true,
       approved: false,
@@ -1040,6 +1060,7 @@
         renderComboSelector();
         renderLobbyMembers();
         if (state.running) renderScoreboard();
+        if (payload.phase === "end" && state.phase !== "end") finishGame(true);
       });
 
       channel.on("broadcast", { event: "color_select" }, ({ payload }) => {
@@ -1139,7 +1160,7 @@
             if (p && typeof sc.score === "number") p.score = sc.score;
           });
         }
-        if (state.running) finishGame();
+        if (state.phase !== "end") finishGame(true);
       });
 
       channel.subscribe((status) => {
@@ -1453,6 +1474,7 @@
     }
 
     function showCountdownStep(step) {
+  document.body.classList.add("is-playing");
       const ov = document.getElementById("countdownOverlay");
       const numEl = document.getElementById("cdNum");
       const ringEl = document.getElementById("cdRing");
@@ -1622,6 +1644,7 @@
     }
 
     function startMatchLocal(isHostStart) {
+  document.body.classList.add("is-playing");
       if (isHostStart) {
         // Ensure Host is always in state.players
         if (!state.players.some((p) => p.id === myId)) {
@@ -1685,15 +1708,19 @@
       });
 
       if (left <= 0) {
-        if (state.isHost) send("game_end", { scores: state.players.map((p) => ({ id: p.id, score: p.score })) });
-        finishGame();
+        finishGame(false);
       }
     }
 
-    function finishGame() {
+    function finishGame(fromRemote = false) {
+      if (state.phase === "end") return;
       clearCountdownTimers();
       hideCountdownOverlay();
       state.phase = "end";
+      if (!fromRemote && state.isHost) {
+        sendStartBurst("game_end", { scores: state.players.map((p) => ({ id: p.id, score: p.score })) });
+      }
+  document.body.classList.remove("is-playing");
       state.running = false;
       if (state.loopId) { clearInterval(state.loopId); state.loopId = null; }
       cancelHold(0); cancelHold(1);
@@ -1779,6 +1806,7 @@
       }
     });
     document.getElementById("btnBackSetup").addEventListener("click", () => {
+  document.body.classList.remove("is-playing");
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
       document.getElementById("viewSetup").classList.add("active");
@@ -1823,6 +1851,7 @@
     }
     document.addEventListener("visibilitychange", onAppResume);
     window.addEventListener("pageshow", onAppResume);
+    window.addEventListener("focus", onAppResume);
 
     // Initial render
     renderComboSelector();

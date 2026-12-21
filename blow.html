@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>마이크 대결 — 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./avatar.js?v=20261220i"></script>
+  <script src="./avatar.js?v=20261220j"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -248,7 +248,21 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .hidden { display: none !important; }
-  </style>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing .topbar,
+body.is-playing .back-link,
+body.is-playing #btnAvatar,
+body.is-playing #btnLeave,
+body.is-playing #btnBackLobby,
+body.is-playing #btnRestart,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
 </head>
 <body>
   <div class="shell">
@@ -374,6 +388,7 @@
         <button class="btn btn-primary" id="btnRestart">🔄 다시 하기</button>
         <button class="btn btn-ghost" id="btnCloseWinner">대기실</button>
       </div>
+      <a class="btn btn-ghost" href="./index.html" style="margin-top:8px;width:100%;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
 
@@ -396,6 +411,7 @@
       return;
     }
 
+    let lastWinnerId = "";
     const playerId = localStorage.getItem(KEY_PID) || ("u-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7));
     localStorage.setItem(KEY_PID, playerId);
 
@@ -442,7 +458,7 @@
     let isHost = false;
     let autoApprove = true;
     let mode = "balloon"; // "balloon" | "scream"
-    let phase = "entry";  // "entry" | "lobby" | "countdown" | "playing" | "result"
+    let phase = "entry"; document.body.classList.remove("is-playing");  // "entry" | "lobby" | "countdown" | "playing" | "result"
     let roundEndAt = 0;
     let roundStartAt = 0;
     let clockOffsetMs = 0;
@@ -639,7 +655,7 @@
 
     function broadcastState() {
       if (!isHost) return;
-      sendEvent("room_state", { mode, autoApprove, phase, roundEndAt, popWinnerId, players, pending });
+      sendEvent("room_state", { mode, autoApprove, phase, roundEndAt, popWinnerId, winnerId: lastWinnerId, players, pending });
     }
 
     function avatarHtml(p, sizeClass = "av") {
@@ -834,7 +850,7 @@
         if (!payload || payload.targetId !== playerId) return;
         if (payload.ok) {
           showToast("✅ 방에 입장했습니다!");
-          phase = "lobby";
+          phase = "lobby"; document.body.classList.remove("is-playing");
           switchView("lobby");
           renderLobby();
         } else {
@@ -856,11 +872,17 @@
         players = payload.players || players;
         pending = payload.pending || {};
         roundEndAt = payload.roundEndAt || 0;
+        if (payload.winnerId) lastWinnerId = payload.winnerId;
         if (phase === "lobby" && payload.phase === "lobby") {
           renderLobby();
         } else if (payload.phase === "playing" && phase === "playing") {
           renderGameStage();
+        } else if (payload.phase === "result" && phase !== "result") {
+          showResult(payload.winnerId || popWinnerId);
         }
+      });
+      roomCh.on("broadcast", { event: "state_request" }, () => {
+        if (isHost) broadcastState();
       });
 
       roomCh.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
@@ -914,7 +936,7 @@
       roomCh.on("broadcast", { event: "back_lobby" }, () => {
         clearInterval(timerInterval);
         $("winnerModal").classList.remove("show");
-        phase = "lobby";
+        phase = "lobby"; document.body.classList.remove("is-playing");
         switchView("lobby");
         renderLobby();
       });
@@ -939,7 +961,7 @@
 
     function runCountdownAndStart() {
       $("winnerModal").classList.remove("show");
-      phase = "countdown";
+      phase = "countdown"; document.body.classList.add("is-playing");
       switchView("game");
       renderGameStage();
       const ov = $("countdownOverlay");
@@ -958,7 +980,7 @@
           playBeep(880, 0.2);
           setTimeout(() => {
             ov.classList.remove("show");
-            phase = "playing";
+            phase = "playing"; document.body.classList.add("is-playing");
             if (!micReady) setMicStatusUI("err", "마이크가 꺼져 있습니다.");
             startAudioLoop();
             startRoundTimer();
@@ -1009,13 +1031,16 @@
         }
         winnerId = list[0].id;
       }
+      lastWinnerId = winnerId;
       sendEvent("round_end", { winnerId });
+      setTimeout(() => { if (roomCh) sendEvent("round_end", { winnerId }); }, 350);
+      setTimeout(() => { if (roomCh) sendEvent("round_end", { winnerId }); }, 900);
       showResult(winnerId);
     }
 
     function showResult(winnerId) {
       clearInterval(timerInterval);
-      phase = "result";
+      phase = "result"; document.body.classList.remove("is-playing");
       const list = Object.values(players);
       if (mode === "balloon") {
         list.sort((a, b) => (a.poppedAt || 9e15) - (b.poppedAt || 9e15) || (b.progress || 0) - (a.progress || 0));
@@ -1046,7 +1071,7 @@
       sendEvent("leave", { id: playerId });
       if (roomCh) { sb.removeChannel(roomCh); roomCh = null; }
       clearInterval(timerInterval);
-      roomCode = ""; isHost = false; players = {}; pending = {}; phase = "entry";
+      roomCode = ""; isHost = false; players = {}; pending = {}; phase = "entry"; document.body.classList.remove("is-playing");
       switchView("entry");
     }
 
@@ -1063,7 +1088,7 @@
       players = {}; pending = {};
       addPlayer(playerId, nick, (window.PartyHubAvatar && window.PartyHubAvatar.get()) || "");
       const code = String(Math.floor(1000 + Math.random() * 9000));
-      phase = "lobby";
+      phase = "lobby"; document.body.classList.remove("is-playing");
       subscribeRoom(code);
       switchView("lobby");
       renderLobby();
@@ -1131,7 +1156,7 @@
         sendEvent("back_lobby", {});
       }
       clearInterval(timerInterval);
-      phase = "lobby";
+      phase = "lobby"; document.body.classList.remove("is-playing");
       switchView("lobby");
       renderLobby();
     };
@@ -1145,7 +1170,7 @@
     $("btnCloseWinner").onclick = () => {
       $("winnerModal").classList.remove("show");
       if (isHost) sendEvent("back_lobby", {});
-      phase = "lobby";
+      phase = "lobby"; document.body.classList.remove("is-playing");
       switchView("lobby");
       renderLobby();
     };
@@ -1159,6 +1184,7 @@
     }
     document.addEventListener("visibilitychange", _onBlResume);
     window.addEventListener("pageshow", _onBlResume);
+    window.addEventListener("focus", _onBlResume);
   })();
   </script>
 

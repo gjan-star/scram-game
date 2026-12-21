@@ -389,8 +389,22 @@
       0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
       100% { opacity: 0; transform: translate(-50%, -140%) scale(1.25); }
     }
-  </style>
-  <script src="./avatar.js?v=20261220i"></script>
+  
+/* === PLAYING UI LOCK === */
+body.is-playing header.top-bar,
+body.is-playing .top-bar,
+body.is-playing .back-link,
+body.is-playing #btnExitLobby,
+body.is-playing #btnBackToLobby,
+body.is-playing #btnRestartMatch,
+body.is-playing .bottom-nav,
+body.is-playing footer,
+body.is-playing .ph-avatar-btn {
+  display: none !important;
+}
+/* === END PLAYING UI LOCK === */
+</style>
+  <script src="./avatar.js?v=20261220j"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -547,6 +561,7 @@
       </div>
       <button type="button" class="btn-primary" id="btnRestartMatch">🔁 다시 시작하기</button>
       <button type="button" class="btn-secondary" id="btnBackToLobby" style="margin-top:8px;">로비로 돌아가기</button>
+      <a class="btn-secondary" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
 
@@ -617,7 +632,8 @@
     const sfx = new SFX();
 
     const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
-    const myId = hubPlayerId || ("mem-" + Math.random().toString(36).slice(2, 9));
+    const _mmSessId = (() => { try { let v = sessionStorage.getItem("ph_id_memory"); if (!v) { v = "mem-" + Math.random().toString(36).slice(2, 9); sessionStorage.setItem("ph_id_memory", v); } return v; } catch(_) { return "mem-" + Math.random().toString(36).slice(2, 9); } })();
+    const myId = hubPlayerId || _mmSessId;
     const savedNick = localStorage.getItem("partyHubNickname") || "";
 
     const state = {
@@ -840,7 +856,7 @@
       toast(`${req.name}님의 입장을 거절했습니다.`);
     }
 
-    function disconnectRoom() {
+    function disconnectOnline() {
       clearTimers();
       if (channel && sbClient) {
         try { sbClient.removeChannel(channel); } catch (_) {}
@@ -855,7 +871,7 @@
     }
 
     function connectOnline(code, asHost, nick) {
-      disconnectRoom();
+      disconnectOnline();
       const client = getClient();
       if (!client) {
         setRtBadge("err", "연결 실패");
@@ -951,7 +967,7 @@
       channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => {
         if (!payload || payload.targetId !== myId) return;
         document.getElementById("waitApprovalBanner").style.display = "none";
-        disconnectRoom();
+        disconnectOnline();
         sfx.elim();
         toast("❌ 방장이 입장을 거절했습니다.");
       });
@@ -966,6 +982,9 @@
           state.players = payload.players;
           renderTileSelector();
           renderLobbyMembers();
+        }
+        if (payload.ended && payload.winnerId) {
+          showWinnerOverlay(payload.winnerId, payload.turns || state.turnNumber, payload.maxLen || state.maxSeqLen);
         }
       });
 
@@ -1193,6 +1212,8 @@
           maxLen: state.maxSeqLen
         };
         send("game_win", winPayload);
+        setTimeout(() => send("game_win", winPayload), 350);
+        setTimeout(() => send("game_win", winPayload), 900);
         showWinnerOverlay(winPayload.winnerId, winPayload.turns, winPayload.maxLen);
         return;
       }
@@ -1325,6 +1346,7 @@
       state.stepMs = payload.stepMs || calcStepMs(state.turnNumber);
       state.stepIndex = 0;
       state.phase = "call";
+      document.body.classList.add("is-playing");
       state.running = true;
       state.seenTapIds.clear();
 
@@ -1363,7 +1385,7 @@
       state.timers.push(setTimeout(() => {
         if (!state.running) return;
         document.getElementById("callBanner").classList.remove("show");
-        state.phase = "watch";
+        state.phase = "watch"; document.body.classList.add("is-playing");
         renderMySingleTile();
         updatePlayHud();
 
@@ -1410,7 +1432,7 @@
         if (!state.running) return;
         document.getElementById("callBanner").classList.remove("show");
         if (state.phase !== "watch") {
-          state.phase = "watch";
+          state.phase = "watch"; document.body.classList.add("is-playing");
           renderMySingleTile();
           updatePlayHud();
         }
@@ -1443,7 +1465,7 @@
         if (!state.running) return;
         const total = (payload && payload.totalSteps) || state.sequence.length;
         const active = getActivePlayer();
-        state.phase = "play";
+        state.phase = "play"; document.body.classList.add("is-playing");
         state.stepIndex = 0;
         renderMySingleTile();
         updatePlayHud();
@@ -1505,7 +1527,7 @@
         updatePlayHud();
 
         if (state.stepIndex >= state.sequence.length) {
-          state.phase = "watch";
+          state.phase = "watch"; document.body.classList.add("is-playing");
           sfx.ok();
           document.getElementById("statusMessage").textContent = `🎉 ${active ? active.name : ""} 성공! 다음 차례...`;
           toast(`🎉 ${active ? active.name : ""} 성공!`);
@@ -1519,7 +1541,7 @@
       } else {
         const target = getPlayer(payload.eliminatedId) || active;
         if (target) target.eliminated = true;
-        state.phase = "fail";
+        state.phase = "fail"; document.body.classList.remove("is-playing");
         sfx.elim();
         if (navigator.vibrate) navigator.vibrate([130, 60, 130]);
         if (payload.phoneId === myId) {
@@ -1544,7 +1566,7 @@
     function showWinnerOverlay(winnerId, turns, maxLen) {
       clearTimers();
       state.running = false;
-      state.phase = "win";
+      state.phase = "win"; document.body.classList.remove("is-playing");
       document.getElementById("callBanner").classList.remove("show");
       sfx.win();
 
@@ -1561,9 +1583,10 @@
     }
 
     function returnToLobbyLocal() {
+      document.body.classList.remove("is-playing");
       clearTimers();
       state.running = false;
-      state.phase = "lobby";
+      state.phase = "lobby"; document.body.classList.remove("is-playing");
       document.getElementById("callBanner").classList.remove("show");
       document.getElementById("resultOverlay").classList.remove("show");
       document.getElementById("viewPlay").classList.remove("active");
@@ -1712,7 +1735,8 @@
 
     // Mobile wake / tab return auto-resync (2s cooldown)
     function _onMemResume() {
-      if (document.hidden || !channel) return;
+      if (document.hidden) return;
+      if (!channel || channel.state === "closed" || channel.state === "errored") { if (state.roomCode) { try { connectOnline(state.roomCode, state.isHost); } catch (_) {} } return; }
       const now = Date.now();
       if (now - state.lastRecoverTs < 2000) return;
       state.lastRecoverTs = now;
@@ -1720,6 +1744,7 @@
     }
     document.addEventListener("visibilitychange", _onMemResume);
     window.addEventListener("pageshow", _onMemResume);
+    window.addEventListener("focus", _onMemResume);
   })();
   </script>
 
