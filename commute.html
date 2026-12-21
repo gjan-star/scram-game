@@ -1715,31 +1715,33 @@ body.is-playing .mini-progress-wrap {
     document.addEventListener("visibilitychange", _onCmResume);
     window.addEventListener("pageshow", _onCmResume);
     window.addEventListener("focus", _onCmResume);
-  })();
+  
+
+      // === SOLO MODE (inside main IIFE scope) ===
+      const _btnSolo = document.getElementById("btnStartSolo");
+      if (_btnSolo) {
+        _btnSolo.addEventListener("click", () => {
+          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+          state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+          const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+          state.players = [
+            { id: myId, name: nick, avatar: AVATARS[0], photo: myPhoto, isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+            { id: "bot-1", name: "🤖 민준봇", avatar: AVATARS[1] || "🧑‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+            { id: "bot-2", name: "🤖 지수봇", avatar: AVATARS[2] || "👩‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+            { id: "bot-3", name: "🤖 현우봇", avatar: AVATARS[3] || "🏃", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }
+          ];
+          startRaceLocal({ matchId: "solo-cm-" + Date.now(), players: state.players, startAt: hostNowMs() + 900 });
+          toast("🤖 봇 3명과 출근 대작전 시작!");
+        });
+      }
+
+    })();
   </script>
   <script>
     if (window.PartyHubSync) {
       window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
     }
   </script>
-  <script>
-    (function() {
-      const btn = document.getElementById("btnStartSolo");
-      if (!btn) return;
-      btn.addEventListener("click", () => {
-        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
-        const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
-        state.players = [
-          { id: myId, name: nick, avatar: AVATARS[0], photo: myPhoto, isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
-          { id: "bot-1", name: "🤖 민준봇", avatar: AVATARS[1] || "🧑‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
-          { id: "bot-2", name: "🤖 지수봇", avatar: AVATARS[2] || "👩‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
-          { id: "bot-3", name: "🤖 현우봇", avatar: AVATARS[3] || "🏃", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }
-        ];
-        startRaceLocal({ matchId: "solo-cm-" + Date.now(), players: state.players, startAt: Date.now() + 900 });
-        toast("🤖 봇 3명과 출근 대작전 시작!");
-      });
-    })();
-  </script>
+  
 </body>
 </html>
