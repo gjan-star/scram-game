@@ -3620,6 +3620,64 @@ body.is-playing .ph-avatar-btn {
       document.addEventListener("visibilitychange", _onScResume);
       window.addEventListener("pageshow", _onScResume);
     window.addEventListener("focus", _onScResume);
+    
+
+        // === SOLO MODE (inside main IIFE scope, works even offline/no GPS) ===
+        let _scBotTimer = null;
+        const _btnSolo = document.getElementById("btnStartSolo");
+        if (_btnSolo) {
+          _btnSolo.addEventListener("click", () => {
+            if (_scBotTimer) { clearInterval(_scBotTimer); _scBotTimer = null; }
+            const baseLat = (state.myLat || 35.335);
+            const baseLng = (state.myLng || 129.037);
+            const nick = (document.getElementById("hostNickInput")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+            state.isHost = true;
+            state.isSolo = true;
+            state.roomCode = "SOLO";
+            state.nickname = nick;
+            state.myLat = baseLat;
+            state.myLng = baseLng;
+            state.zoneAnchor = { lat: baseLat, lng: baseLng };
+            state.players = [
+              { id: state.myId, name: nick, role: "RUN", status: "ALIVE", lat: baseLat, lng: baseLng, heading: 0, isHost: true },
+              { id: "bot-1", name: "🤖 추격봇", role: "SEEK", status: "SEEKER", lat: baseLat + 0.0012, lng: baseLng - 0.0010, heading: 90, isBot: true },
+              { id: "bot-2", name: "🤖 도망봇A", role: "RUN", status: "ALIVE", lat: baseLat - 0.0011, lng: baseLng + 0.0013, heading: 180, isBot: true },
+              { id: "bot-3", name: "🤖 도망봇B", role: "RUN", status: "ALIVE", lat: baseLat + 0.0008, lng: baseLng + 0.0015, heading: 270, isBot: true }
+            ];
+            state.myRole = "RUN";
+            state.roleAssigned = true;
+            state.ended = false;
+            state.paused = false;
+            state.running = true;
+            state.roundRemaining = state.roundDurationSec || 120;
+            state.matchStartAt = Date.now();
+            state.roundEndAt = state.matchStartAt + state.roundRemaining * 1000;
+            document.getElementById("roomGateOverlay")?.classList.remove("show");
+            document.getElementById("view-lobby")?.classList.remove("active");
+            document.getElementById("view-map")?.classList.add("active");
+            document.body.classList.add("is-playing");
+            if (typeof syncLobbySummary === "function") syncLobbySummary();
+            if (typeof renderRoster === "function") renderRoster();
+            if (typeof updateHeaderRole === "function") updateHeaderRole();
+            if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
+            if (typeof map !== "undefined" && map && map.setView) {
+              try { map.setView([baseLat, baseLng], 16); setTimeout(() => map.invalidateSize(), 200); } catch (_) {}
+            }
+            if (typeof toast === "function") toast("🤖 가상 구역 싱글(봇 3명) 시작!");
+            _scBotTimer = setInterval(() => {
+              if (!state.running || state.ended) { clearInterval(_scBotTimer); _scBotTimer = null; return; }
+              state.players.forEach((p) => {
+                if (!p.isBot) return;
+                const ang = Math.random() * Math.PI * 2;
+                p.lat = (p.lat || baseLat) + Math.sin(ang) * 0.00018;
+                p.lng = (p.lng || baseLng) + Math.cos(ang) * 0.00018;
+                p.heading = (ang * 180 / Math.PI + 360) % 360;
+              });
+              if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
+            }, 2000);
+          });
+        }
+
     })();
   </script>
 
@@ -3753,52 +3811,6 @@ body.is-playing .ph-avatar-btn {
       });
     }
   </script>
-  <script>
-    (function() {
-      let _scBotTimer = null;
-      const btn = document.getElementById("btnStartSolo");
-      if (!btn) return;
-      btn.addEventListener("click", () => {
-        if (_scBotTimer) { clearInterval(_scBotTimer); _scBotTimer = null; }
-        const baseLat = (window._lastGpsLat || 35.335);
-        const baseLng = (window._lastGpsLng || 129.037);
-        const nick = (document.getElementById("hostNickInput")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-        const joinBtn = document.getElementById("btnCreateRoom");
-        const nickEl = document.getElementById("hostNickInput");
-        if (nickEl && !nickEl.value.trim()) nickEl.value = nick;
-        if (joinBtn) joinBtn.click();
-        setTimeout(() => {
-          try {
-            if (typeof state !== "undefined") {
-              state.isSolo = true;
-              state.zoneAnchor = state.zoneAnchor || { lat: baseLat, lng: baseLng };
-              const addBot = (id, name, role, dLat, dLng) => {
-                if (!state.players.some((p) => p.id === id)) {
-                  state.players.push({ id, name, role, status: role === "SEEK" ? "SEEKER" : "ALIVE", lat: baseLat + dLat, lng: baseLng + dLng, heading: Math.random() * 360, isBot: true });
-                }
-              };
-              addBot("bot-1", "🤖 추격봇", "SEEK", 0.0012, -0.0010);
-              addBot("bot-2", "🤖 도망봇A", "RUN", -0.0011, 0.0013);
-              addBot("bot-3", "🤖 도망봇B", "RUN", 0.0008, 0.0015);
-              if (typeof renderRoster === "function") renderRoster();
-              if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
-              if (typeof toast === "function") toast("🤖 가상 구역 AI 봇 3명이 추가되었습니다! 시작 버튼을 누르세요.");
-              _scBotTimer = setInterval(() => {
-                if (!state.running || state.ended) return;
-                state.players.forEach((p) => {
-                  if (!p.isBot) return;
-                  const ang = Math.random() * Math.PI * 2;
-                  p.lat = (p.lat || baseLat) + Math.sin(ang) * 0.00018;
-                  p.lng = (p.lng || baseLng) + Math.cos(ang) * 0.00018;
-                  p.heading = (ang * 180 / Math.PI + 360) % 360;
-                });
-                if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
-              }, 2200);
-            }
-          } catch (_) {}
-        }, 700);
-      });
-    })();
-  </script>
+  
 </body>
 </html>

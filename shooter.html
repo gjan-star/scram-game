@@ -2420,7 +2420,66 @@ body.is-playing .tv-board {
     document.addEventListener("visibilitychange", onAppResume);
     window.addEventListener("pageshow", onAppResume);
     window.addEventListener("focus", onAppResume);
-  })();
+  
+
+      // === SOLO MODE (inside main IIFE scope) ===
+      let isSolo = false;
+      let _shBotTimer = null;
+      const _btnSolo = document.getElementById("btnStartSolo");
+      if (_btnSolo) {
+        _btnSolo.addEventListener("click", () => {
+          if (_shBotTimer) { clearInterval(_shBotTimer); _shBotTimer = null; }
+          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+          isHost = true; isSolo = true; roomCode = "SOLO";
+          document.getElementById("viewLobby")?.classList.remove("active");
+          document.getElementById("viewTV").classList.add("active");
+          if (typeof resizeRangeCanvas === "function") resizeRangeCanvas();
+          players = {
+            [myId]: { id: myId, name: nick, color: "#38bdf8", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0 },
+            "bot-1": { id: "bot-1", name: "🤖 스나이퍼봇", color: "#fbbf24", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true },
+            "bot-2": { id: "bot-2", name: "🤖 레인저봇", color: "#4ade80", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true }
+          };
+          const cv = document.getElementById("rangeCanvas");
+          if (cv && !cv._soloClickBound) {
+            cv._soloClickBound = true;
+            cv.addEventListener("pointerdown", (e) => {
+              if (!isSolo || phase !== "playing") return;
+              const r = cv.getBoundingClientRect();
+              const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+              const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+              if (players[myId]) {
+                players[myId].x = nx; players[myId].y = ny;
+                if (typeof handleTVShot === "function") handleTVShot(players[myId], nx, ny);
+              }
+            });
+            cv.addEventListener("pointermove", (e) => {
+              if (!isSolo || !players[myId]) return;
+              const r = cv.getBoundingClientRect();
+              players[myId].x = ((e.clientX - r.left) / r.width) * 2 - 1;
+              players[myId].y = ((e.clientY - r.top) / r.height) * 2 - 1;
+            });
+          }
+          if (!rafId) rafId = requestAnimationFrame(tvLoop);
+          startTVMatch();
+          toast("🤖 화면을 직접 탭/클릭해 사격하세요!");
+          _shBotTimer = setInterval(() => {
+            if (phase === "ended") { clearInterval(_shBotTimer); _shBotTimer = null; return; }
+            if (phase !== "playing") return;
+            ["bot-1", "bot-2"].forEach((bid) => {
+              const b = players[bid];
+              if (!b) return;
+              b.shots += 1;
+              if (Math.random() < (bid === "bot-1" ? 0.62 : 0.48)) {
+                b.hits += 1;
+                b.score += Math.random() < 0.2 ? 25 : 10;
+              }
+            });
+            if (typeof renderTVScoreboard === "function") renderTVScoreboard();
+          }, 1150);
+        });
+      }
+
+    })();
   </script>
 
   <!-- Hub Telegram Gate Protection -->
@@ -2484,52 +2543,6 @@ body.is-playing .tv-board {
       });
     }
   </script>
-  <script>
-    (function() {
-      let _shBotTimer = null;
-      const btn = document.getElementById("btnStartSolo");
-      if (!btn) return;
-      btn.addEventListener("click", () => {
-        if (_shBotTimer) { clearInterval(_shBotTimer); _shBotTimer = null; }
-        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-        isHost = true; isSolo = true; roomCode = "SOLO";
-        document.getElementById("viewSetup").classList.remove("active");
-        document.getElementById("viewTV").classList.add("active");
-        if (typeof resizeRangeCanvas === "function") resizeRangeCanvas();
-        players = {
-          [myId]: { id: myId, name: nick, color: "#38bdf8", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0 },
-          "bot-1": { id: "bot-1", name: "🤖 스나이퍼봇", color: "#fbbf24", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true },
-          "bot-2": { id: "bot-2", name: "🤖 레인저봇", color: "#4ade80", score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true }
-        };
-        const cv = document.getElementById("rangeCanvas");
-        if (cv && !cv._soloClickBound) {
-          cv._soloClickBound = true;
-          cv.addEventListener("pointerdown", (e) => {
-            if (!isSolo || phase !== "playing") return;
-            const r = cv.getBoundingClientRect();
-            const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-            const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-            if (players[myId] && typeof handleTVShot === "function") handleTVShot(players[myId], nx, ny);
-          });
-        }
-        startTVMatch();
-        toast("🤖 화면을 직접 탭/클릭해 사격하세요!");
-        _shBotTimer = setInterval(() => {
-          if (phase === "ended") { clearInterval(_shBotTimer); _shBotTimer = null; return; }
-          if (phase !== "playing") return;
-          ["bot-1", "bot-2"].forEach((bid) => {
-            const b = players[bid];
-            if (!b) return;
-            b.shots += 1;
-            if (Math.random() < (bid === "bot-1" ? 0.62 : 0.48)) {
-              b.hits += 1;
-              b.score += Math.random() < 0.2 ? 25 : 10;
-            }
-          });
-          if (typeof renderTVScoreboard === "function") renderTVScoreboard();
-        }, 1150);
-      });
-    })();
-  </script>
+  
 </body>
 </html>

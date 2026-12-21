@@ -1418,31 +1418,33 @@ body.is-playing #tiltLabel {
     document.addEventListener("visibilitychange", _onSlResume);
     window.addEventListener("pageshow", _onSlResume);
     window.addEventListener("focus", _onSlResume);
-  })();
+  
+
+      // === SOLO MODE (inside main IIFE scope) ===
+      const _btnSolo = document.getElementById("btnStartSolo");
+      if (_btnSolo) {
+        _btnSolo.addEventListener("click", () => {
+          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+          state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+          const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+          state.players = [
+            { id: myId, name: nick, photo: myPhoto, isHost: true, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-1", name: "🤖 북극곰봇", photo: "", isBot: true, _botPhase: 0.4, _botSpd: 44, x: -0.4, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-2", name: "🤖 펭귄봇", photo: "", isBot: true, _botPhase: 1.7, _botSpd: 48, x: 0.3, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-3", name: "🤖 눈여우봇", photo: "", isBot: true, _botPhase: 3.1, _botSpd: 41, x: 0.6, dist: 0, finishTime: null, score: 0, coins: 0 }
+          ];
+          startRaceLocal({ players: state.players, seed: Math.floor(Math.random() * 999999) + 1, matchId: "solo-sl-" + Date.now(), startAt: hostNowMs() + 900 });
+          toast("🤖 봇 3명과 눈썰매 레이스 시작! (폰을 기울여 조종)");
+        });
+      }
+
+    })();
   </script>
   <script>
     if (window.PartyHubSync) {
       window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
     }
   </script>
-  <script>
-    (function() {
-      const btn = document.getElementById("btnStartSolo");
-      if (!btn) return;
-      btn.addEventListener("click", () => {
-        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
-        const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
-        state.players = [
-          { id: myId, name: nick, photo: myPhoto, isHost: true, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 },
-          { id: "bot-1", name: "🤖 북극곰봇", photo: "", isBot: true, _botPhase: 0.4, _botSpd: 44, x: -0.4, dist: 0, finishTime: null, score: 0, coins: 0 },
-          { id: "bot-2", name: "🤖 펭귄봇", photo: "", isBot: true, _botPhase: 1.7, _botSpd: 48, x: 0.3, dist: 0, finishTime: null, score: 0, coins: 0 },
-          { id: "bot-3", name: "🤖 눈여우봇", photo: "", isBot: true, _botPhase: 3.1, _botSpd: 41, x: 0.6, dist: 0, finishTime: null, score: 0, coins: 0 }
-        ];
-        startRaceLocal({ players: state.players, seed: Math.floor(Math.random() * 999999) + 1, matchId: "solo-sl-" + Date.now(), startAt: Date.now() + 900 });
-        toast("🤖 봇 3명과 눈썰매 레이스 시작! (폰을 기울여 조종)");
-      });
-    })();
-  </script>
+  
 </body>
 </html>
