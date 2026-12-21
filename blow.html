@@ -9,6 +9,7 @@
   <title>마이크 대결 — 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -289,6 +290,7 @@ body.is-playing .ph-avatar-btn {
         <button class="btn btn-primary" id="btnCreate">🏠 방 만들기</button>
         <button class="btn btn-cyan" id="btnJoin">🚪 방 참가</button>
       </div>
+      <button type="button" class="btn btn-primary" id="btnStartSolo" style="margin-top:8px;width:100%;">🤖 봇과 혼자하기 (싱글)</button>
 
       <button class="btn btn-mic" id="btnMicEntry" style="margin-top:10px;">🎤 마이크 권한 허용 테스트</button>
       <div class="mic-status" id="micStatusEntry">게임을 하려면 마이크 권한을 허용해 주세요.</div>
@@ -828,6 +830,7 @@ body.is-playing .ph-avatar-btn {
         roomCh = null;
       }
       roomCode = code;
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "blow.html", name: "바람 불기 · 함성", room: code, nick: myName || "", playerId, role: isHost ? "방장" : "참가자", status: phase === "playing" ? "진행중" : (phase === "result" ? "종료" : "대기중"), count: Object.keys(players).length || 1 });
       roomCh = sb.channel("blow-room-" + code, { config: { broadcast: { self: false } } });
 
       roomCh.on("broadcast", { event: "join_req" }, ({ payload }) => {
@@ -1271,6 +1274,53 @@ body.is-playing .ph-avatar-btn {
     }
     requestAnimationFrame(tick);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpRoom", nickSel: "#inpNick", btnSel: "#btnJoin" });
+    }
+  </script>
+  <script>
+    (function() {
+      let _blBotTimer = null;
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (_blBotTimer) { clearInterval(_blBotTimer); _blBotTimer = null; }
+        const nick = ($("inpNick").value || localStorage.getItem("partyHubNickname") || "나").trim();
+        myName = nick; isHost = true; roomCode = "SOLO";
+        players = {};
+        addPlayer(playerId, nick, window.PartyHubAvatar ? window.PartyHubAvatar.get() : "");
+        addPlayer("bot-1", "🤖 폐활량봇", "");
+        addPlayer("bot-2", "🤖 돌풍봇", "");
+        addPlayer("bot-3", "🤖 고함봇", "");
+        Object.values(players).forEach((p) => { if (p.id.startsWith("bot-")) p.isBot = true; });
+        phase = "playing"; document.body.classList.add("is-playing");
+        const dur = mode === "balloon" ? BALLOON_DURATION : SCREAM_DURATION;
+        roundStartAt = Date.now();
+        roundEndAt = roundStartAt + dur * 1000;
+        switchView("game");
+        renderGameStage();
+        if (typeof startRoundTimer === "function") startRoundTimer();
+        showToast("🤖 봇 3명과 바람/함성 대결 시작!");
+        _blBotTimer = setInterval(() => {
+          if (phase !== "playing") { clearInterval(_blBotTimer); _blBotTimer = null; return; }
+          Object.values(players).forEach((p) => {
+            if (!p.isBot) return;
+            const v = 18 + Math.random() * 52;
+            p.vol = Math.round(v);
+            if (mode === "balloon") {
+              p.progress = Math.min(100, (p.progress || 0) + (1.2 + Math.random() * 3.1));
+              if (p.progress >= 100 && !p.poppedAt) { p.poppedAt = Date.now(); finishRound(p.id); }
+            } else {
+              p.score = (p.score || 0) + Math.round(v * 6);
+              p.peak = Math.max(p.peak || 0, p.vol);
+            }
+          });
+          renderGameStage();
+        }, 380);
+      });
+    })();
   </script>
 </body>
 </html>

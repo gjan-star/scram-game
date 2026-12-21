@@ -423,6 +423,7 @@ body.is-playing .ph-avatar-btn {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -458,6 +459,7 @@ body.is-playing .ph-avatar-btn {
 
         <div id="createPanel" style="margin-top:10px;">
           <button class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
 
         <div id="joinPanel" style="display:none; margin-top:10px;">
@@ -946,6 +948,7 @@ body.is-playing .ph-avatar-btn {
       state.roomCode = code;
       state.nickname = nick || (asHost ? "방장" : "참가자");
       state.approved = asHost;
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "mescla.html", name: "MESCLA!", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
 
       if (asHost) {
         state.players = [{ id: myId, name: state.nickname, colorId: state.myColorId, score: 0, isHost: true, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
@@ -2028,6 +2031,42 @@ body.is-playing .ph-avatar-btn {
     }
     requestAnimationFrame(tick);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      let _msBotTimer = null;
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (_msBotTimer) { clearInterval(_msBotTimer); _msBotTimer = null; }
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+        state.players = [
+          { id: myId, name: nick, colorId: state.myColorId || 0, score: 0, isHost: true },
+          { id: "bot-1", name: "🤖 러시봇", colorId: 1, score: 0, isBot: true },
+          { id: "bot-2", name: "🤖 콤보봇", colorId: 2, score: 0, isBot: true },
+          { id: "bot-3", name: "🤖 반응봇", colorId: 3, score: 0, isBot: true }
+        ];
+        state.startAt = Date.now();
+        state.endAt = state.startAt + (state.durationSec || 45) * 1000;
+        startMatchLocal(false);
+        toast("🤖 봇 3명과 MESCLA 싱글 대전 시작!");
+        _msBotTimer = setInterval(() => {
+          if (!state.running || state.phase === "end") { clearInterval(_msBotTimer); _msBotTimer = null; return; }
+          const bots = state.players.filter((p) => p.isBot);
+          if (bots.length) {
+            const b = bots[Math.floor(Math.random() * bots.length)];
+            b.score = (b.score || 0) + (Math.random() < 0.7 ? 1 : 2);
+            renderScoreboard();
+          }
+        }, 1250);
+      });
+    })();
   </script>
 </body>
 </html>

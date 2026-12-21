@@ -405,6 +405,7 @@ body.is-playing .ph-avatar-btn {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
 </head>
 <body>
   <!-- SETUP / LOBBY VIEW -->
@@ -429,6 +430,7 @@ body.is-playing .ph-avatar-btn {
 
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
 
         <div id="joinPanel" style="display:none; margin-top:10px;">
@@ -883,6 +885,7 @@ body.is-playing .ph-avatar-btn {
       state.roomCode = code;
       state.nickname = nick || (asHost ? "방장" : "참가자");
       state.approved = asHost;
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "memory.html", name: "메모리 마스터", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
 
       if (asHost) {
         state.players = [{ id: myId, name: state.nickname, isHost: true, tileId: state.myTileId, eliminated: false, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
@@ -1240,6 +1243,16 @@ body.is-playing .ph-avatar-btn {
       };
       send("turn_start", payload);
       applyTurnStart(payload);
+      const _turnP = getPlayer(state.turnOrder[turnIdx]);
+      if (_turnP && _turnP.isBot && state.isSolo) {
+        const _errProb = Math.min(0.45, 0.08 + state.turnNumber * 0.045);
+        const _waitMs = (startWatchAt - Date.now()) + (len * (timing.litMs + timing.gapMs)) + 900;
+        setTimeout(() => {
+          if (!state.running || state.activeTurnIdx !== turnIdx) return;
+          const ok = Math.random() > _errProb;
+          handleTapResult({ playerId: _turnP.id, ok, tileId: _turnP.tileId, stepIdx: len - 1, finishTurn: true });
+        }, Math.max(1200, _waitMs));
+      }
     }
 
     function hostAdvanceToNextAlive() {
@@ -1836,6 +1849,34 @@ body.is-playing .ph-avatar-btn {
     }
     requestAnimationFrame(tick);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+        state.players = [
+          { id: myId, name: nick, isHost: true, tileId: state.myTileId || 0, eliminated: false },
+          { id: "bot-1", name: "🤖 기억봇A", isBot: true, tileId: ((state.myTileId || 0) + 1) % 4, eliminated: false },
+          { id: "bot-2", name: "🤖 기억봇B", isBot: true, tileId: ((state.myTileId || 0) + 2) % 4, eliminated: false }
+        ];
+        state.turnOrder = state.players.map((p) => p.id);
+        state.turnNumber = 1; state.activeTurnIdx = 0; state.maxSeqLen = 0; state.running = true;
+        document.body.classList.add("is-playing");
+        document.getElementById("viewSetup").classList.remove("active");
+        document.getElementById("viewPlay").classList.add("active");
+        document.getElementById("resultOverlay").classList.remove("show");
+        hostDispatchTurn(0);
+        toast("🤖 봇 2명과 메모리 대전 시작!");
+      });
+    })();
   </script>
 </body>
 </html>

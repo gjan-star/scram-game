@@ -275,6 +275,7 @@ body.is-playing .mini-progress-wrap {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -298,6 +299,7 @@ body.is-playing .mini-progress-wrap {
 
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
 
         <div id="joinPanel" style="display:none; margin-top:10px;">
@@ -627,6 +629,7 @@ body.is-playing .mini-progress-wrap {
         document.getElementById("onlineRoomBox").style.display = "none";
         document.getElementById("waitApprovalBanner").style.display = "block";
       }
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "commute.html", name: "출근 대작전", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyMembers();
@@ -834,6 +837,7 @@ body.is-playing .mini-progress-wrap {
       document.getElementById("viewPlay").classList.add("active");
       renderTrack();
 
+      state.players.forEach((p) => { if (p.isBot) { p._botSpd = 28 + Math.random() * 14; p._botNextBurst = Date.now() + 1800 + Math.random() * 2500; } });
       state.lastFrame = performance.now();
       state.rafId = requestAnimationFrame(raceLoop);
       state.syncTimer = setInterval(broadcastProgress, 180);
@@ -860,6 +864,20 @@ body.is-playing .mini-progress-wrap {
       const t = hostNowMs();
 
       // Wait gate until synchronized startAt (prevents host 0ms head start)
+      if (t >= state.startAt) {
+        let _botCh = false;
+        state.players.forEach((p) => {
+          if (!p.isBot || p.finishTime) return;
+          if (Date.now() > (p._botNextBurst || 0)) {
+            p._botSpd = Math.random() < 0.25 ? 16 : (34 + Math.random() * 20);
+            p._botNextBurst = Date.now() + 1200 + Math.random() * 2200;
+            p.status = p._botSpd < 22 ? "지하철 혼잡!" : (p._botSpd > 46 ? "질주 중!" : "달리는 중");
+          }
+          p.dist = Math.min(GOAL_M, (p.dist || 0) + (p._botSpd || 32) * dt);
+          if (p.dist >= GOAL_M) { p.finishTime = t - state.startAt; p.status = "🏢 도착!"; p.statusKind = "done"; _botCh = true; }
+        });
+        if (_botCh) checkAllFinished();
+      }
       if (t < state.startAt) {
         try {
           resizeCommuteCanvas();
@@ -1557,6 +1575,7 @@ body.is-playing .mini-progress-wrap {
     function showResultModal(fromRemote = false) {
       if (resultShown) return;
       resultShown = true;
+      if (window.PartyHubSync && state.roomCode) window.PartyHubSync.saveActiveRoom({ file: "commute.html", name: "출근 대작전", room: state.roomCode, nick: state.nickname, playerId: myId, role: state.isHost ? "방장" : "참가자", status: "종료", count: state.players.length || 1 });
       if (!fromRemote && channel && (state.isHost || state.approved)) {
         sendStartBurst("match_end", { players: state.players, matchId: state.activeMatchId || "", from: myId });
       }
@@ -1697,6 +1716,30 @@ body.is-playing .mini-progress-wrap {
     window.addEventListener("pageshow", _onCmResume);
     window.addEventListener("focus", _onCmResume);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      const btn = document.getElementById("btnStartSolo");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+        state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+        const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+        state.players = [
+          { id: myId, name: nick, avatar: AVATARS[0], photo: myPhoto, isHost: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+          { id: "bot-1", name: "🤖 민준봇", avatar: AVATARS[1] || "🧑‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+          { id: "bot-2", name: "🤖 지수봇", avatar: AVATARS[2] || "👩‍💼", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null },
+          { id: "bot-3", name: "🤖 현우봇", avatar: AVATARS[3] || "🏃", photo: "", isBot: true, dist: 0, status: "달리는 중", statusKind: "", finishTime: null }
+        ];
+        startRaceLocal({ matchId: "solo-cm-" + Date.now(), players: state.players, startAt: Date.now() + 900 });
+        toast("🤖 봇 3명과 출근 대작전 시작!");
+      });
+    })();
   </script>
 </body>
 </html>

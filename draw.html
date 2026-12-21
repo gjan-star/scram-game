@@ -9,6 +9,7 @@
   <title>송년회 추첨기 4종 · 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222c"></script>
   <style>
     :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -129,6 +130,7 @@ body.is-playing .ph-avatar-btn {
           <span id="countLabel" style="font-size:11.5px;color:#fde047;font-weight:800;">0명</span>
         </div>
         <textarea id="inpNames" placeholder="민수, 영희, 철수, 지민, 수현">민수, 영희, 철수, 지민, 수현, 동현</textarea>
+        <button type="button" class="btn-secondary" id="btnFillBots" style="width:100%;margin-top:6px;">🤖 봇 참가자 4명 채우기 (혼자 테스트)</button>
         <div style="font-size:11px;color:#94a3b8;margin-top:8px;">선택 사항: 실시간 방(`draw-room-코드`)에 연결하면 입장한 친구들이 자동 추가됩니다.</div>
         <div class="room-row">
           <input class="text-input" id="inpRoomCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리 (선택)" />
@@ -410,6 +412,7 @@ body.is-playing .ph-avatar-btn {
       if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (channel) { try{sbClient.removeChannel(channel);}catch(_){} }
       isDrawHost = Boolean(asHost);
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "draw.html", name: "랜덤 추첨기", room: code, nick: myNick || "", playerId: drawClientId, role: isDrawHost ? "방장" : "참가자", status: "대기중", count: 1 });
       clockOffsetMs = 0; bestRttMs = Infinity;
       channel = sbClient.channel(`draw-room-${code}`, { config: { broadcast: { self: false } } });
       channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
@@ -577,6 +580,25 @@ body.is-playing .ph-avatar-btn {
     }
     requestAnimationFrame(tick);
   })();
+  </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpRoomCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  <script>
+    (function() {
+      const btn = document.getElementById("btnFillBots");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const el = document.getElementById("inpNames");
+        if (el) {
+          el.value = "나, 🤖 봇민수, 🤖 봇지민, 🤖 봇현우, 🤖 봇수현";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          if (typeof toast === "function") toast("🤖 봇 4명을 채웠습니다! 추첨 시작을 누르세요.");
+        }
+      });
+    })();
   </script>
 </body>
 </html>
