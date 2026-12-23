@@ -327,7 +327,7 @@ body.is-playing .hud-overlay-bottom {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -1576,5 +1576,27 @@ body.is-playing .hud-overlay-bottom {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#pendingWrap", "#btnStartGame", "#btnRestartMatch"], "guestWaitTarget": "#onlineRoomBox", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 팀을 선택하고 방장이 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (아래 ‘종료 / 다른 게임’으로 이동 가능)", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateRoom"], "host");
+    bindRole(["#btnJoinRoom"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnExitLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

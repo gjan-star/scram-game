@@ -921,7 +921,7 @@ body.is-playing .ph-avatar-btn {
 }
 </style>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -3936,9 +3936,9 @@ body.is-playing .ph-avatar-btn {
             state.zoneAnchor = { lat: baseLat, lng: baseLng };
             state.players = [
               { id: state.myId, name: nick, role: "RUN", status: "ALIVE", lat: baseLat, lng: baseLng, heading: 0, isHost: true },
-              { id: "bot-1", name: "🤖 추격봇", role: "SEEK", status: "SEEKER", lat: baseLat + 0.0012, lng: baseLng - 0.0010, heading: 90, isBot: true },
-              { id: "bot-2", name: "🤖 도망봇A", role: "RUN", status: "ALIVE", lat: baseLat - 0.0011, lng: baseLng + 0.0013, heading: 180, isBot: true },
-              { id: "bot-3", name: "🤖 도망봇B", role: "RUN", status: "ALIVE", lat: baseLat + 0.0008, lng: baseLng + 0.0015, heading: 270, isBot: true }
+              { id: "bot-1", name: "🤖 추격봇", role: "SEEK", status: "SEEKER", lat: baseLat + 0.0012, lng: baseLng - 0.0010, heading: 90, isBot: true, _vx: 0, _vy: 0, _patrolIdx: 0, _dashUntil: 0, _nextDashAt: Date.now() + 8000, _aiState: "patrol" },
+              { id: "bot-2", name: "🤖 도망봇A", role: "RUN", status: "ALIVE", lat: baseLat - 0.0011, lng: baseLng + 0.0013, heading: 180, isBot: true, _vx: 0, _vy: 0, _wanderAng: Math.random() * Math.PI * 2, _hideUntil: 0, _aiState: "wander" },
+              { id: "bot-3", name: "🤖 도망봇B", role: "RUN", status: "ALIVE", lat: baseLat + 0.0008, lng: baseLng + 0.0015, heading: 270, isBot: true, _vx: 0, _vy: 0, _wanderAng: Math.random() * Math.PI * 2, _hideUntil: 0, _aiState: "follow" }
             ];
             state.myRole = "RUN";
             state.roleAssigned = true;
@@ -3960,14 +3960,169 @@ body.is-playing .ph-avatar-btn {
               try { map.setView([baseLat, baseLng], 16); setTimeout(() => map.invalidateSize(), 200); } catch (_) {}
             }
             if (typeof toast === "function") toast("🤖 가상 구역 싱글(봇 3명) 시작!");
+            const _scPatrolPts = [
+              { lat: baseLat + 0.0014, lng: baseLng + 0.0014 },
+              { lat: baseLat + 0.0014, lng: baseLng - 0.0014 },
+              { lat: baseLat - 0.0014, lng: baseLng - 0.0014 },
+              { lat: baseLat - 0.0014, lng: baseLng + 0.0014 }
+            ];
+            const _scCoverPts = [
+              { lat: baseLat + 0.0018, lng: baseLng + 0.0004 },
+              { lat: baseLat - 0.0018, lng: baseLng - 0.0005 },
+              { lat: baseLat + 0.0003, lng: baseLng + 0.0019 },
+              { lat: baseLat - 0.0004, lng: baseLng - 0.0019 }
+            ];
+            const _scMaxR = 0.0032; // 가상 안전 구역 반경(~350m)
+            const _scSepR = 0.00028; // 밀어내기(Separation) 최소 거리(~30m)
             _scBotTimer = setInterval(() => {
               if (!state.running || state.ended) { clearInterval(_scBotTimer); _scBotTimer = null; return; }
-              state.players.forEach((p) => {
-                if (!p.isBot) return;
-                const ang = Math.random() * Math.PI * 2;
-                p.lat = (p.lat || baseLat) + Math.sin(ang) * 0.00018;
-                p.lng = (p.lng || baseLng) + Math.cos(ang) * 0.00018;
-                p.heading = (ang * 180 / Math.PI + 360) % 360;
+              const nowMs = Date.now();
+              const activeBots = state.players.filter((x) => x.isBot && x.status !== "CAUGHT" && x.status !== "OUT");
+              const seekers = state.players.filter((x) => x.role === "SEEK" && x.status !== "OUT" && x.status !== "CAUGHT");
+              const runners = state.players.filter((x) => x.role === "RUN" && x.status === "ALIVE");
+
+              activeBots.forEach((p) => {
+                const lat = (typeof p.lat === "number") ? p.lat : baseLat;
+                const lng = (typeof p.lng === "number") ? p.lng : baseLng;
+                let tx = 0, ty = 0; // desired vector (lng=x, lat=y)
+                let step = 0.00018;
+
+                if (p.role === "SEEK") {
+                  // 가장 가까운 살아있는 도망자 탐색
+                  let nearest = null, bestD = Infinity;
+                  runners.forEach((r) => {
+                    const dx = (r.lng || baseLng) - lng;
+                    const dy = (r.lat || baseLat) - lat;
+                    const d = Math.hypot(dx, dy);
+                    if (d < bestD) { bestD = d; nearest = r; }
+                  });
+                  if (nearest && bestD < 0.0028) {
+                    // 1) 곧장 쫓기 + 3) 앞질러 쫓기(Intercept / Lead Pursuit)
+                    const leadScale = (bestD > 0.0004) ? 2.2 : 0.6;
+                    const predLng = (nearest.lng || baseLng) + (nearest._vx || 0) * leadScale;
+                    const predLat = (nearest.lat || baseLat) + (nearest._vy || 0) * leadScale;
+                    const dx = predLng - lng;
+                    const dy = predLat - lat;
+                    const dl = Math.hypot(dx, dy) || 1;
+                    tx += dx / dl; ty += dy / dl;
+                    // 4) 돌진(Charge / Dash): 중근거리에서 쿨다운마다 버스트
+                    if (bestD > 0.0005 && bestD < 0.0016 && nowMs >= (p._nextDashAt || 0)) {
+                      p._dashUntil = nowMs + 4200;
+                      p._nextDashAt = nowMs + 14000;
+                    }
+                    if (nowMs < (p._dashUntil || 0)) {
+                      step = 0.00031;
+                      p._aiState = "dash";
+                    } else {
+                      step = 0.00021;
+                      p._aiState = "intercept";
+                    }
+                  } else {
+                    // 8) 순찰(Patrol): 도망자가 멀면 웨이포인트 순환
+                    const wp = _scPatrolPts[(p._patrolIdx || 0) % _scPatrolPts.length];
+                    const dx = wp.lng - lng, dy = wp.lat - lat;
+                    const dl = Math.hypot(dx, dy);
+                    if (dl < 0.00035) p._patrolIdx = ((p._patrolIdx || 0) + 1) % _scPatrolPts.length;
+                    const inv = dl || 1;
+                    tx += dx / inv; ty += dy / inv;
+                    step = 0.00017;
+                    p._aiState = "patrol";
+                  }
+                } else {
+                  // 도망봇 AI: 가장 가까운 술래 거리 계산
+                  let threat = null, threatD = Infinity;
+                  seekers.forEach((s) => {
+                    const d = Math.hypot((s.lng || baseLng) - lng, (s.lat || baseLat) - lat);
+                    if (d < threatD) { threatD = d; threat = s; }
+                  });
+
+                  if (threat && threatD < 0.0015) {
+                    // 6) 도망(Flee): 술래 반대 방향으로 도피
+                    const dx = lng - (threat.lng || baseLng);
+                    const dy = lat - (threat.lat || baseLat);
+                    const dl = Math.hypot(dx, dy) || 1;
+                    tx += (dx / dl) * 1.25;
+                    ty += (dy / dl) * 1.25;
+                    // 7) 숨기(Hide / Take Cover): 위협에서 가장 먼 엄폐 거점 방향 가중치
+                    let bestCover = _scCoverPts[0], maxCoverDist = -1;
+                    _scCoverPts.forEach((c) => {
+                      const cd = Math.hypot(c.lng - (threat.lng || baseLng), c.lat - (threat.lat || baseLat));
+                      if (cd > maxCoverDist) { maxCoverDist = cd; bestCover = c; }
+                    });
+                    const cdx = bestCover.lng - lng, cdy = bestCover.lat - lat;
+                    const cdl = Math.hypot(cdx, cdy) || 1;
+                    tx += (cdx / cdl) * 0.55;
+                    ty += (cdy / cdl) * 0.55;
+                    step = threatD < 0.0008 ? 0.00024 : 0.00019;
+                    p._hideUntil = nowMs + 4000;
+                    p._aiState = "flee";
+                  } else if (nowMs < (p._hideUntil || 0)) {
+                    // 7) 숨기(Take Cover): 엄폐 대기 중 미세 이동
+                    p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 0.5;
+                    tx += Math.cos(p._wanderAng) * 0.3;
+                    ty += Math.sin(p._wanderAng) * 0.3;
+                    step = 0.00005;
+                    p._aiState = "hide";
+                  } else if (p.id === "bot-3") {
+                    // 10) 대장 따라가기(Follow Leader): 위협이 없으면 도망자 리더 후방 추종
+                    const leader = state.players.find((r) => r.id === state.myId && r.role === "RUN" && r.status === "ALIVE")
+                      || state.players.find((r) => r.id === "bot-2" && r.status === "ALIVE");
+                    if (leader) {
+                      const dx = (leader.lng || baseLng) - lng;
+                      const dy = (leader.lat || baseLat) - lat;
+                      const dl = Math.hypot(dx, dy);
+                      if (dl > 0.00055) {
+                        tx += dx / dl; ty += dy / dl;
+                        step = 0.00016;
+                        p._aiState = "follow";
+                      } else {
+                        p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 0.9;
+                        tx += Math.cos(p._wanderAng); ty += Math.sin(p._wanderAng);
+                        step = 0.00011;
+                        p._aiState = "wander";
+                      }
+                    }
+                  } else {
+                    // 9) 돌아다니기(Wander): 부드러운 각도 변화로 배회
+                    p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 1.1;
+                    tx += Math.cos(p._wanderAng);
+                    ty += Math.sin(p._wanderAng);
+                    step = 0.00014;
+                    p._aiState = "wander";
+                  }
+                }
+
+                // 12) 밀어내기(Separation / Push Back): 다른 봇/플레이어와 겹침 방지
+                state.players.forEach((other) => {
+                  if (other.id === p.id || other.status === "OUT" || other.status === "CAUGHT") return;
+                  const dx = lng - (other.lng || baseLng);
+                  const dy = lat - (other.lat || baseLat);
+                  const d = Math.hypot(dx, dy);
+                  if (d > 0.00001 && d < _scSepR) {
+                    const push = ((_scSepR - d) / _scSepR) * 1.4;
+                    tx += (dx / d) * push;
+                    ty += (dy / d) * push;
+                  }
+                });
+
+                // 안전 구역 이탈 방지(중심 복귀 힘)
+                const cDx = baseLng - lng, cDy = baseLat - lat;
+                const cDist = Math.hypot(cDx, cDy);
+                if (cDist > _scMaxR * 0.85) {
+                  tx += (cDx / (cDist || 1)) * 1.8;
+                  ty += (cDy / (cDist || 1)) * 1.8;
+                }
+
+                const len = Math.hypot(tx, ty);
+                if (len > 0.001) {
+                  const mx = (tx / len) * step;
+                  const my = (ty / len) * step;
+                  p._vx = mx;
+                  p._vy = my;
+                  p.lng = lng + mx;
+                  p.lat = lat + my;
+                  p.heading = (Math.atan2(my, mx) * 180 / Math.PI + 360) % 360;
+                }
               });
               if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
             }, 2000);
@@ -4108,5 +4263,27 @@ body.is-playing .ph-avatar-btn {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#lobbyHostBar", "#hostEndMatchWrap", "#pendingSection", "#btnStartRandom", "#btnForceEndMatch", "#btnResetMatch", "#btnLockRoomQuick", "#chestDwellChips", "#catchRadiusChips", "#durationChips", "#pingChips"], "guestWaitTarget": "#view-lobby", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 역할 배정 및 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (종료 / 다른 게임 버튼으로 이동 가능)", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateRoom"], "host");
+    bindRole(["#btnJoinRoom"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnLeaveRoom"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

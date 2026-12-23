@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>네온 시티: 리스펙트 (GTA 2풍) — 파티 게임 허브</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
+  <style>
+    :root {
+      --bg: #05070c;
+      --panel: rgba(12, 18, 32, 0.94);
+      --border: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --green: #10b981;
+      --cyan: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none; user-select: none;
+    }
+    body.is-playing .lobby-only,
+    body.is-playing .app-header { display: none !important; }
+    body.is-playing #gameWrap { display: block !important; }
+
+    .app-header {
+      position: fixed; top: 0; left: 0; right: 0; height: 54px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; background: rgba(5, 7, 12, 0.94);
+      border-bottom: 1px solid var(--border); z-index: 40;
+      backdrop-filter: blur(8px);
+    }
+    .back-btn {
+      color: #cbd5e1; text-decoration: none; font-size: 13px; font-weight: 800;
+      padding: 6px 11px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border);
+    }
+    .brand-title { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; }
+    .brand-title span { color: var(--amber); }
+
+    #lobbyView {
+      position: fixed; inset: 54px 0 0 0; overflow-y: auto;
+      padding: 16px 14px 36px; display: flex; flex-direction: column;
+      align-items: center; gap: 14px;
+      background:
+        radial-gradient(circle at 18% 10%, rgba(239, 68, 68, 0.18), transparent 40%),
+        radial-gradient(circle at 82% 16%, rgba(16, 185, 129, 0.15), transparent 40%),
+        radial-gradient(circle at 50% 88%, rgba(245, 158, 11, 0.14), transparent 45%),
+        var(--bg);
+    }
+    .card {
+      width: 100%; max-width: 500px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 20px; padding: 18px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.52);
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 900;
+      background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a; margin-bottom: 8px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; font-weight: 900; letter-spacing: -0.03em; }
+    .sub { margin: 0 0 10px; font-size: 12.8px; color: var(--muted); line-height: 1.5; }
+    .feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 10px 0 12px; }
+    .feat-chip {
+      padding: 8px 6px; border-radius: 12px; text-align: center;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 11px; font-weight: 800; color: #e2e8f0;
+    }
+    .feat-chip small { display: block; margin-top: 2px; font-size: 10px; color: var(--muted); font-weight: 600; }
+
+    label.lbl { display: block; font-size: 12px; font-weight: 800; color: #cbd5e1; margin: 10px 0 5px; }
+    input.inp, select.inp {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(2, 6, 23, 0.82); color: #fff;
+      font-size: 14px; font-weight: 700; outline: none;
+    }
+    .btn-primary, .btn-amber, .btn-sec, .btn-danger {
+      width: 100%; padding: 13px 14px; border: none; border-radius: 13px;
+      font-size: 14px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: transform 0.12s ease;
+    }
+    .btn-primary:active, .btn-amber:active, .btn-sec:active, .btn-danger:active { transform: scale(0.985); }
+    .btn-amber { background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; box-shadow: 0 8px 22px rgba(239, 68, 68, 0.35); }
+    .btn-primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; }
+    .btn-sec { background: rgba(30, 41, 59, 0.94); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.34); }
+    .btn-danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .divider { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(148, 163, 184, 0.22); }
+    .room-pill {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 13px;
+      background: rgba(2, 6, 23, 0.78); border: 1px solid rgba(56, 189, 248, 0.45); margin-bottom: 10px;
+    }
+    .room-code { font-size: 20px; font-weight: 900; letter-spacing: 0.14em; color: #7dd3fc; }
+    .plist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+    .pitem {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 11px; border-radius: 11px;
+      background: rgba(30, 41, 59, 0.68); border: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 13px; font-weight: 700;
+    }
+    .ctrl-hint {
+      font-size: 11.5px; color: #cbd5e1; line-height: 1.55; padding: 10px 12px;
+      border-radius: 12px; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    #gameWrap { display: none; position: fixed; inset: 0; width: 100%; height: 100%; background: #05070c; overflow: hidden; }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+
+    #touchControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 25; }
+    body.is-playing.show-touch #touchControls { display: block; }
+    #joyBase {
+      position: fixed; left: 20px; bottom: 24px; width: 120px; height: 120px;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.5);
+      border: 2px solid rgba(248, 250, 252, 0.35); pointer-events: auto; touch-action: none;
+    }
+    #joyKnob {
+      position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
+      border-radius: 50%; background: rgba(251, 191, 36, 0.88);
+      border: 2px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.45); pointer-events: none;
+    }
+    .touch-btns {
+      position: fixed; right: 18px; bottom: 22px;
+      display: grid; grid-template-columns: 62px 74px; gap: 9px; align-items: end; pointer-events: auto;
+    }
+    .tbtn {
+      border: 2px solid rgba(255, 255, 255, 0.42); border-radius: 50%; color: #fff;
+      font-weight: 900; font-size: 11px; display: flex; align-items: center; justify-content: center;
+      text-align: center; line-height: 1.15; box-shadow: 0 8px 20px rgba(0,0,0,0.45); touch-action: none;
+    }
+    #tBtnShoot { width: 74px; height: 74px; grid-column: 2; grid-row: 1 / span 2; background: rgba(239, 68, 68, 0.8); font-size: 13px; }
+    #tBtnCar { width: 58px; height: 58px; grid-column: 1; grid-row: 1; background: rgba(245, 158, 11, 0.8); }
+    #tBtnWeapon { width: 56px; height: 56px; grid-column: 1; grid-row: 2; background: rgba(56, 189, 248, 0.78); }
+
+    #btnExitPlay {
+      display: none; position: fixed; left: 10px; top: 10px; z-index: 30;
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.68); color: #fff; font-size: 15px; font-weight: 900;
+      align-items: center; justify-content: center; cursor: pointer;
+    }
+    body.is-playing #btnExitPlay { display: flex; }
+
+    #resultOverlay {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(2, 6, 23, 0.88); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 18px;
+    }
+    #resultOverlay.show { display: flex; }
+    .res-card {
+      width: 100%; max-width: 440px; background: #0f172a;
+      border: 1.5px solid rgba(245, 158, 11, 0.5); border-radius: 22px; padding: 20px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+    }
+    .res-title { font-size: 23px; font-weight: 900; margin: 0 0 6px; }
+    .res-sub { font-size: 13px; color: #94a3b8; margin: 0 0 14px; }
+    .rank-list { display: flex; flex-direction: column; gap: 7px; margin: 12px 0 16px; text-align: left; }
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(30, 41, 59, 0.78); border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 13px; font-weight: 800;
+    }
+    .rank-row.first { border-color: rgba(250, 204, 21, 0.65); background: rgba(120, 74, 15, 0.35); }
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 16px); z-index: 80;
+      opacity: 0; pointer-events: none; padding: 9px 16px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fef3c7; font-size: 13px; font-weight: 800; transition: all 0.2s ease; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="back-btn" href="./index.html?v=20261224c">← 허브</a>
+    <div class="brand-title">네온 시티: <span>리스펙트</span></div>
+    <span class="ph-role-chip ph-role-chip-host">👑 방장</span>
+    <span class="ph-role-chip ph-role-chip-guest">🙋 참가자</span>
+    <span class="ph-role-chip ph-role-chip-solo">🤖 싱글</span>
+  </header>
+
+  <main id="lobbyView" class="lobby-only">
+    <section class="card" id="setupCard">
+      <div class="hero-badge">🚨 GTA 2 오마주 · Pseudo-3D 탑다운</div>
+      <h1>네온 시티: 리스펙트</h1>
+      <p class="sub">
+        원작 GTA 2의 <b>도심 → 주거 → 공업 3구역</b>, <b>구역별 3갱단 리스펙트 삼각 대립</b>,
+        <b>배수(×1~×10)</b>, <b>6단계 수배 별(경찰→SWAT→FBI→군대/탱크)</b>,
+        <b>폐차 분쇄기·페인트샵·교회 저장·킬 프렌지</b>를 클린룸 2D 캔버스로 재현했습니다.
+      </p>
+      <div class="feat-grid">
+        <div class="feat-chip">🏙️ 3구역 9미션<small>초록·노랑·빨강 전화</small></div>
+        <div class="feat-chip">★★★★★★ 6수배<small>SWAT·FBI·탱크</small></div>
+        <div class="feat-chip">🔥 특수무기 7종<small>화염·일렉트로·로켓</small></div>
+      </div>
+
+      <label class="lbl" for="inpNick">닉네임</label>
+      <input class="inp" id="inpNick" maxlength="14" placeholder="예: 클로드" />
+
+      <div class="row2">
+        <div>
+          <label class="lbl" for="selStartDistrict">시작 구역 (싱글)</label>
+          <select class="inp" id="selStartDistrict">
+            <option value="0" selected>1. 도심 ($1M 목표)</option>
+            <option value="1">2. 주거·상업 ($3M 목표)</option>
+            <option value="2">3. 공업 ($5M 목표)</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="selTheme">시간대 분위기</label>
+          <select class="inp" id="selTheme">
+            <option value="night" selected>🌃 네온 나이트</option>
+            <option value="dusk">🌆 선셋 더스크</option>
+            <option value="day">🏙️ 레트로 데이</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <button type="button" class="btn-amber" id="btnStartSolo">🎬 싱글 스토리 시작 (원작풍 3구역)</button>
+      </div>
+
+      <div class="divider">멀티플레이 자유 대전 (스토리 없음)</div>
+
+      <button type="button" class="btn-primary" id="btnCreateRoom">👑 멀티 방 만들기 (방장)</button>
+      <div class="row2">
+        <input class="inp" id="inpJoinCode" maxlength="4" placeholder="방 코드 4자리" style="text-transform:uppercase;text-align:center;letter-spacing:0.14em;" />
+        <button type="button" class="btn-sec" id="btnJoinRoom">🙋 코드로 참가</button>
+      </div>
+
+      <div class="ctrl-hint" style="margin-top:12px;">
+        <b>PC 조작</b>: WASD/방향키 이동·드리프트 · <b>Space</b> 사격 · <b>E/F</b> 탑승·하차·공중전화 · <b>Q</b> 무기 변경(7종) · <b>Shift</b> 드리프트 브레이크<br />
+        <b>모바일</b>: 게임 시작 시 좌측 가상 조이스틱 + 우측 사격/탑승/무기 버튼 자동 표시
+      </div>
+    </section>
+
+    <section class="card" id="roomCard" style="display:none;">
+      <div class="room-pill">
+        <div>
+          <div style="font-size:11px;color:#94a3b8;font-weight:800;">멀티 자유 대전 방 코드</div>
+          <div class="room-code" id="lblRoomCode">----</div>
+        </div>
+        <button type="button" class="btn-sec" id="btnCopyCode" style="width:auto;padding:8px 12px;font-size:12px;">복사</button>
+      </div>
+      <div id="hostOnlyConfig" class="host-only">
+        <label class="lbl" for="selDuration">제한 시간 (멀티 자유 대전)</label>
+        <select class="inp" id="selDuration">
+          <option value="60">60초 (스피드전)</option>
+          <option value="90" selected>90초 (기본 추천)</option>
+          <option value="120">120초 (장기 난전)</option>
+        </select>
+      </div>
+      <div class="plist" id="roomPlayerList"></div>
+      <div id="lobbyGuestBannerTarget"></div>
+      <button type="button" class="btn-amber host-only" id="btnStartMulti" style="margin-top:10px;">🔥 자유 대전 시작 (방장 전용)</button>
+      <button type="button" class="btn-danger" id="btnLeaveRoom" style="margin-top:8px;">나가기</button>
+    </section>
+  </main>
+
+  <div id="gameWrap">
+    <canvas id="gameCanvas"></canvas>
+    <button type="button" id="btnExitPlay" aria-label="로비로 나가기">✕</button>
+    <div id="touchControls">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+      <div class="touch-btns">
+        <div class="tbtn" id="tBtnCar">🚗<br/>탑승/전화</div>
+        <div class="tbtn" id="tBtnWeapon">🔫<br/>무기</div>
+        <div class="tbtn" id="tBtnShoot">🔥<br/>사격</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultOverlay">
+    <div class="res-card">
+      <h2 class="res-title" id="resTitle">🏁 경기 종료</h2>
+      <p class="res-sub" id="resSub"></p>
+      <div class="rank-list" id="resRanks"></div>
+      <div id="resultGuestBannerTarget"></div>
+      <div class="row2">
+        <button type="button" class="btn-amber host-only" id="btnRestartMatch">🔄 다시하기</button>
+        <a class="btn-sec" href="./index.html?v=20261224c" style="text-decoration:none;">🎮 다른 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // Clean-room Configuration (Public anon key only; no secrets)
+    // =========================================================================
+    const SUPABASE_URL = "https://vmirnlfsoeaoxhmwhqra.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_6EpJ77lnFxtnn4EyeTVZoQ_Mpdy1w-R";
+    const WORLD_SIZE = 2400;
+    const TILE = 400;
+    const ROAD_W = 136;
+    const BLOCK_S = TILE - ROAD_W;
+    const BLOCK_OFF = ROAD_W / 2;
+
+    // 7 iconic GTA 2-inspired weapons
+    const WEAPONS = [
+      { id: "pistol",  name: "권총",      dmg: 24, cd: 0.25, spd: 720, spread: 0.03, pellets: 1, range: 440, col: "#fde047", inf: true },
+      { id: "uzi",     name: "Uzi",       dmg: 16, cd: 0.09, spd: 750, spread: 0.11, pellets: 1, range: 410, col: "#38bdf8", inf: false },
+      { id: "shotgun", name: "샷건",      dmg: 18, cd: 0.54, spd: 630, spread: 0.29, pellets: 5, range: 265, col: "#fb923c", inf: false },
+      { id: "flame",   name: "화염방사기", dmg: 11, cd: 0.07, spd: 320, spread: 0.22, pellets: 2, range: 175, col: "#f97316", inf: false, isFire: true },
+      { id: "molotov", name: "화염병",    dmg: 65, cd: 0.65, spd: 390, spread: 0.06, pellets: 1, range: 340, col: "#fb7185", inf: false, blast: 82 },
+      { id: "rocket",  name: "로켓런처",  dmg: 120, cd: 0.85, spd: 490, spread: 0.02, pellets: 1, range: 540, col: "#f43f5e", inf: false, blast: 108 },
+      { id: "electro", name: "일렉트로건", dmg: 38, cd: 0.22, spd: 860, spread: 0.02, pellets: 1, range: 370, col: "#22d3ee", inf: false, isElectro: true }
+    ];
+
+    const CAR_TYPES = {
+      sports: { name: "스포츠카",   w: 28, h: 52, maxSpd: 405, accel: 380, turn: 3.15, hp: 140, col: "#ef4444" },
+      sedan:  { name: "세단",       w: 28, h: 54, maxSpd: 325, accel: 280, turn: 2.65, hp: 165, col: "#38bdf8" },
+      van:    { name: "밴",         w: 34, h: 62, maxSpd: 268, accel: 215, turn: 2.25, hp: 230, col: "#cbd5e1" },
+      police: { name: "경찰차",     w: 29, h: 54, maxSpd: 375, accel: 340, turn: 3.0,  hp: 170, col: "#1e293b", siren: "police" },
+      swat:   { name: "SWAT밴",     w: 36, h: 64, maxSpd: 310, accel: 260, turn: 2.4,  hp: 340, col: "#0f172a", siren: "swat" },
+      fbi:    { name: "FBI세단",    w: 30, h: 56, maxSpd: 395, accel: 370, turn: 3.05, hp: 240, col: "#111827", siren: "fbi" },
+      tank:   { name: "군용탱크",   w: 44, h: 74, maxSpd: 225, accel: 170, turn: 1.75, hp: 620, col: "#3f6212", isTank: true }
+    };
+
+    // Authentic 3 Districts & 3-Gang Respect Triangles (based on public GTA 2 wiki design)
+    const DISTRICTS = [
+      {
+        id: "downtown", name: "도심 (Downtown)", cashGoal: 1000000, seed: 20261,
+        accent: "#38bdf8", themeTint: "rgba(56,189,248,0.05)",
+        gangs: [
+          { id: "zaibatsu", name: "자이바츠", color: "#a855f7", carCol: "#7e22ce", rival: "yakuza" },
+          { id: "yakuza",   name: "야쿠자",   color: "#ef4444", carCol: "#b91c1c", rival: "loonies" },
+          { id: "loonies",  name: "루니즈",   color: "#22c55e", carCol: "#15803d", rival: "zaibatsu" }
+        ],
+        missions: [
+          { id: "dt-green",  tier: "green",  phoneColor: "#22c55e", gangIdx: 0, title: "초록 전화 · 자이바츠 배달", brief: "지정 차량 탈취 후 북동 창고 배달", type: "deliver", reward: 120000, repGain: 38, repLoss: 20, target: { x: 1860, y: 400 } },
+          { id: "dt-yellow", tier: "yellow", phoneColor: "#facc15", gangIdx: 1, title: "노랑 전화 · 야쿠자 구역 소탕", brief: "적대 갱단원 4명 제거 (카이팅 주의)", type: "kill_gang", need: 4, reward: 220000, repGain: 45, repLoss: 30, wantedOnAccept: 2 },
+          { id: "dt-red",    tier: "red",    phoneColor: "#ef4444", gangIdx: 2, title: "빨강 전화 · 폐차 분쇄기 반입", brief: "차량 1대를 분쇄기(보라 구역)에 반입!", type: "crush_car", need: 1, reward: 320000, repGain: 50, repLoss: 35, wantedOnAccept: 3 }
+        ]
+      },
+      {
+        id: "residential", name: "주거·상업 (Residential)", cashGoal: 3000000, seed: 20262,
+        accent: "#facc15", themeTint: "rgba(250,204,21,0.045)",
+        gangs: [
+          { id: "zaibatsu",   name: "자이바츠", color: "#a855f7", carCol: "#7e22ce", rival: "rednecks" },
+          { id: "rednecks",   name: "레드넥",   color: "#f97316", carCol: "#c2410c", rival: "scientists" },
+          { id: "scientists", name: "SRS과학자", color: "#38bdf8", carCol: "#0284c7", rival: "zaibatsu" }
+        ],
+        missions: [
+          { id: "rs-green",  tier: "green",  phoneColor: "#22c55e", gangIdx: 1, title: "초록 전화 · 레드넥 현금 회수", brief: "비밀 현금 가방 3개 회수", type: "collect_bags", need: 3, reward: 260000, repGain: 40, repLoss: 24, wantedOnAccept: 2 },
+          { id: "rs-yellow", tier: "yellow", phoneColor: "#facc15", gangIdx: 2, title: "노랑 전화 · SRS 장갑차 폭파", brief: "호위 장갑차 2대 파괴", type: "destroy_cars", need: 2, reward: 420000, repGain: 45, repLoss: 32, wantedOnAccept: 3 },
+          { id: "rs-red",    tier: "red",    phoneColor: "#ef4444", gangIdx: 0, title: "빨강 전화 · 자이바츠 암살자 소탕", brief: "적대 암살자 5명 제거", type: "kill_gang", need: 5, reward: 600000, repGain: 55, repLoss: 40, wantedOnAccept: 4 }
+        ]
+      },
+      {
+        id: "industrial", name: "공업 (Industrial)", cashGoal: 5000000, seed: 20263,
+        accent: "#ef4444", themeTint: "rgba(239,68,68,0.055)",
+        gangs: [
+          { id: "zaibatsu", name: "자이바츠",     color: "#a855f7", carCol: "#7e22ce", rival: "russian" },
+          { id: "russian",  name: "러시안 마피아", color: "#ef4444", carCol: "#991b1b", rival: "krishna" },
+          { id: "krishna",  name: "크리슈나",     color: "#f59e0b", carCol: "#d97706", rival: "zaibatsu" }
+        ],
+        missions: [
+          { id: "in-green",  tier: "green",  phoneColor: "#22c55e", gangIdx: 2, title: "초록 전화 · 수송차 탈취 배달", brief: "무기 수송차를 북동 창고에 배달", type: "deliver", reward: 380000, repGain: 42, repLoss: 26, wantedOnAccept: 2, target: { x: 2000, y: 400 } },
+          { id: "in-yellow", tier: "yellow", phoneColor: "#facc15", gangIdx: 1, title: "노랑 전화 · 마피아 분대 격파", brief: "적대 분대 6명 제거 (FBI/SWAT 출동)", type: "kill_gang", need: 6, reward: 650000, repGain: 48, repLoss: 35, wantedOnAccept: 5 },
+          { id: "in-red",    tier: "red",    phoneColor: "#ef4444", gangIdx: 0, title: "빨강 최종 · 군용 탱크 보스 & 탈출", brief: "보스 탱크 파괴 후 헬기장 탈출!", type: "boss_escape", reward: 1500000, repGain: 70, repLoss: 0, wantedOnAccept: 6, escape: { x: 2000, y: 2000 } }
+        ]
+      }
+    ];
+
+    const myId = (() => {
+      try {
+        let id = localStorage.getItem("partyHubPlayerId");
+        if (!id) { id = "p-" + Math.random().toString(36).slice(2, 10); localStorage.setItem("partyHubPlayerId", id); }
+        return id;
+      } catch (_) { return "p-" + Math.random().toString(36).slice(2, 10); }
+    })();
+
+    // =========================================================================
+    // Game State
+    // =========================================================================
+    const state = {
+      mode: "none", theme: "night", isHost: false, roomCode: "", nickname: "클로드",
+      durationSec: 90, running: false, ended: false, startAt: 0, endAt: 0, clockOffset: 0,
+      players: [], sbClient: null, channel: null, syncTimer: null, rafId: 0, lastFrame: 0,
+      camX: 1200, camY: 1200, shake: 0,
+      districtIdx: 0,
+      me: null,
+      respect: [0, 0, 0], // maps to current district's 3 gangs
+      multiplier: 1,
+      wanted: 0, wantedHeat: 0, wantedDecayTimer: 0,
+      ammo: { pistol: 999, uzi: 90, shotgun: 24, flame: 120, molotov: 6, rocket: 5, electro: 40 },
+      weaponIdx: 0, fireCd: 0,
+      frenzyUntil: 0, frenzyKills: 0,
+      // World
+      buildings: [], payphones: [],
+      paintShop: { x: 1200, y: 1200, r: 58 },
+      crusher: { x: 400, y: 2000, r: 60 },
+      church: { x: 1600, y: 1200, r: 52 },
+      cars: [], npcs: [], bullets: [], particles: [], pickups: [], skids: [], missionBags: [],
+      // Story progression
+      missionIdx: 0, activeMission: null, storyCompleted: false,
+      checkpoint: { x: 1200, y: 1200 },
+      bannerText: "", bannerCol: "#fde047", bannerUntil: 0,
+      nextCopSpawn: 0, carIdSeq: 1, npcIdSeq: 1
+    };
+
+    const keys = {};
+    const touch = { active: false, dx: 0, dy: 0, shoot: false };
+
+    function curDist() { return DISTRICTS[state.districtIdx] || DISTRICTS[0]; }
+    function hostNowMs() { return Date.now() + (state.clockOffset || 0); }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+    function showBanner(msg, col = "#fde047", ms = 2500) {
+      state.bannerText = msg; state.bannerCol = col; state.bannerUntil = performance.now() + ms;
+    }
+
+    let audioCtx = null;
+    function sfx(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        const t = audioCtx.currentTime;
+        if (type === "shot") {
+          o.type = "triangle"; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+          g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          o.start(t); o.stop(t + 0.09);
+        } else if (type === "electro") {
+          o.type = "sawtooth"; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(220, t + 0.11);
+          g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          o.start(t); o.stop(t + 0.12);
+        } else if (type === "boom") {
+          o.type = "sawtooth"; o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(20, t + 0.36);
+          g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+          o.start(t); o.stop(t + 0.38);
+        } else if (type === "cash") {
+          o.type = "sine"; o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(990, t + 0.06);
+          g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+          o.start(t); o.stop(t + 0.2);
+        } else if (type === "mission") {
+          o.type = "triangle"; o.frequency.setValueAtTime(440, t); o.frequency.setValueAtTime(554, t + 0.08); o.frequency.setValueAtTime(659, t + 0.16); o.frequency.setValueAtTime(880, t + 0.24);
+          g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          o.start(t); o.stop(t + 0.42);
+        } else if (type === "save") {
+          o.type = "sine"; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(659, t + 0.12); o.frequency.setValueAtTime(784, t + 0.24);
+          g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+          o.start(t); o.stop(t + 0.5);
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // Procedural District Builder
+    // =========================================================================
+    function seededRand(seed) {
+      let s = seed | 0;
+      return () => {
+        s = (s + 0x6D2B79F5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function buildDistrictWorld(dIdx) {
+      const dist = DISTRICTS[dIdx] || DISTRICTS[0];
+      const rand = seededRand(dist.seed);
+      state.buildings = [];
+      for (let gx = 0; gx < 6; gx++) {
+        for (let gy = 0; gy < 6; gy++) {
+          if (gx === 2 && gy === 2) continue; // central paint/repair plaza
+          if (gx === 3 && gy === 2) continue; // church save plaza
+          const bx = gx * TILE + BLOCK_OFF, by = gy * TILE + BLOCK_OFF;
+          const pad = 16;
+          const x = bx + pad, y = by + pad, w = BLOCK_S - pad * 2, h = BLOCK_S - pad * 2;
+          const gIdx = (y + h / 2 < 1200) ? ((x + w / 2 < 1200) ? 0 : 1) : 2;
+          const g = dist.gangs[gIdx];
+          state.buildings.push({
+            x, y, w, h, gangIdx: gIdx,
+            extrude: 0.14 + rand() * 0.18, // Pseudo-3D building height ratio
+            roofCol: ["#1c2536", "#162032", "#232a3e", "#1b2434"][Math.floor(rand() * 4)],
+            wallCol: ["#0f172a", "#111827", "#1e293b"][Math.floor(rand() * 3)],
+            trimCol: rand() < 0.6 ? g.color : dist.accent,
+            neon: rand() < 0.62,
+            hasHelipad: gx === 4 && gy === 4,
+            ventX: 0.25 + rand() * 0.5,
+            ventY: 0.25 + rand() * 0.5
+          });
+        }
+      }
+      state.paintShop = { x: 1000, y: 1000, r: 58 };
+      state.church    = { x: 1400, y: 1000, r: 52 };
+      state.crusher   = { x: 400,  y: 2000, r: 62 };
+
+      // 3 Tiered Payphones per District (Green -> Yellow -> Red)
+      state.payphones = [
+        { id: dist.missions[0].id, tier: "green",  phoneColor: "#22c55e", x: 800 - 82,  y: 800 + 180, missionIdx: 0 },
+        { id: dist.missions[1].id, tier: "yellow", phoneColor: "#facc15", x: 1600 + 82, y: 400 + 180, missionIdx: 1 },
+        { id: dist.missions[2].id, tier: "red",    phoneColor: "#ef4444", x: 800 + 82,  y: 1600 + 180, missionIdx: 2 }
+      ];
+
+      state.cars = []; state.npcs = []; state.bullets = []; state.particles = [];
+      state.pickups = []; state.skids = []; state.missionBags = [];
+      const roadCenters = [0, 400, 800, 1200, 1600, 2000];
+      const kinds = ["sports", "sedan", "van"];
+      for (let i = 0; i < 14; i++) {
+        const horiz = i % 2 === 0;
+        const r = roadCenters[Math.floor(Math.random() * roadCenters.length)];
+        const pos = 180 + Math.random() * (WORLD_SIZE - 360);
+        const x = horiz ? pos : r + (Math.random() < 0.5 ? -28 : 28);
+        const y = horiz ? r + (Math.random() < 0.5 ? -28 : 28) : pos;
+        const ang = horiz ? (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2) : (Math.random() < 0.5 ? 0 : Math.PI);
+        const gangCol = i < 6 ? dist.gangs[i % 3].carCol : null;
+        spawnCar(kinds[i % kinds.length], x, y, ang, { col: gangCol, aiRole: i < 8 ? "traffic" : null });
+      }
+      spawnCar("sports", 1200 + 78, 1200 - 30, Math.PI / 2, { col: "#ef4444" });
+      spawnCar("police", 400, 800, 0, { aiRole: "police" });
+      spawnCar("police", 1600, 1200, Math.PI / 2, { aiRole: "police" });
+
+      for (let i = 0; i < 20; i++) {
+        const rx = roadCenters[Math.floor(Math.random() * roadCenters.length)];
+        spawnNpc("civ", Math.max(80, Math.min(WORLD_SIZE - 80, rx + (Math.random() < 0.5 ? -58 : 58))), 140 + Math.random() * (WORLD_SIZE - 280));
+      }
+      const anchors = [{ x: 520, y: 400 }, { x: 1600, y: 520 }, { x: 1200, y: 1600 }];
+      dist.gangs.forEach((g, idx) => {
+        const a = anchors[idx];
+        const ld = spawnNpc("gang", a.x, a.y, { gangIdx: idx, col: g.color, isLeader: true, style: "kite" });
+        spawnNpc("gang", a.x + 36, a.y + 18, { gangIdx: idx, col: g.color, leaderId: ld.id, style: "kite" });
+        spawnNpc("gang", a.x - 36, a.y + 18, { gangIdx: idx, col: g.color, leaderId: ld.id, style: "charge" });
+      });
+
+      const pKinds = ["cash", "cash", "med", "armor", "uzi", "shotgun", "flame", "molotov", "rocket", "electro", "frenzy"];
+      for (let i = 0; i < 20; i++) {
+        const r = roadCenters[Math.floor(Math.random() * roadCenters.length)];
+        const horiz = i % 2 === 0;
+        const pos = 220 + Math.random() * (WORLD_SIZE - 440);
+        const pk = pKinds[i % pKinds.length];
+        spawnPickup(pk, horiz ? pos : r, horiz ? r : pos, pk === "cash" ? 25000 : 1);
+      }
+    }
+
+    function spawnCar(kind, x, y, ang = 0, extra = {}) {
+      const def = CAR_TYPES[kind] || CAR_TYPES.sedan;
+      const car = {
+        id: "c-" + (state.carIdSeq++), kind, x, y, ang, spd: 0, vx: 0, vy: 0,
+        w: def.w, h: def.h, hp: def.hp, maxHp: def.hp, col: extra.col || def.col,
+        driverId: null, aiRole: extra.aiRole || null, gangIdx: extra.gangIdx ?? null,
+        patrolIdx: Math.floor(Math.random() * 4), isMissionTarget: !!extra.isMissionTarget,
+        dashUntil: 0, nextDashAt: performance.now() + 4000 + Math.random() * 3000, fireCd: 0
+      };
+      state.cars.push(car); return car;
+    }
+
+    function spawnNpc(role, x, y, extra = {}) {
+      const npc = {
+        id: "n-" + (state.npcIdSeq++), role, gangIdx: extra.gangIdx ?? null,
+        x, y, vx: 0, vy: 0, ang: Math.random() * Math.PI * 2,
+        hp: role === "fbi" ? 95 : (role === "swat" ? 85 : (role === "cop" ? 60 : (role === "gang" ? 65 : 35))),
+        maxHp: role === "fbi" ? 95 : (role === "swat" ? 85 : (role === "cop" ? 60 : (role === "gang" ? 65 : 35))),
+        col: extra.col || (role === "fbi" ? "#e2e8f0" : (role === "swat" ? "#38bdf8" : (role === "cop" ? "#60a5fa" : "#cbd5e1"))),
+        style: extra.style || (role === "swat" || role === "fbi" ? "kite" : "chase"),
+        isLeader: !!extra.isLeader, leaderId: extra.leaderId || null,
+        wanderAng: Math.random() * Math.PI * 2, patrolIdx: Math.floor(Math.random() * 4),
+        fireCd: 0.4 + Math.random() * 0.8, dashUntil: 0,
+        nextDashAt: performance.now() + 3600 + Math.random() * 3000, fleeUntil: 0,
+        isMissionTarget: !!extra.isMissionTarget
+      };
+      state.npcs.push(npc); return npc;
+    }
+
+    function spawnPickup(kind, x, y, val = 10000) {
+      state.pickups.push({ id: "pk-" + Math.random().toString(36).slice(2, 8), kind, x, y, val, bob: Math.random() * Math.PI * 2 });
+    }
+
+    // =========================================================================
+    // Collisions, Wanted (6 Stars), Respect & Explosions
+    // =========================================================================
+    function hitBuildingRect(x, y, r) {
+      for (let i = 0; i < state.buildings.length; i++) {
+        const b = state.buildings[i];
+        const cx = Math.max(b.x, Math.min(x, b.x + b.w));
+        const cy = Math.max(b.y, Math.min(y, b.y + b.h));
+        if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return b;
+      }
+      return null;
+    }
+    function resolveBuildingCircle(obj, r) {
+      for (let i = 0; i < state.buildings.length; i++) {
+        const b = state.buildings[i];
+        const cx = Math.max(b.x, Math.min(obj.x, b.x + b.w));
+        const cy = Math.max(b.y, Math.min(obj.y, b.y + b.h));
+        const dx = obj.x - cx, dy = obj.y - cy, d2 = dx * dx + dy * dy;
+        if (d2 < r * r) {
+          const d = Math.sqrt(d2) || 0.001;
+          obj.x += (dx / d) * (r - d); obj.y += (dy / d) * (r - d);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function addWanted(amount) {
+      state.wantedHeat = Math.min(600, state.wantedHeat + amount);
+      const next = Math.min(6, Math.floor(state.wantedHeat / 80));
+      if (next > state.wanted) {
+        state.wanted = next;
+        const labels = ["", "경찰 출동", "경찰차 추격", "SWAT 투입!", "SWAT 총공세!", "FBI 특수요원!", "군대 & 탱크!"];
+        showBanner(`★${state.wanted} ${labels[state.wanted]}`, state.wanted >= 5 ? "#f43f5e" : "#facc15", 2200);
+      }
+      state.wantedDecayTimer = 15;
+    }
+
+    function changeRespect(gangIdx, delta) {
+      if (gangIdx === null || gangIdx === undefined) return;
+      state.respect[gangIdx] = Math.max(-100, Math.min(100, (state.respect[gangIdx] || 0) + delta));
+    }
+
+    function earnCash(base) {
+      if (!state.me) return;
+      const amt = Math.round(base * state.multiplier);
+      state.me.cash += amt;
+      if (state.mode === "solo" && !state.storyCompleted && state.me.cash >= curDist().cashGoal) {
+        if (state.districtIdx < DISTRICTS.length - 1) {
+          state.districtIdx++;
+          state.missionIdx = 0; state.activeMission = null;
+          state.respect = [0, 0, 0]; state.wanted = 0; state.wantedHeat = 0;
+          state.multiplier = Math.min(10, state.multiplier + 1);
+          buildDistrictWorld(state.districtIdx);
+          state.me.x = 1200; state.me.y = 1200; state.me.carId = null;
+          showBanner(`🎉 다음 구역 해금: ${curDist().name}! (배수 ×${state.multiplier})`, "#4ade80", 3600);
+        }
+      }
+    }
+
+    function spawnExplosion(x, y, radius = 88, ownerId = null) {
+      sfx("boom"); state.shake = Math.min(18, state.shake + 12);
+      for (let i = 0; i < 26; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = 50 + Math.random() * 260;
+        state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.35 + Math.random() * 0.45, maxLife: 0.8, r: 4 + Math.random() * 9, col: i % 3 === 0 ? "#fef08a" : (i % 2 === 0 ? "#fb923c" : "#ef4444") });
+      }
+      for (let i = state.npcs.length - 1; i >= 0; i--) {
+        const n = state.npcs[i], d = Math.hypot(n.x - x, n.y - y);
+        if (d < radius) damageNpc(n, i, (1 - d / radius) * 150, ownerId);
+      }
+      if (state.me && Math.hypot(state.me.x - x, state.me.y - y) < radius * 0.85) damagePlayer(28);
+    }
+
+    function spawnSparks(x, y, col = "#fde047", cnt = 7) {
+      for (let i = 0; i < cnt; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = 40 + Math.random() * 140;
+        state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.16 + Math.random() * 0.16, maxLife: 0.32, r: 2.5, col });
+      }
+    }
+
+    function fireWeapon(ownerId, x, y, ang, weaponIdx, isEnemy = false) {
+      const w = WEAPONS[weaponIdx] || WEAPONS[0];
+      if (!isEnemy && ownerId === myId && !w.inf && performance.now() >= state.frenzyUntil) {
+        if ((state.ammo[w.id] || 0) <= 0) { state.weaponIdx = 0; showBanner("탄약 소진 · 권총 전환", "#fde047", 1100); return; }
+        state.ammo[w.id]--;
+      }
+      if (!isEnemy && ownerId === myId) sfx(w.isElectro ? "electro" : "shot");
+      for (let i = 0; i < w.pellets; i++) {
+        const a = ang + (Math.random() - 0.5) * w.spread;
+        state.bullets.push({
+          x: x + Math.sin(a) * 16, y: y - Math.cos(a) * 16,
+          vx: Math.sin(a) * w.spd, vy: -Math.cos(a) * w.spd,
+          dmg: isEnemy ? 10 : w.dmg, life: w.range / w.spd,
+          col: isEnemy ? "#f87171" : w.col, ownerId, isEnemy, blast: w.blast || 0, isElectro: !!w.isElectro
+        });
+      }
+    }
+
+    function damagePlayer(dmg) {
+      if (!state.me || state.ended) return;
+      if (state.me.armor > 0) { const ab = Math.min(state.me.armor, dmg * 0.72); state.me.armor -= ab; dmg -= ab; }
+      state.me.hp -= dmg; state.shake = Math.min(12, state.shake + 4);
+      if (state.me.hp <= 0) {
+        state.me.hp = 100; state.me.armor = 0; state.me.carId = null;
+        state.me.x = state.checkpoint.x; state.me.y = state.checkpoint.y;
+        state.multiplier = Math.max(1, state.multiplier - 1);
+        state.wanted = Math.max(0, state.wanted - 1); state.wantedHeat = state.wanted * 80;
+        showBanner("💀 쓰러졌습니다! 교회 부활 (배수 -1)", "#f87171", 2400);
+      }
+    }
+
+    function damageNpc(n, idx, dmg, ownerId) {
+      n.hp -= dmg;
+      if (n.role === "civ") n.fleeUntil = performance.now() + 5000;
+      if (n.hp <= 0) {
+        spawnSparks(n.x, n.y, n.col, 10);
+        state.npcs.splice(idx, 1);
+        if (ownerId === myId && state.me) {
+          state.me.kills++;
+          const base = n.role === "fbi" ? 18000 : (n.role === "swat" ? 12000 : (n.role === "cop" ? 8000 : (n.role === "gang" ? 10000 : 3000)));
+          earnCash(base); sfx("cash");
+          if (performance.now() < state.frenzyUntil) {
+            state.frenzyKills++;
+            if (state.frenzyKills % 4 === 0) state.multiplier = Math.min(10, state.multiplier + 1);
+          }
+          if (n.role === "gang" && n.gangIdx !== null) {
+            changeRespect(n.gangIdx, -16);
+            changeRespect((n.gangIdx + 1) % 3, 10);
+            if (state.activeMission && state.activeMission.type === "kill_gang") {
+              state.activeMission.progress++;
+              if (state.activeMission.progress >= state.activeMission.need) completeStoryMission();
+            }
+          } else if (n.role === "cop" || n.role === "swat" || n.role === "fbi") addWanted(52);
+          else if (n.role === "civ") addWanted(32);
+        }
+      }
+    }
+
+    function acceptStoryMission(phone) {
+      if (state.mode !== "solo" || state.activeMission || state.storyCompleted) return;
+      const dist = curDist();
+      const m = dist.missions[state.missionIdx];
+      if (!m || phone.id !== m.id) { showBanner("현재 단계 공중전화를 받으세요!", "#fde047", 1500); return; }
+      sfx("mission");
+      state.activeMission = { ...m, stage: "active", progress: 0 };
+      showBanner(`📞 ${m.title} — ${m.brief}`, m.phoneColor, 3400);
+      if (m.wantedOnAccept) { state.wanted = Math.max(state.wanted, m.wantedOnAccept); state.wantedHeat = Math.max(state.wantedHeat, m.wantedOnAccept * 80); }
+      if (m.type === "deliver") {
+        if (!state.me.carId) spawnCar("sports", phone.x + 58, phone.y, 0, { col: dist.gangs[m.gangIdx].carCol, isMissionTarget: true });
+      } else if (m.type === "kill_gang") {
+        const gIdx = (m.gangIdx + 1) % 3;
+        for (let i = 0; i < m.need; i++) spawnNpc("gang", 1600 + (i - 1.5) * 68, 520 + (i % 2) * 70, { gangIdx: gIdx, col: dist.gangs[gIdx].color, style: i % 2 === 0 ? "kite" : "charge", isMissionTarget: true });
+      } else if (m.type === "collect_bags") {
+        state.missionBags = [{ x: 1600, y: 1200 }, { x: 2000, y: 800 }, { x: 1200, y: 400 }];
+      } else if (m.type === "destroy_cars") {
+        spawnCar("swat", 800, 2000, Math.PI / 2, { aiRole: "escort", isMissionTarget: true, col: "#f59e0b" });
+        spawnCar("swat", 1600, 2000, -Math.PI / 2, { aiRole: "escort", isMissionTarget: true, col: "#f59e0b" });
+      } else if (m.type === "boss_escape") {
+        spawnCar("tank", 1200, 1600, 0, { aiRole: "boss", isMissionTarget: true });
+        spawnNpc("fbi", 1130, 1600, { style: "kite" });
+        spawnNpc("swat", 1270, 1600, { style: "kite" });
+      }
+    }
+
+    function completeStoryMission() {
+      const m = state.activeMission; if (!m) return;
+      sfx("mission");
+      state.multiplier = Math.min(10, state.multiplier + 1);
+      earnCash(m.reward);
+      changeRespect(m.gangIdx, m.repGain);
+      if (m.repLoss) changeRespect((m.gangIdx + 1) % 3, -m.repLoss);
+      state.wanted = 0; state.wantedHeat = 0;
+      state.activeMission = null; state.missionBags = [];
+      state.missionIdx++;
+      if (state.missionIdx >= curDist().missions.length) {
+        if (state.districtIdx >= DISTRICTS.length - 1) {
+          state.storyCompleted = true;
+          showBanner(`🏆 GTA 2 전 구역 정복! 최종 ×${state.multiplier}`, "#4ade80", 3500);
+          setTimeout(() => finishMatch("STORY_CLEAR"), 1200);
+        } else {
+          state.districtIdx++; state.missionIdx = 0;
+          state.respect = [0, 0, 0];
+          buildDistrictWorld(state.districtIdx);
+          state.me.x = 1200; state.me.y = 1200; state.me.carId = null;
+          showBanner(`✅ 구역 클리어! → ${curDist().name} 진입!`, "#4ade80", 3500);
+        }
+      } else {
+        showBanner(`✅ 미션 완료! 배수 ×${state.multiplier} · 다음 전화로 이동`, "#4ade80", 3200);
+      }
+    }
+
+    function toggleEnterCarOrPhone() {
+      if (!state.me || !state.running || state.ended) return;
+      if (state.me.carId) {
+        const car = state.cars.find((c) => c.id === state.me.carId);
+        if (car) {
+          // Car Crusher check!
+          if (Math.hypot(car.x - state.crusher.x, car.y - state.crusher.y) < state.crusher.r) {
+            spawnExplosion(car.x, car.y, 55, myId);
+            earnCash(80000);
+            changeRespect(0, 15); changeRespect(1, 15); changeRespect(2, 15);
+            showBanner("🗜️ 차량 분쇄 완료! +$80,000 · 전 세력 리스펙트+", "#c084fc", 2400);
+            if (state.activeMission && state.activeMission.type === "crush_car") completeStoryMission();
+            state.cars = state.cars.filter((x) => x.id !== car.id);
+            state.me.carId = null; return;
+          }
+          car.driverId = null;
+          state.me.x = car.x + Math.cos(car.ang) * (car.w + 18);
+          state.me.y = car.y + Math.sin(car.ang) * (car.w + 18);
+          resolveBuildingCircle(state.me, 12);
+        }
+        state.me.carId = null; return;
+      }
+      if (state.mode === "solo" && !state.activeMission && !state.storyCompleted) {
+        const phone = state.payphones.find((p) => p.missionIdx === state.missionIdx && Math.hypot(p.x - state.me.x, p.y - state.me.y) < 62);
+        if (phone) { acceptStoryMission(phone); return; }
+      }
+      let best = null, bestD = 72;
+      for (const c of state.cars) {
+        if (c.hp <= 0 || (c.driverId && c.driverId !== myId)) continue;
+        const d = Math.hypot(c.x - state.me.x, c.y - state.me.y);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (best) {
+        best.driverId = myId; best.aiRole = null; state.me.carId = best.id;
+        if (best.kind === "police" || best.kind === "swat" || best.kind === "fbi" || best.kind === "tank") addWanted(75);
+      }
+    }
+
+    function cycleWeapon() {
+      for (let i = 1; i <= WEAPONS.length; i++) {
+        const idx = (state.weaponIdx + i) % WEAPONS.length;
+        const w = WEAPONS[idx];
+        if (w.inf || (state.ammo[w.id] || 0) > 0 || performance.now() < state.frenzyUntil) {
+          state.weaponIdx = idx; showBanner(`무기: ${w.name}`, w.col, 900); return;
+        }
+      }
+    }
+
+    // =========================================================================
+    // Simulation Loop (12 AI Movement Patterns + 6-Star Wanted Escalation)
+    // =========================================================================
+    const PATROL_PTS = [{ x: 400, y: 400 }, { x: 2000, y: 400 }, { x: 2000, y: 2000 }, { x: 400, y: 2000 }];
+    function getCoverPoint(fx, fy, tx, ty) {
+      let best = null, bestD = Infinity;
+      for (const b of state.buildings) {
+        const bx = b.x + b.w / 2, by = b.y + b.h / 2;
+        if (Math.hypot(bx - fx, by - fy) > 380) continue;
+        const cx = tx < bx ? b.x + b.w + 18 : b.x - 18;
+        const cy = ty < by ? b.y + b.h + 18 : b.y - 18;
+        const d = Math.hypot(cx - fx, cy - fy);
+        if (d < bestD) { bestD = d; best = { x: cx, y: cy }; }
+      }
+      return best;
+    }
+
+    function updateSim(dt, nowMs) {
+      if (!state.me || state.ended) return;
+      if (state.mode === "multi" && state.endAt && hostNowMs() >= state.endAt) {
+        if (state.isHost) { broadcastMsg("match_end", { results: getSortedPlayers() }); finishMatch("TIME_UP"); }
+        return;
+      }
+
+      let ix = 0, iy = 0;
+      if (keys["KeyA"] || keys["ArrowLeft"]) ix -= 1;
+      if (keys["KeyD"] || keys["ArrowRight"]) ix += 1;
+      if (keys["KeyW"] || keys["ArrowUp"]) iy -= 1;
+      if (keys["KeyS"] || keys["ArrowDown"]) iy += 1;
+      if (touch.active) { ix = touch.dx; iy = touch.dy; }
+      const ilen = Math.hypot(ix, iy);
+      if (ilen > 1) { ix /= ilen; iy /= ilen; }
+      const wantShoot = !!(keys["Space"] || touch.shoot);
+      const wantBrake = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+
+      const meCar = state.me.carId ? state.cars.find((c) => c.id === state.me.carId) : null;
+      if (meCar) {
+        const def = CAR_TYPES[meCar.kind] || CAR_TYPES.sedan;
+        let throttle = -iy, steer = ix;
+        if (touch.active && ilen > 0.2) {
+          const desired = Math.atan2(ix, -iy);
+          let diff = desired - meCar.ang;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          steer = Math.max(-1, Math.min(1, diff * 2.4));
+          throttle = Math.min(1, ilen);
+        }
+        if (wantBrake) meCar.spd *= Math.pow(0.08, dt);
+        else if (Math.abs(throttle) > 0.05) meCar.spd += throttle * def.accel * dt;
+        else meCar.spd *= Math.pow(0.28, dt);
+        meCar.spd = Math.max(-def.maxSpd * 0.45, Math.min(def.maxSpd, meCar.spd));
+        if (Math.abs(meCar.spd) > 10) {
+          meCar.ang += steer * def.turn * (meCar.spd > 0 ? 1 : -1) * Math.min(1, Math.abs(meCar.spd) / 95) * dt;
+        }
+        const dx = Math.sin(meCar.ang), dy = -Math.cos(meCar.ang);
+        const grip = wantBrake ? 2.1 : 6.2; // crisp arcade GTA 2 drift slide!
+        meCar.vx += (dx * meCar.spd - meCar.vx) * Math.min(1, grip * dt);
+        meCar.vy += (dy * meCar.spd - meCar.vy) * Math.min(1, grip * dt);
+        meCar.x = Math.max(40, Math.min(WORLD_SIZE - 40, meCar.x + meCar.vx * dt));
+        meCar.y = Math.max(40, Math.min(WORLD_SIZE - 40, meCar.y + meCar.vy * dt));
+        if (resolveBuildingCircle(meCar, meCar.w * 0.62)) {
+          meCar.spd *= -0.35; meCar.vx *= -0.35; meCar.vy *= -0.35;
+          meCar.hp -= Math.abs(meCar.spd) > 80 ? 8 : 2;
+          spawnSparks(meCar.x, meCar.y, "#fde047", 4);
+        }
+        if ((wantBrake || Math.abs(steer) > 0.85) && Math.abs(meCar.spd) > 165) {
+          state.skids.push({ x: meCar.x, y: meCar.y, life: 2.2 });
+        }
+        state.me.x = meCar.x; state.me.y = meCar.y; state.me.ang = meCar.ang;
+
+        // Paint & Spray shop ($5,000 homage)
+        if (Math.hypot(meCar.x - state.paintShop.x, meCar.y - state.paintShop.y) < state.paintShop.r && (meCar.hp < meCar.maxHp || state.wanted > 0)) {
+          if (state.me.cash >= 5000) state.me.cash -= 5000;
+          meCar.hp = meCar.maxHp; state.wanted = 0; state.wantedHeat = 0;
+          meCar.col = ["#38bdf8", "#a855f7", "#10b981", "#f472b6", "#facc15"][Math.floor(Math.random() * 5)];
+          sfx("cash"); showBanner("🎨 도색 & 수리 완료! 수배 해제", "#38bdf8", 2000);
+        }
+      } else {
+        const footSpd = 192;
+        state.me.x = Math.max(30, Math.min(WORLD_SIZE - 30, state.me.x + ix * footSpd * dt));
+        state.me.y = Math.max(30, Math.min(WORLD_SIZE - 30, state.me.y + iy * footSpd * dt));
+        resolveBuildingCircle(state.me, 12);
+        if (ilen > 0.12) state.me.ang = Math.atan2(ix, -iy);
+      }
+
+      // Church Save Zone
+      if (Math.hypot(state.me.x - state.church.x, state.me.y - state.church.y) < state.church.r && (state.me.hp < 100 || state.checkpoint.x !== state.church.x)) {
+        state.me.hp = 100; state.checkpoint = { x: state.church.x, y: state.church.y };
+        sfx("save"); showBanner("⛪ 교회 저장 완료! 체력 회복", "#fde68a", 2000);
+      }
+
+      // Shoot (Drive-by & On-foot)
+      state.fireCd = Math.max(0, state.fireCd - dt);
+      if (wantShoot && state.fireCd <= 0) {
+        let aimAng = state.me.ang, bestT = null, bestD = 340;
+        for (const n of state.npcs) {
+          if (n.role === "civ") continue;
+          const d = Math.hypot(n.x - state.me.x, n.y - state.me.y);
+          if (d < bestD) { bestD = d; bestT = n; }
+        }
+        if (state.mode === "multi") {
+          for (const pl of state.players) {
+            if (pl.id === myId) continue;
+            const d = Math.hypot(pl.x - state.me.x, pl.y - state.me.y);
+            if (d < bestD) { bestD = d; bestT = pl; }
+          }
+        }
+        if (bestT) aimAng = Math.atan2(bestT.x - state.me.x, -(bestT.y - state.me.y));
+        const w = WEAPONS[state.weaponIdx] || WEAPONS[0];
+        fireWeapon(myId, state.me.x, state.me.y, aimAng, state.weaponIdx, false);
+        state.fireCd = performance.now() < state.frenzyUntil ? w.cd * 0.65 : w.cd;
+        if (state.wanted === 0 && Math.random() < 0.14) addWanted(15);
+      }
+
+      // Auto-accept story payphone on foot
+      if (state.mode === "solo" && !state.activeMission && !state.storyCompleted && !meCar) {
+        const phone = state.payphones.find((p) => p.missionIdx === state.missionIdx && Math.hypot(p.x - state.me.x, p.y - state.me.y) < 34);
+        if (phone) acceptStoryMission(phone);
+      }
+
+      // Mission progress checks
+      if (state.activeMission) {
+        const m = state.activeMission;
+        if (m.type === "deliver" && meCar && Math.hypot(meCar.x - m.target.x, meCar.y - m.target.y) < 62) completeStoryMission();
+        else if (m.type === "collect_bags") {
+          for (let i = state.missionBags.length - 1; i >= 0; i--) {
+            if (Math.hypot(state.missionBags[i].x - state.me.x, state.missionBags[i].y - state.me.y) < 38) {
+              state.missionBags.splice(i, 1); m.progress++; sfx("cash");
+              if (m.progress >= m.need) completeStoryMission();
+            }
+          }
+        } else if (m.type === "boss_escape" && m.stage === "escape" && Math.hypot(state.me.x - m.escape.x, state.me.y - m.escape.y) < 72) {
+          completeStoryMission();
+        }
+      }
+
+      // Wanted decay & 6-Star Escalation Spawning (Cop -> SWAT -> FBI -> Army Tank)
+      if (state.wanted > 0) {
+        state.wantedDecayTimer -= dt;
+        if (state.wantedDecayTimer <= 0) {
+          state.wantedHeat = Math.max(0, state.wantedHeat - 16 * dt);
+          state.wanted = Math.min(6, Math.floor(state.wantedHeat / 80));
+        }
+        if (nowMs >= state.nextCopSpawn && state.npcs.filter((n) => ["cop", "swat", "fbi"].includes(n.role)).length < 2 + state.wanted * 2) {
+          const ang = Math.random() * Math.PI * 2;
+          const sx = Math.max(80, Math.min(WORLD_SIZE - 80, state.me.x + Math.cos(ang) * 470));
+          const sy = Math.max(80, Math.min(WORLD_SIZE - 80, state.me.y + Math.sin(ang) * 470));
+          const role = state.wanted >= 5 ? "fbi" : (state.wanted >= 3 ? "swat" : "cop");
+          spawnNpc(role, sx, sy, { style: role === "cop" ? "chase" : "kite" });
+          if (state.wanted === 6 && state.cars.filter((c) => c.kind === "tank").length < 2) {
+            spawnCar("tank", sx, sy, 0, { aiRole: "boss" });
+          } else if (state.wanted >= 5 && state.cars.filter((c) => c.kind === "fbi").length < 2) {
+            spawnCar("fbi", sx, sy, 0, { aiRole: "police" });
+          }
+          state.nextCopSpawn = nowMs + 4200;
+        }
+      }
+
+      // AI Cars
+      for (let i = state.cars.length - 1; i >= 0; i--) {
+        const c = state.cars[i];
+        if (c.hp <= 0) {
+          spawnExplosion(c.x, c.y, 96, myId);
+          if (c.driverId === myId) state.me.carId = null;
+          if (c.aiRole === "escort" && state.activeMission && state.activeMission.type === "destroy_cars") {
+            state.activeMission.progress++;
+            if (state.activeMission.progress >= state.activeMission.need) completeStoryMission();
+          } else if (c.aiRole === "boss" && state.activeMission && state.activeMission.type === "boss_escape") {
+            state.activeMission.stage = "escape";
+            showBanner("보스 탱크 파괴! 헬기장(노란 핑)으로 탈출!", "#4ade80", 3200);
+          }
+          state.cars.splice(i, 1); continue;
+        }
+        if (c.driverId === myId || !c.aiRole) continue;
+        const def = CAR_TYPES[c.kind] || CAR_TYPES.sedan;
+        const dMe = Math.hypot(state.me.x - c.x, state.me.y - c.y);
+        let tx = c.x, ty = c.y, desiredSpd = 110;
+        if ((c.aiRole === "police" && state.wanted > 0 && dMe < 760) || c.aiRole === "boss") {
+          tx = state.me.x + (meCar ? meCar.vx * 0.45 : 0);
+          ty = state.me.y + (meCar ? meCar.vy * 0.45 : 0);
+          if (nowMs >= c.nextDashAt && dMe < 440) { c.dashUntil = nowMs + 1600; c.nextDashAt = nowMs + 5200; }
+          desiredSpd = nowMs < c.dashUntil ? def.maxSpd * 0.92 : def.maxSpd * 0.62;
+          if (c.kind === "tank" || c.aiRole === "boss") {
+            c.fireCd -= dt;
+            if (c.fireCd <= 0 && dMe < 380) {
+              fireWeapon(c.id, c.x, c.y, Math.atan2(state.me.x - c.x, -(state.me.y - c.y)), 5, true);
+              c.fireCd = 1.65;
+            }
+          }
+        } else {
+          const wp = PATROL_PTS[c.patrolIdx % PATROL_PTS.length];
+          tx = wp.x; ty = wp.y;
+          if (Math.hypot(tx - c.x, ty - c.y) < 110) c.patrolIdx = (c.patrolIdx + 1) % PATROL_PTS.length;
+          desiredSpd = c.aiRole === "traffic" ? 95 : 138;
+        }
+        const tAng = Math.atan2(tx - c.x, -(ty - c.y));
+        let diff = tAng - c.ang;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        c.ang += Math.max(-def.turn * dt, Math.min(def.turn * dt, diff));
+        c.spd += (desiredSpd - c.spd) * Math.min(1, 3 * dt);
+        c.vx = Math.sin(c.ang) * c.spd; c.vy = -Math.cos(c.ang) * c.spd;
+        c.x = Math.max(40, Math.min(WORLD_SIZE - 40, c.x + c.vx * dt));
+        c.y = Math.max(40, Math.min(WORLD_SIZE - 40, c.y + c.vy * dt));
+        if (resolveBuildingCircle(c, c.w * 0.65)) c.patrolIdx = (c.patrolIdx + 1) % PATROL_PTS.length;
+      }
+
+      // Ramming
+      for (const c of state.cars) {
+        const sp = Math.hypot(c.vx, c.vy);
+        if (sp < 75) continue;
+        for (let i = state.npcs.length - 1; i >= 0; i--) {
+          if (Math.hypot(state.npcs[i].x - c.x, state.npcs[i].y - c.y) < c.w * 0.68) damageNpc(state.npcs[i], i, sp * 0.7, c.driverId);
+        }
+      }
+
+      // AI NPCs (ALL 12 movement patterns)
+      for (let i = 0; i < state.npcs.length; i++) {
+        const n = state.npcs[i];
+        const dxMe = state.me.x - n.x, dyMe = state.me.y - n.y;
+        const dMe = Math.hypot(dxMe, dyMe) || 1;
+        const gangHostile = n.role === "gang" && ((state.respect[n.gangIdx] || 0) <= -25 || n.isMissionTarget);
+        const isHostile = (n.role === "cop" || n.role === "swat" || n.role === "fbi") ? state.wanted > 0 : gangHostile;
+        let mx = 0, my = 0, spd = 76;
+
+        if (n.role === "civ") {
+          if (nowMs < n.fleeUntil && dMe < 290) { mx -= dxMe / dMe; my -= dyMe / dMe; spd = 140; }
+          else { n.wanderAng += (Math.random() - 0.5) * 2.1 * dt; mx += Math.cos(n.wanderAng); my += Math.sin(n.wanderAng); spd = 48; }
+        } else if (isHostile && dMe < 580) {
+          if (n.hp < n.maxHp * 0.35) {
+            const cov = getCoverPoint(n.x, n.y, state.me.x, state.me.y);
+            if (cov) { const cdx = cov.x - n.x, cdy = cov.y - n.y, cd = Math.hypot(cdx, cdy) || 1; mx += cdx / cd; my += cdy / cd; spd = 115; }
+          } else if (n.style === "kite") {
+            const ideal = n.role === "fbi" ? 240 : (n.role === "swat" ? 225 : 195);
+            if (dMe < ideal - 28) { mx -= (dxMe / dMe) * 1.1; my -= (dyMe / dMe) * 1.1; }
+            else if (dMe > ideal + 45) { mx += (dxMe / dMe) * 0.9; my += (dyMe / dMe) * 0.9; }
+            const dir = (n.id.charCodeAt(2) % 2 === 0) ? 1 : -1;
+            mx += (-dyMe / dMe) * 0.85 * dir; my += (dxMe / dMe) * 0.85 * dir;
+            spd = n.role === "fbi" ? 124 : 108;
+          } else if (n.style === "charge") {
+            if (nowMs >= n.nextDashAt && dMe < 280) { n.dashUntil = nowMs + 750; n.nextDashAt = nowMs + 3600; }
+            mx += dxMe / dMe; my += dyMe / dMe; spd = nowMs < n.dashUntil ? 215 : 120;
+          } else { mx += dxMe / dMe; my += dyMe / dMe; spd = 110; }
+
+          n.fireCd -= dt;
+          if (n.fireCd <= 0 && dMe < 330) {
+            fireWeapon(n.id, n.x, n.y, Math.atan2(dxMe, -dyMe), 0, true);
+            n.fireCd = n.role === "fbi" ? 0.55 : (n.role === "swat" ? 0.8 : 1.15);
+          }
+        } else if (n.leaderId) {
+          const ld = state.npcs.find((x) => x.id === n.leaderId);
+          if (ld) { const ldx = ld.x - n.x, ldy = ld.y - n.y, ldD = Math.hypot(ldx, ldy); if (ldD > 46) { mx += ldx / ldD; my += ldy / ldD; spd = 72; } }
+        } else if (n.role === "cop") {
+          const wp = PATROL_PTS[n.patrolIdx % PATROL_PTS.length];
+          const pdx = wp.x - n.x, pdy = wp.y - n.y, pd = Math.hypot(pdx, pdy) || 1;
+          if (pd < 80) n.patrolIdx = (n.patrolIdx + 1) % PATROL_PTS.length;
+          mx += pdx / pd; my += pdy / pd; spd = 62;
+        } else { n.wanderAng += (Math.random() - 0.5) * 1.4 * dt; mx += Math.cos(n.wanderAng); my += Math.sin(n.wanderAng); spd = 42; }
+
+        let sepX = 0, sepY = 0, cohX = 0, cohY = 0, mates = 0;
+        for (let j = 0; j < state.npcs.length; j++) {
+          if (i === j) continue;
+          const o = state.npcs[j], dx = n.x - o.x, dy = n.y - o.y, d = Math.hypot(dx, dy);
+          if (d > 0.01 && d < 32) { sepX += (dx / d) * ((32 - d) / 32) * 1.8; sepY += (dy / d) * ((32 - d) / 32) * 1.8; }
+          if (n.role === "gang" && o.role === "gang" && o.gangIdx === n.gangIdx && d < 140) { cohX += o.x; cohY += o.y; mates++; }
+        }
+        mx += sepX; my += sepY;
+        if (mates > 0) { mx += (((cohX / mates) - n.x) / 160) * 0.45; my += (((cohY / mates) - n.y) / 160) * 0.45; }
+        const ml = Math.hypot(mx, my);
+        if (ml > 0.05) {
+          n.vx = (mx / ml) * spd; n.vy = (my / ml) * spd;
+          n.x = Math.max(30, Math.min(WORLD_SIZE - 30, n.x + n.vx * dt));
+          n.y = Math.max(30, Math.min(WORLD_SIZE - 30, n.y + n.vy * dt));
+          resolveBuildingCircle(n, 11); n.ang = Math.atan2(n.vx, -n.vy);
+        }
+      }
+
+      // Bullets
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        if (b.life <= 0 || hitBuildingRect(b.x, b.y, 4)) {
+          if (b.blast) spawnExplosion(b.x, b.y, b.blast, b.ownerId);
+          else spawnSparks(b.x, b.y, b.col, 3);
+          state.bullets.splice(i, 1); continue;
+        }
+        let hit = false;
+        for (const c of state.cars) {
+          if (c.driverId === b.ownerId) continue;
+          if (Math.hypot(b.x - c.x, b.y - c.y) < c.w * 0.65) {
+            c.hp -= b.dmg;
+            if (b.blast) spawnExplosion(b.x, b.y, b.blast, b.ownerId);
+            else spawnSparks(b.x, b.y, "#fde047", 4);
+            hit = true; break;
+          }
+        }
+        if (hit) { state.bullets.splice(i, 1); continue; }
+        if (b.isEnemy) {
+          if (Math.hypot(b.x - state.me.x, b.y - state.me.y) < 16) { damagePlayer(b.dmg); state.bullets.splice(i, 1); }
+        } else {
+          for (let j = state.npcs.length - 1; j >= 0; j--) {
+            if (Math.hypot(b.x - state.npcs[j].x, b.y - state.npcs[j].y) < 16) {
+              if (b.blast) spawnExplosion(b.x, b.y, b.blast, b.ownerId);
+              else {
+                if (b.isElectro) spawnSparks(state.npcs[j].x, state.npcs[j].y, "#22d3ee", 9);
+                damageNpc(state.npcs[j], j, b.dmg, b.ownerId);
+              }
+              hit = true; break;
+            }
+          }
+          if (hit) { state.bullets.splice(i, 1); continue; }
+          if (state.mode === "multi" && b.ownerId === myId) {
+            for (const pl of state.players) {
+              if (pl.id === myId) continue;
+              if (Math.hypot(b.x - pl.x, b.y - pl.y) < 18) {
+                broadcastMsg("pvp_hit", { fromId: myId, targetId: pl.id, dmg: b.dmg });
+                spawnSparks(b.x, b.y, "#f87171", 6); state.bullets.splice(i, 1); break;
+              }
+            }
+          }
+        }
+      }
+
+      // Pickups (including Kill Frenzy!)
+      for (let i = state.pickups.length - 1; i >= 0; i--) {
+        const p = state.pickups[i]; p.bob += dt * 4;
+        if (Math.hypot(p.x - state.me.x, p.y - state.me.y) < 28) {
+          if (p.kind === "cash") { earnCash(p.val); sfx("cash"); showBanner(`+$${(p.val * state.multiplier).toLocaleString()}`, "#4ade80", 950); }
+          else if (p.kind === "med") { state.me.hp = Math.min(100, state.me.hp + 50); showBanner("+체력 회복", "#4ade80", 900); }
+          else if (p.kind === "armor") { state.me.armor = 100; showBanner("+방탄복 장착", "#38bdf8", 900); }
+          else if (p.kind === "frenzy") { state.frenzyUntil = nowMs + 18000; state.frenzyKills = 0; showBanner("💀 킬 프렌지! 18초간 탄약 무한·연사!", "#f43f5e", 2600); }
+          else { state.ammo[p.kind] = (state.ammo[p.kind] || 0) + (p.kind === "uzi" ? 60 : (p.kind === "flame" ? 100 : (p.kind === "electro" ? 30 : 8))); showBanner(`+${p.kind.toUpperCase()} 탄약 획득`, "#fde047", 1000); }
+          state.pickups.splice(i, 1);
+        }
+      }
+
+      state.particles = state.particles.filter((p) => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; return p.life > 0; });
+      state.skids = state.skids.filter((s) => { s.life -= dt; return s.life > 0; });
+      state.camX += (state.me.x - state.camX) * Math.min(1, dt * 8.5);
+      state.camY += (state.me.y - state.camY) * Math.min(1, dt * 8.5);
+      state.shake = Math.max(0, state.shake - dt * 28);
+
+      const selfE = state.players.find((p) => p.id === myId);
+      if (selfE) { selfE.x = state.me.x; selfE.y = state.me.y; selfE.ang = state.me.ang; selfE.cash = state.me.cash; selfE.kills = state.me.kills; selfE.hp = state.me.hp; }
+    }
+
+    // =========================================================================
+    // Pseudo-3D Extruded Top-Down Renderer & Full In-Canvas HUD
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    let CW = 360, CH = 640;
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      CW = window.innerWidth; CH = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(CW * dpr)); canvas.height = Math.max(1, Math.floor(CH * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function drawBuildingPseudo3D(b) {
+      const bx = b.x, by = b.y, bw = b.w, bh = b.h;
+      // Sidewalk base
+      ctx.fillStyle = state.theme === "day" ? "#64748b" : "#27303f";
+      ctx.fillRect(bx - 12, by - 12, bw + 24, bh + 24);
+      // Drop shadow
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(bx + 10, by + 12, bw, bh);
+
+      // Pseudo-3D roof extrusion offset away from camera center (authentic GTA 2 perspective!)
+      const cx = bx + bw / 2, cy = by + bh / 2;
+      const ex = (cx - state.camX) * b.extrude;
+      const ey = (cy - state.camY) * b.extrude;
+      const rx = bx + ex, ry = by + ey;
+
+      // Extruded 4 side walls connecting base -> roof
+      ctx.fillStyle = b.wallCol;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(rx + bw, ry); ctx.lineTo(rx, ry); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(rx + bw, ry + bh); ctx.lineTo(rx, ry + bh); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by + bh); ctx.lineTo(rx, ry + bh); ctx.lineTo(rx, ry); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(rx + bw, ry + bh); ctx.lineTo(rx + bw, ry); ctx.closePath(); ctx.fill();
+
+      // Roof top face
+      ctx.fillStyle = b.roofCol;
+      ctx.fillRect(rx, ry, bw, bh);
+      ctx.strokeStyle = b.neon ? b.trimCol : "rgba(148,163,184,0.32)";
+      ctx.lineWidth = b.neon ? 3.2 : 1.5;
+      ctx.strokeRect(rx + 2, ry + 2, bw - 4, bh - 4);
+      // Rooftop AC vent detail
+      ctx.fillStyle = "rgba(15,23,42,0.75)";
+      ctx.fillRect(rx + bw * b.ventX - 18, ry + bh * b.ventY - 12, 36, 24);
+      if (b.hasHelipad) {
+        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rx + bw / 2, ry + bh / 2, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#facc15"; ctx.font = "900 32px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("H", rx + bw / 2, ry + bh / 2 + 11);
+      }
+    }
+
+    function render(nowMs) {
+      const dist = curDist();
+      ctx.fillStyle = state.theme === "day" ? "#334155" : (state.theme === "dusk" ? "#232836" : "#121620");
+      ctx.fillRect(0, 0, CW, CH);
+
+      const ox = CW / 2 - state.camX + (state.shake > 0.2 ? (Math.random() - 0.5) * state.shake : 0);
+      const oy = CH / 2 - state.camY + (state.shake > 0.2 ? (Math.random() - 0.5) * state.shake : 0);
+      ctx.save(); ctx.translate(ox, oy);
+
+      // Subtle district tint & roads
+      ctx.fillStyle = dist.themeTint; ctx.fillRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+      ctx.strokeStyle = state.theme === "day" ? "#facc15" : "rgba(250,204,21,0.52)";
+      ctx.lineWidth = 3; ctx.setLineDash([24, 24]);
+      for (let g = 0; g <= WORLD_SIZE; g += TILE) {
+        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(WORLD_SIZE, g); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, WORLD_SIZE); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Paint & Spray, Church Save, Car Crusher
+      drawSpecialZone(state.paintShop.x, state.paintShop.y, state.paintShop.r, "#38bdf8", "🎨 도색/수리", "$5,000 · 수배해제");
+      drawSpecialZone(state.church.x, state.church.y, state.church.r, "#fde047", "⛪ 교회 저장", "체력회복 · 체크포인트");
+      drawSpecialZone(state.crusher.x, state.crusher.y, state.crusher.r, "#c084fc", "🗜️ 폐차 분쇄기", "하차 시 +$80,000");
+
+      for (const s of state.skids) { ctx.fillStyle = `rgba(0,0,0,${Math.min(0.48, s.life * 0.25)})`; ctx.fillRect(s.x - 4, s.y - 4, 8, 8); }
+
+      if (state.mode === "solo") {
+        for (const p of state.payphones) {
+          const isCur = !state.activeMission && !state.storyCompleted && p.missionIdx === state.missionIdx;
+          ctx.fillStyle = isCur ? p.phoneColor : "rgba(148,163,184,0.35)";
+          ctx.beginPath(); ctx.arc(p.x, p.y, isCur ? 17 + Math.sin(nowMs / 150) * 5 : 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.fillText("☎", p.x, p.y + 5);
+        }
+        if (state.activeMission) {
+          const m = state.activeMission;
+          if (m.type === "deliver") drawPulse(m.target.x, m.target.y, "#ef4444", "배달 지점", nowMs);
+          else if (m.type === "collect_bags") state.missionBags.forEach((bag) => { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(bag.x, bag.y, 13 + Math.sin(nowMs / 150) * 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#111"; ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillText("$", bag.x, bag.y + 5); });
+          else if (m.type === "boss_escape" && m.stage === "escape") drawPulse(m.escape.x, m.escape.y, "#4ade80", "헬기장 탈출!", nowMs);
+        }
+      }
+
+      for (const p of state.pickups) {
+        const yOff = Math.sin(p.bob) * 3;
+        const col = p.kind === "cash" ? "#4ade80" : (p.kind === "frenzy" ? "#f43f5e" : (p.kind === "med" ? "#fb7185" : (p.kind === "armor" ? "#38bdf8" : "#fbbf24")));
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y + yOff, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
+        const ic = p.kind === "cash" ? "$" : (p.kind === "frenzy" ? "☠" : (p.kind === "med" ? "+" : (p.kind === "armor" ? "A" : "W")));
+        ctx.fillText(ic, p.x, p.y + yOff + 4);
+      }
+
+      for (const n of state.npcs) {
+        ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.ang);
+        ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.arc(2, 3, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = n.col; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fde68a"; ctx.beginPath(); ctx.arc(0, -3, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        if (n.isMissionTarget) { ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(n.x, n.y, 16 + Math.sin(nowMs / 150) * 3, 0, Math.PI * 2); ctx.stroke(); }
+      }
+
+      if (state.mode === "multi") {
+        for (const pl of state.players) {
+          if (pl.id === myId) continue;
+          ctx.save(); ctx.translate(pl.x, pl.y); ctx.rotate(pl.ang || 0);
+          ctx.fillStyle = pl.color || "#38bdf8"; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+          ctx.fillStyle = "#fff"; ctx.font = "800 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText(pl.name || "상대", pl.x, pl.y - 18);
+        }
+      }
+
+      for (const c of state.cars) {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang);
+        if (state.theme === "night") {
+          const grad = ctx.createLinearGradient(0, -c.h / 2, 0, -c.h / 2 - 92);
+          grad.addColorStop(0, "rgba(254,249,195,0.4)"); grad.addColorStop(1, "rgba(254,249,195,0)");
+          ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(-c.w * 0.4, -c.h / 2); ctx.lineTo(-c.w * 1.15, -c.h / 2 - 92); ctx.lineTo(c.w * 1.15, -c.h / 2 - 92); ctx.lineTo(c.w * 0.4, -c.h / 2); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(-c.w / 2 + 4, -c.h / 2 + 5, c.w, c.h);
+        ctx.fillStyle = c.col; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        if (c.kind === "tank") {
+          ctx.fillStyle = "#1a2e05"; ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#4d7c0f"; ctx.fillRect(-4, -c.h * 0.65, 8, c.h * 0.55);
+        } else {
+          ctx.fillStyle = "rgba(15,23,42,0.82)"; ctx.fillRect(-c.w * 0.36, -c.h * 0.28, c.w * 0.72, c.h * 0.5);
+        }
+        if (c.kind === "police" || c.kind === "swat" || c.kind === "fbi") {
+          const r = Math.floor(nowMs / 150) % 2 === 0;
+          ctx.fillStyle = r ? "#ef4444" : "#3b82f6"; ctx.fillRect(-c.w * 0.32, -3, c.w * 0.3, 6);
+          ctx.fillStyle = r ? "#3b82f6" : "#ef4444"; ctx.fillRect(2, -3, c.w * 0.3, 6);
+        }
+        ctx.restore();
+        if (c.isMissionTarget) { ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(c.x, c.y, 40 + Math.sin(nowMs / 150) * 4, 0, Math.PI * 2); ctx.stroke(); }
+      }
+
+      if (state.me && !state.me.carId) {
+        ctx.save(); ctx.translate(state.me.x, state.me.y); ctx.rotate(state.me.ang);
+        ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.arc(2, 3, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(4, -14, 4, 12);
+        ctx.fillStyle = "#fef3c7"; ctx.beginPath(); ctx.arc(0, -2, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      for (const b of state.bullets) {
+        ctx.strokeStyle = b.col; ctx.lineWidth = b.blast ? 5 : (b.isElectro ? 4 : 3);
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); ctx.stroke();
+      }
+      for (const p of state.particles) { ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
+      ctx.globalAlpha = 1;
+
+      // Render buildings with Pseudo-3D extrusion sorted by distance from camera (far -> near)
+      const visB = state.buildings.filter((b) => Math.abs(b.x + b.w / 2 - state.camX) < CW && Math.abs(b.y + b.h / 2 - state.camY) < CH);
+      visB.sort((a, b) => Math.hypot(b.x + b.w / 2 - state.camX, b.y + b.h / 2 - state.camY) - Math.hypot(a.x + a.w / 2 - state.camX, a.y + a.h / 2 - state.camY));
+      for (const b of visB) drawBuildingPseudo3D(b);
+
+      const guide = getObjectivePoint();
+      if (guide && state.me && Math.hypot(guide.x - state.me.x, guide.y - state.me.y) > 90) {
+        const ang = Math.atan2(guide.x - state.me.x, -(guide.y - state.me.y));
+        ctx.save(); ctx.translate(state.me.x + Math.sin(ang) * 48, state.me.y - Math.cos(ang) * 48); ctx.rotate(ang);
+        ctx.fillStyle = guide.col; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(9, 8); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+      drawHUD(nowMs);
+    }
+
+    function drawSpecialZone(x, y, r, col, t1, t2) {
+      ctx.fillStyle = col + "26"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "900 12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(t1, x, y - 3); ctx.fillStyle = col; ctx.font = "800 10px sans-serif"; ctx.fillText(t2, x, y + 12);
+    }
+    function drawPulse(x, y, col, label, nowMs) {
+      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 48 + Math.sin(nowMs / 150) * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = col; ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillText(label, x, y + 4);
+    }
+    function getObjectivePoint() {
+      if (state.mode !== "solo") return null;
+      if (state.activeMission) {
+        const m = state.activeMission;
+        if (m.type === "deliver") return { x: m.target.x, y: m.target.y, col: "#ef4444" };
+        if (m.type === "crush_car") return { x: state.crusher.x, y: state.crusher.y, col: "#c084fc" };
+        if (m.type === "collect_bags" && state.missionBags[0]) return { x: state.missionBags[0].x, y: state.missionBags[0].y, col: "#facc15" };
+        if (m.type === "boss_escape" && m.stage === "escape") return { x: m.escape.x, y: m.escape.y, col: "#4ade80" };
+        const mt = state.npcs.find((n) => n.isMissionTarget) || state.cars.find((c) => c.isMissionTarget);
+        if (mt) return { x: mt.x, y: mt.y, col: "#facc15" };
+      } else if (!state.storyCompleted) {
+        const ph = state.payphones.find((p) => p.missionIdx === state.missionIdx);
+        if (ph) return { x: ph.x, y: ph.y, col: ph.phoneColor };
+      }
+      return null;
+    }
+
+    function drawHUD(nowMs) {
+      const dist = curDist();
+      // Top-left: 3-Gang Respect triangle bars
+      const gx = 52, gy = 10;
+      ctx.fillStyle = "rgba(5,7,12,0.78)"; ctx.fillRect(gx - 6, gy - 4, 162, 56);
+      dist.gangs.forEach((g, idx) => {
+        const val = state.respect[idx] || 0, y = gy + idx * 17;
+        ctx.fillStyle = g.color; ctx.font = "900 10px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(g.name, gx, y + 9);
+        ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(gx + 68, y + 2, 80, 8);
+        ctx.fillStyle = val <= -25 ? "#ef4444" : (val >= 20 ? "#4ade80" : g.color);
+        ctx.fillRect(gx + 68, y + 2, Math.max(4, ((val + 100) / 200) * 80), 8);
+      });
+
+      // Top-right: Cash / Goal / Multiplier / 6-Star Wanted / HP / Armor / Weapon
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(5,7,12,0.78)"; ctx.fillRect(CW - 166, 6, 158, 82);
+      ctx.fillStyle = "#4ade80"; ctx.font = "900 17px sans-serif";
+      ctx.fillText(`$${(state.me?.cash || 0).toLocaleString()}`, CW - 14, 24);
+      ctx.fillStyle = "#fde047"; ctx.font = "800 10.5px sans-serif";
+      ctx.fillText(`배수 ×${state.multiplier} · 목표 $${(dist.cashGoal / 1000000)}M`, CW - 14, 38);
+
+      let stars = ""; for (let i = 0; i < 6; i++) stars += i < state.wanted ? "★" : "☆";
+      ctx.fillStyle = state.wanted > 0 ? (Math.floor(nowMs / 240) % 2 === 0 ? "#facc15" : "#ef4444") : "rgba(148,163,184,0.4)";
+      ctx.font = "900 13px sans-serif"; ctx.fillText(stars, CW - 14, 53);
+
+      ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(CW - 154, 58, 140, 6);
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(CW - 154, 58, 140 * Math.max(0, Math.min(1, (state.me?.hp || 0) / 100)), 6);
+      ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(CW - 154, 67, 140, 5);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(CW - 154, 67, 140 * Math.max(0, Math.min(1, (state.me?.armor || 0) / 100)), 5);
+
+      const w = WEAPONS[state.weaponIdx] || WEAPONS[0];
+      const infTxt = (w.inf || nowMs < state.frenzyUntil) ? "∞" : (state.ammo[w.id] || 0);
+      ctx.fillStyle = w.col; ctx.font = "800 11px sans-serif";
+      ctx.fillText(`${w.name} ${infTxt}${nowMs < state.frenzyUntil ? " [FRENZY!]" : ""}`, CW - 14, 83);
+
+      // Center banner / timer
+      ctx.textAlign = "center";
+      if (state.mode === "multi") {
+        const left = Math.max(0, Math.ceil((state.endAt - hostNowMs()) / 1000));
+        ctx.fillStyle = "rgba(5,7,12,0.8)"; ctx.fillRect(CW / 2 - 46, 8, 92, 28);
+        ctx.fillStyle = left <= 15 ? "#f87171" : "#facc15"; ctx.font = "900 18px sans-serif";
+        ctx.fillText(`${left}s`, CW / 2, 28);
+      } else if (state.activeMission) {
+        const m = state.activeMission;
+        ctx.fillStyle = "rgba(5,7,12,0.82)"; ctx.fillRect(CW / 2 - 125, 70, 250, 24);
+        ctx.fillStyle = "#fde68a"; ctx.font = "800 11px sans-serif";
+        ctx.fillText(`${m.title}${m.need ? ` (${m.progress}/${m.need})` : ""}`, CW / 2, 86);
+      }
+      if (state.bannerText && nowMs < state.bannerUntil) {
+        const by = document.body.classList.contains("show-touch") ? CH * 0.26 : CH * 0.19;
+        const bw = Math.min(340, CW - 20);
+        ctx.fillStyle = "rgba(5,7,12,0.88)"; ctx.fillRect(CW / 2 - bw / 2, by, bw, 34);
+        ctx.fillStyle = state.bannerCol; ctx.font = "900 12.5px sans-serif";
+        ctx.fillText(state.bannerText, CW / 2, by + 21);
+      }
+
+      // Minimap
+      const mmS = 96, mmX = 12, mmY = document.body.classList.contains("show-touch") ? 74 : (CH - mmS - 14);
+      ctx.fillStyle = "rgba(5,7,12,0.82)"; ctx.fillRect(mmX, mmY, mmS, mmS);
+      ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.lineWidth = 1.5; ctx.strokeRect(mmX, mmY, mmS, mmS);
+      const sc = mmS / WORLD_SIZE;
+      ctx.fillStyle = "rgba(148,163,184,0.28)";
+      for (const b of state.buildings) ctx.fillRect(mmX + b.x * sc, mmY + b.y * sc, b.w * sc, b.h * sc);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(mmX + state.paintShop.x * sc - 2, mmY + state.paintShop.y * sc - 2, 4, 4);
+      ctx.fillStyle = "#fde047"; ctx.fillRect(mmX + state.church.x * sc - 2, mmY + state.church.y * sc - 2, 4, 4);
+      ctx.fillStyle = "#c084fc"; ctx.fillRect(mmX + state.crusher.x * sc - 2, mmY + state.crusher.y * sc - 2, 4, 4);
+      const obj = getObjectivePoint();
+      if (obj) { ctx.fillStyle = obj.col; ctx.beginPath(); ctx.arc(mmX + obj.x * sc, mmY + obj.y * sc, 4, 0, Math.PI * 2); ctx.fill(); }
+      if (state.me) { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(mmX + state.me.x * sc, mmY + state.me.y * sc, 3, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    function loop(nowMs) {
+      if (!state.running) return;
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - state.lastFrame) / 1000));
+      state.lastFrame = nowMs;
+      updateSim(dt, nowMs); render(nowMs);
+      state.rafId = requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // Match Start / End / Multi Networking (PartyHubSync + Supabase)
+    // =========================================================================
+    function getSortedPlayers() {
+      return [...state.players].sort((a, b) => ((b.cash || 0) + (b.kills || 0) * 5000) - ((a.cash || 0) + (a.kills || 0) * 5000));
+    }
+
+    function startMatchLocal(opts) {
+      state.mode = opts.mode; state.theme = opts.theme || "night";
+      state.durationSec = opts.durationSec || 90;
+      state.districtIdx = opts.districtIdx || 0;
+      state.running = true; state.ended = false;
+      state.missionIdx = 0; state.activeMission = null; state.storyCompleted = false;
+      state.respect = [0, 0, 0]; state.multiplier = 1;
+      state.wanted = 0; state.wantedHeat = 0; state.frenzyUntil = 0;
+      state.ammo = { pistol: 999, uzi: 90, shotgun: 24, flame: 120, molotov: 6, rocket: 5, electro: 40 };
+      state.weaponIdx = 0;
+      state.startAt = opts.startAt || hostNowMs();
+      state.endAt = state.startAt + state.durationSec * 1000;
+      state.checkpoint = { x: 1200, y: 1200 };
+
+      buildDistrictWorld(state.districtIdx);
+      state.me = { id: myId, name: state.nickname, x: 1200, y: 1200, ang: 0, hp: 100, armor: 0, cash: 5000, kills: 0, carId: null };
+      state.camX = 1200; state.camY = 1200;
+
+      if (state.mode === "solo") {
+        state.players = [{ id: myId, name: state.nickname, isHost: true, x: 1200, y: 1200, cash: 5000, kills: 0, hp: 100, color: "#facc15" }];
+        if (window.PartyHubSync) window.PartyHubSync.setRoleView("solo");
+        showBanner(`📞 ${curDist().name} — 초록 공중전화를 수주하세요!`, "#4ade80", 3500);
+      } else {
+        if (Array.isArray(opts.players)) state.players = opts.players.map((p) => ({ ...p, x: 1200, y: 1200, cash: 5000, kills: 0, hp: 100 }));
+        showBanner(`🔥 자유 대전 시작! (${state.durationSec}초 · 스토리 없음)`, "#38bdf8", 3000);
+      }
+
+      document.getElementById("resultOverlay").classList.remove("show");
+      document.body.classList.add("is-playing");
+      if ("ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900) document.body.classList.add("show-touch");
+      resizeCanvas(); state.lastFrame = performance.now();
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      state.rafId = requestAnimationFrame(loop);
+
+      if (state.syncTimer) clearInterval(state.syncTimer);
+      if (state.mode === "multi") {
+        state.syncTimer = setInterval(() => {
+          if (!state.running || state.ended || !state.me) return;
+          broadcastMsg("pos", { id: myId, x: Math.round(state.me.x), y: Math.round(state.me.y), ang: Number(state.me.ang.toFixed(2)), cash: state.me.cash, kills: state.me.kills, hp: Math.round(state.me.hp) });
+        }, 140);
+      }
+    }
+
+    function finishMatch(reason, remoteResults) {
+      if (state.ended) return;
+      state.ended = true; state.running = false;
+      if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = 0; }
+      document.body.classList.remove("is-playing");
+      const list = Array.isArray(remoteResults) ? remoteResults : getSortedPlayers();
+      document.getElementById("resTitle").textContent = reason === "STORY_CLEAR" ? "🏆 GTA 2 전 구역 정복!" : "🏁 자유 대전 종료!";
+      document.getElementById("resSub").textContent = reason === "STORY_CLEAR"
+        ? `최종 현금 $${(state.me?.cash || 0).toLocaleString()} · 배수 ×${state.multiplier} · 격파 ${state.me?.kills || 0}명`
+        : "점수 = 현금 + (킬 × 5,000)";
+      document.getElementById("resRanks").innerHTML = list.map((p, idx) => {
+        const sc = (p.cash || 0) + (p.kills || 0) * 5000;
+        return `<div class="rank-row ${idx === 0 ? "first" : ""}"><span>${idx + 1}위 · ${String(p.name || "플레이어").replace(/[<>]/g, "")}</span><span>$${(p.cash || 0).toLocaleString()} · ${p.kills || 0}킬 (${sc.toLocaleString()})</span></div>`;
+      }).join("");
+      document.getElementById("resultOverlay").classList.add("show");
+    }
+
+    function connectRoom(code, isHost) {
+      if (!window.supabase || !window.supabase.createClient) { showToast("네트워크 초기화 중..."); return; }
+      state.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      if (state.channel) { try { state.channel.unsubscribe(); } catch (_) {} }
+      state.channel = state.sbClient.channel("gta2-room-" + code, { config: { broadcast: { self: false } } });
+      state.channel
+        .on("broadcast", { event: "join_req" }, ({ payload }) => {
+          if (!state.isHost || !payload?.id) return;
+          if (!state.players.some((p) => p.id === payload.id)) {
+            state.players.push({ id: payload.id, name: payload.name || "참가자", isHost: false, x: 1200, y: 1200, cash: 5000, kills: 0, hp: 100, color: ["#38bdf8", "#4ade80", "#f472b6", "#fb923c"][state.players.length % 4] });
+          }
+          renderLobbyPlayers();
+          broadcastMsg("state_sync", { players: state.players, durationSec: state.durationSec, theme: state.theme });
+        })
+        .on("broadcast", { event: "state_request" }, () => { if (state.isHost) broadcastMsg("state_sync", { players: state.players, durationSec: state.durationSec, theme: state.theme }); })
+        .on("broadcast", { event: "state_sync" }, ({ payload }) => { if (state.isHost || !payload) return; if (Array.isArray(payload.players)) state.players = payload.players; if (payload.durationSec) state.durationSec = payload.durationSec; if (payload.theme) state.theme = payload.theme; renderLobbyPlayers(); })
+        .on("broadcast", { event: "match_start" }, ({ payload }) => { if (!payload) return; state.clockOffset = (payload.hostNow || Date.now()) - Date.now(); startMatchLocal({ mode: "multi", theme: payload.theme, durationSec: payload.durationSec, players: payload.players, startAt: payload.startAt, districtIdx: 0 }); })
+        .on("broadcast", { event: "pos" }, ({ payload }) => { if (!payload?.id || payload.id === myId) return; const p = state.players.find((x) => x.id === payload.id); if (p) Object.assign(p, payload); })
+        .on("broadcast", { event: "pvp_hit" }, ({ payload }) => { if (payload?.targetId === myId) damagePlayer(payload.dmg || 16); })
+        .on("broadcast", { event: "match_end" }, ({ payload }) => finishMatch("TIME_UP", payload?.results));
+      state.channel.subscribe((st) => {
+        if (st === "SUBSCRIBED") {
+          if (!isHost) { broadcastMsg("join_req", { id: myId, name: state.nickname }); setTimeout(() => broadcastMsg("state_request", {}), 350); }
+          if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "gta2.html", name: "네온 시티: 리스펙트", room: code, nick: state.nickname, status: "대기중", count: state.players.length });
+        }
+      });
+    }
+    function broadcastMsg(event, payload) { try { state.channel?.send({ type: "broadcast", event, payload }); } catch (_) {} }
+    function renderLobbyPlayers() {
+      document.getElementById("roomPlayerList").innerHTML = state.players.map((p) => `<div class="pitem"><span>${p.isHost ? "👑 " : "🙋 "}${String(p.name || "플레이어").replace(/[<>]/g, "")}</span><span style="color:#94a3b8;font-size:11px;">${p.id === myId ? "나" : "접속 중"}</span></div>`).join("");
+    }
+
+    // =========================================================================
+    // UI & Input Wiring
+    // =========================================================================
+    document.getElementById("inpNick").value = localStorage.getItem("partyHubNickname") || "";
+    document.getElementById("btnStartSolo").addEventListener("click", () => {
+      state.nickname = (document.getElementById("inpNick").value || "클로드").trim();
+      localStorage.setItem("partyHubNickname", state.nickname); state.isHost = true;
+      startMatchLocal({ mode: "solo", theme: document.getElementById("selTheme").value, districtIdx: Number(document.getElementById("selStartDistrict").value) || 0, durationSec: 9999 });
+    });
+    document.getElementById("btnCreateRoom").addEventListener("click", () => {
+      state.nickname = (document.getElementById("inpNick").value || "방장").trim();
+      localStorage.setItem("partyHubNickname", state.nickname);
+      state.isHost = true; state.theme = document.getElementById("selTheme").value;
+      state.roomCode = String(Math.floor(1000 + Math.random() * 9000));
+      state.players = [{ id: myId, name: state.nickname, isHost: true, x: 1200, y: 1200, cash: 5000, kills: 0, hp: 100, color: "#facc15" }];
+      if (window.PartyHubSync) window.PartyHubSync.setRoleView("host");
+      document.getElementById("lblRoomCode").textContent = state.roomCode;
+      document.getElementById("setupCard").style.display = "none"; document.getElementById("roomCard").style.display = "block";
+      renderLobbyPlayers(); connectRoom(state.roomCode, true);
+    });
+    document.getElementById("btnJoinRoom").addEventListener("click", () => {
+      const code = (document.getElementById("inpJoinCode").value || "").trim().toUpperCase();
+      if (!code || code.length < 4) { showToast("4자리 방 코드를 입력하세요."); return; }
+      state.nickname = (document.getElementById("inpNick").value || "참가자").trim();
+      localStorage.setItem("partyHubNickname", state.nickname);
+      state.isHost = false; state.roomCode = code;
+      if (window.PartyHubSync) window.PartyHubSync.setRoleView("guest");
+      document.getElementById("lblRoomCode").textContent = code;
+      document.getElementById("setupCard").style.display = "none"; document.getElementById("roomCard").style.display = "block";
+      connectRoom(code, false);
+    });
+    document.getElementById("btnCopyCode").addEventListener("click", () => { try { navigator.clipboard.writeText(state.roomCode); showToast("방 코드 복사 완료!"); } catch (_) {} });
+    document.getElementById("btnStartMulti").addEventListener("click", () => {
+      if (!state.isHost) return;
+      state.durationSec = Number(document.getElementById("selDuration").value) || 90;
+      const startAt = Date.now() + 300;
+      broadcastMsg("match_start", { hostNow: Date.now(), startAt, theme: state.theme, durationSec: state.durationSec, players: state.players });
+      startMatchLocal({ mode: "multi", theme: state.theme, durationSec: state.durationSec, players: state.players, startAt, districtIdx: 0 });
+    });
+    document.getElementById("btnLeaveRoom").addEventListener("click", () => {
+      try { state.channel?.unsubscribe(); } catch (_) {} state.channel = null;
+      if (window.PartyHubSync) window.PartyHubSync.clearActiveRoom();
+      document.getElementById("roomCard").style.display = "none"; document.getElementById("setupCard").style.display = "block";
+    });
+    document.getElementById("btnExitPlay").addEventListener("click", () => {
+      state.running = false; state.ended = true;
+      if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = 0; }
+      document.body.classList.remove("is-playing"); document.getElementById("resultOverlay").classList.remove("show");
+    });
+    document.getElementById("btnRestartMatch").addEventListener("click", () => {
+      if (state.mode === "solo") startMatchLocal({ mode: "solo", theme: state.theme, districtIdx: Number(document.getElementById("selStartDistrict").value) || 0, durationSec: 9999 });
+      else if (state.isHost) {
+        const startAt = Date.now() + 300;
+        broadcastMsg("match_start", { hostNow: Date.now(), startAt, theme: state.theme, durationSec: state.durationSec, players: state.players });
+        startMatchLocal({ mode: "multi", theme: state.theme, durationSec: state.durationSec, players: state.players, startAt, districtIdx: 0 });
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (state.running && !state.ended) {
+        if (e.code === "KeyE" || e.code === "KeyF") toggleEnterCarOrPhone();
+        if (e.code === "KeyQ") cycleWeapon();
+      }
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    const joyBase = document.getElementById("joyBase"), joyKnob = document.getElementById("joyKnob");
+    let joyPid = null;
+    function updateJoy(cx, cy) {
+      const r = joyBase.getBoundingClientRect(), bx = r.left + r.width / 2, by = r.top + r.height / 2, maxR = r.width * 0.42;
+      let dx = cx - bx, dy = cy - by, d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      touch.dx = dx / maxR; touch.dy = dy / maxR;
+    }
+    joyBase.addEventListener("pointerdown", (e) => { joyPid = e.pointerId; joyBase.setPointerCapture(e.pointerId); touch.active = true; updateJoy(e.clientX, e.clientY); });
+    joyBase.addEventListener("pointermove", (e) => { if (e.pointerId === joyPid) updateJoy(e.clientX, e.clientY); });
+    const resetJoy = (e) => { if (e.pointerId !== joyPid) return; joyPid = null; touch.active = false; touch.dx = 0; touch.dy = 0; joyKnob.style.transform = "translate(0px,0px)"; };
+    joyBase.addEventListener("pointerup", resetJoy); joyBase.addEventListener("pointercancel", resetJoy);
+    const tShoot = document.getElementById("tBtnShoot");
+    tShoot.addEventListener("pointerdown", (e) => { e.preventDefault(); touch.shoot = true; });
+    tShoot.addEventListener("pointerup", () => { touch.shoot = false; });
+    tShoot.addEventListener("pointercancel", () => { touch.shoot = false; });
+    document.getElementById("tBtnCar").addEventListener("pointerdown", (e) => { e.preventDefault(); toggleEnterCarOrPhone(); });
+    document.getElementById("tBtnWeapon").addEventListener("pointerdown", (e) => { e.preventDefault(); cycleWeapon(); });
+
+    if (window.PartyHubSync) {
+      window.PartyHubSync.initRoleSplit({
+        hostOnly: ["#hostOnlyConfig", "#btnStartMulti", "#btnRestartMatch"],
+        guestWaitTarget: "#lobbyGuestBannerTarget",
+        guestWaitText: "🙋 참가자 모드 · 방장이 자유 대전을 시작하길 기다리는 중...",
+        guestResultTarget: "#resultGuestBannerTarget",
+        guestResultText: "🙋 방장이 다시하기 여부를 결정하는 중...",
+        defaultRole: "none"
+      });
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  })();
+  </script>
+</body>
+</html>

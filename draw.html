@@ -9,7 +9,7 @@
   <title>송년회 추첨기 4종 · 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -608,5 +608,27 @@ body.is-playing .ph-avatar-btn {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#modeTabs", "#btnStartDraw"], "guestWaitTarget": ".setup-card", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 다음 라운드를 시작하길 기다리는 중...", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnHostRoom"], "host");
+    bindRole(["#btnJoinRoom"], "guest");
+    bindRole([], "solo");
+    bindRole([], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

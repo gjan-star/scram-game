@@ -9,7 +9,7 @@
   <title>TV 사격장 — 폰 자이로 컨트롤러</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -950,7 +950,7 @@ body.is-playing .tv-board {
     function makeTarget(id, forceGold = false) {
       const depth = 0.28 + (id % 3) * 0.20 + (Math.random() - 0.5) * 0.08;
       const isGold = forceGold || Math.random() < 0.18;
-      const patterns = ["strafe", "vertical", "diag", "figure8"];
+      const patterns = ["strafe", "vertical", "diag", "figure8", "dash", "orbit", "peek"];
       const pattern = isGold ? "gold" : patterns[Math.floor(Math.random() * patterns.length)];
       const plist = Object.values(players);
       const assignOwner = !isGold && plist.length > 0 && Math.random() < 0.25;
@@ -1810,6 +1810,49 @@ body.is-playing .tv-board {
           } else if (t.pattern === "figure8") {
             t.x = t.baseX + Math.sin(t.phase) * 0.42;
             t.y = t.baseY + Math.sin(t.phase * 2) * 0.20;
+          } else if (t.pattern === "dash") {
+            // 4) 돌진(Charge / Dash): 느리게 준비 후 순간 가속
+            const burst = Math.pow(Math.max(0, Math.sin(t.phase * 1.15)), 4);
+            const dashMul = 0.28 + burst * 2.15;
+            t.x += t.vx * sdt * dashMul;
+            if (t.x > 0.78 || t.x < -0.78) { t.x = Math.max(-0.78, Math.min(0.78, t.x)); t.vx *= -1; }
+          } else if (t.pattern === "orbit") {
+            // 5) 스쳐 지나가기(Strafe / Orbit / Fly-by): 타원 궤도 선회
+            t.x = t.baseX + Math.cos(t.phase * 0.95) * 0.38;
+            t.y = t.baseY + Math.sin(t.phase * 0.95) * 0.24;
+          } else if (t.pattern === "peek") {
+            // 7) 숨기(Hide / Take Cover): 엄폐 하강 후 팝업 등장
+            const hideWave = Math.sin(t.phase * 0.85);
+            t.x = t.baseX + Math.sin(t.phase * 0.4) * 0.14;
+            t.y = hideWave < -0.25 ? Math.min(0.42, t.baseY + 0.42) : t.baseY - Math.max(0, hideWave) * 0.16;
+            t.up = hideWave < -0.35 ? Math.max(0.18, t.up - dt * 3.0) : Math.min(1, t.up + dt * 4.0);
+          }
+        }
+      }
+
+      // 11) 무리 짓기(Flock / Boids) & 12) 밀어내기(Separation): 활성 표적 겹침 방지 및 완만한 응집
+      if (phase === "playing") {
+        const liveTargets = targets.filter((tt) => tt.hitAt === 0 && tt.pattern !== "peek");
+        for (let i = 0; i < liveTargets.length; i++) {
+          const a = liveTargets[i];
+          let sepX = 0, sepY = 0, avgX = 0, avgY = 0, n = 0;
+          for (let j = 0; j < liveTargets.length; j++) {
+            if (i === j) continue;
+            const b = liveTargets[j];
+            const dx = a.x - b.x, dy = a.y - b.y;
+            const d = Math.hypot(dx, dy);
+            avgX += b.x; avgY += b.y; n++;
+            if (d > 0.001 && d < 0.26) {
+              const push = (0.26 - d) * 0.85;
+              sepX += (dx / d) * push;
+              sepY += (dy / d) * push;
+            }
+          }
+          if (n > 0) {
+            const cohX = ((avgX / n) - a.x) * 0.05;
+            const cohY = ((avgY / n) - a.y) * 0.04;
+            a.x = Math.max(-0.78, Math.min(0.78, a.x + (sepX + cohX) * dt));
+            a.y = Math.max(-0.46, Math.min(0.24, a.y + (sepY + cohY) * dt));
           }
         }
       }
@@ -1857,7 +1900,18 @@ body.is-playing .tv-board {
         if (cv.hitAt > 0 && tNow - cv.hitAt > 380) return false;
         if (phase === "playing" && cv.hitAt === 0) {
           cv.phase += dt * 2.4 * civSpeedMul;
-          cv.x += cv.vx * dt * civSpeedMul;
+          // 6) 도망(Flee): 플레이어 조준선이 아주 가까우면 살짝 빠르게 피함
+          let fleeMul = 1.0;
+          const plistNow = Object.values(players);
+          for (const pl of plistNow) {
+            const dx = cv.x - (pl.x || 0);
+            if (Math.abs(dx) < 0.16 && Math.abs((pl.y || 0) - 0.18) < 0.26) {
+              cv.vx = (dx >= 0 ? 1 : -1) * Math.max(Math.abs(cv.vx), 0.28);
+              fleeMul = 1.65;
+              break;
+            }
+          }
+          cv.x += cv.vx * dt * civSpeedMul * fleeMul;
         }
         if (Math.abs(cv.x) > 1.15) return false;
         return true;
@@ -2699,12 +2753,27 @@ body.is-playing .tv-board {
           _shBotTimer = setInterval(() => {
             if (phase === "ended") { clearInterval(_shBotTimer); _shBotTimer = null; return; }
             if (phase !== "playing") return;
+            const liveT = targets.filter((t) => t.hitAt === 0);
             ["bot-1", "bot-2"].forEach((bid) => {
               const b = players[bid];
               if (!b) return;
               b.shots += 1;
-              b.x = Math.max(-0.75, Math.min(0.75, (b.x || 0) + (Math.random() - 0.5) * 0.25));
-              b.y = Math.max(-0.35, Math.min(0.25, (b.y || 0) + (Math.random() - 0.5) * 0.16));
+              if (bid === "bot-1" && liveT.length > 0) {
+                // 3) 앞질러 쫓기(Intercept / Lead Pursuit): 스나이퍼봇은 표적 이동을 예측해 조준
+                const pick = liveT.find((t) => t.isGold) || liveT[Math.floor(Math.random() * liveT.length)];
+                const leadX = pick.x + (pick.vx || 0) * 0.18;
+                const leadY = pick.y + (pick.vy || 0) * 0.12;
+                b.x = Math.max(-0.78, Math.min(0.78, b.x + (leadX - b.x) * 0.65 + (Math.random() - 0.5) * 0.08));
+                b.y = Math.max(-0.42, Math.min(0.24, b.y + (leadY - b.y) * 0.65 + (Math.random() - 0.5) * 0.06));
+                b.tx = b.x; b.ty = b.y;
+              } else {
+                // 9) 돌아다니기(Wander): 레인저봇은 부드러운 배회 조준
+                b._wAng = (b._wAng || 0) + (Math.random() - 0.5) * 1.3;
+                b.x = Math.max(-0.75, Math.min(0.75, (b.x || 0) + Math.cos(b._wAng) * 0.16));
+                b.y = Math.max(-0.35, Math.min(0.25, (b.y || 0) + Math.sin(b._wAng) * 0.10));
+                b.tx = b.x; b.ty = b.y;
+              }
+              b.recoil = 0.6;
               if (Math.random() < (bid === "bot-1" ? 0.62 : 0.48)) {
                 b.hits += 1;
                 b.score += Math.random() < 0.2 ? 25 : 10;
@@ -2780,5 +2849,27 @@ body.is-playing .tv-board {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#btnTVStart", "#btnTVBackLobby"], "guestWaitTarget": "#viewPhone", "guestResultTarget": "#tvResultOverlay", "guestWaitText": "🙋 참가자(폰) 모드 · TV 메인 화면을 보며 방장 시작/종료에 맞춰 플레이하세요", "guestResultText": "🙋 TV 메인 화면에서 결과를 확인하고 방장이 다음 라운드를 시작하길 기다리는 중...", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateTV"], "host");
+    bindRole(["#btnJoinPhone"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnTVBackLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

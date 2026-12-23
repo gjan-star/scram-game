@@ -9,7 +9,7 @@
   <title>마이크 대결 — 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root {
       --bg: #070b14;
@@ -1324,5 +1324,27 @@ body.is-playing .ph-avatar-btn {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#modeBalloon", "#modeScream", "#pendingLabel", "#pendingList", "#btnStart", "#btnRestart"], "guestWaitTarget": "#lobbyView", "guestResultTarget": "#gameView", "guestWaitText": "🙋 참가자 모드 · 방장이 게임 모드를 고르고 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중...", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreate"], "host");
+    bindRole(["#btnJoin"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnBackLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

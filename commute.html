@@ -275,7 +275,7 @@ body.is-playing .mini-progress-wrap {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222c"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
 </head>
 <body>
   <!-- LOBBY VIEW -->
@@ -866,14 +866,32 @@ body.is-playing .mini-progress-wrap {
       // Wait gate until synchronized startAt (prevents host 0ms head start)
       if (t >= state.startAt) {
         let _botCh = false;
+        const _leadDist = state.players.reduce((m, x) => Math.max(m, x.dist || 0), 0);
         state.players.forEach((p) => {
           if (!p.isBot || p.finishTime) return;
           if (Date.now() > (p._botNextBurst || 0)) {
-            p._botSpd = Math.random() < 0.25 ? 16 : (34 + Math.random() * 20);
-            p._botNextBurst = Date.now() + 1200 + Math.random() * 2200;
-            p.status = p._botSpd < 22 ? "지하철 혼잡!" : (p._botSpd > 46 ? "질주 중!" : "달리는 중");
+            const gap = _leadDist - (p.dist || 0);
+            const r = Math.random();
+            if (gap > 110 && r < 0.55) {
+              // 1) 곧장 쫓기(Direct Chase): 선두 추격 가속
+              p._botSpd = 46 + Math.random() * 12;
+              p.status = "추격 가속!";
+            } else if (r < 0.28) {
+              // 4) 돌진(Charge / Dash): 버스/택시 급가속 돌진
+              p._botSpd = 54 + Math.random() * 12;
+              p.status = "⚡ 전력 질주!";
+            } else if (r < 0.48) {
+              p._botSpd = 17 + Math.random() * 7;
+              p.status = "지하철 혼잡!";
+            } else {
+              // 9) 돌아다니기(Wander): 컨디션 변화에 따른 완만한 페이스 변동
+              p._botSpd = 31 + Math.random() * 14;
+              p.status = "달리는 중";
+            }
+            p._botNextBurst = Date.now() + 1100 + Math.random() * 2000;
           }
-          p.dist = Math.min(GOAL_M, (p.dist || 0) + (p._botSpd || 32) * dt);
+          const wanderOsc = Math.sin((now / 1000) * 1.4 + (p.dist || 0) * 0.02) * 3.5;
+          p.dist = Math.min(GOAL_M, (p.dist || 0) + Math.max(12, (p._botSpd || 32) + wanderOsc) * dt);
           if (p.dist >= GOAL_M) { p.finishTime = t - state.startAt; p.status = "🏢 도착!"; p.statusKind = "done"; _botCh = true; }
         });
         if (_botCh) checkAllFinished();
@@ -1743,5 +1761,27 @@ body.is-playing .mini-progress-wrap {
     }
   </script>
   
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#pendingWrap", "#btnStartGame", "#btnRestartMatch", "#nextGamePrompt"], "guestWaitTarget": "#onlineRoomBox", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (아래 ‘종료 / 다른 게임’으로 이동 가능)", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateRoom"], "host");
+    bindRole(["#btnJoinRoom"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnExitLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

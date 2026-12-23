@@ -16,6 +16,133 @@
   let liveRooms = {};
   let hubCallbacks = null;
   let autoResumeRan = false;
+  let currentRole = "none";
+
+  function injectRoleCss() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("phRoleSplitCss")) return;
+    const style = document.createElement("style");
+    style.id = "phRoleSplitCss";
+    style.textContent = [
+      "body.role-guest .host-only,",
+      "body.role-guest .ph-host-only { display: none !important; }",
+      "body.role-host .ph-guest-only,",
+      "body.role-solo .ph-guest-only,",
+      "body.role-none .ph-guest-only { display: none !important; }",
+      ".ph-guest-wait-banner {",
+      "  display: none;",
+      "  align-items: center;",
+      "  justify-content: center;",
+      "  gap: 8px;",
+      "  width: 100%;",
+      "  box-sizing: border-box;",
+      "  padding: 11px 14px;",
+      "  margin: 10px 0;",
+      "  border-radius: 13px;",
+      "  background: linear-gradient(135deg, rgba(14,165,233,0.18), rgba(99,102,241,0.16));",
+      "  border: 1.5px solid rgba(56,189,248,0.5);",
+      "  color: #e0f2fe;",
+      "  font-size: 13px;",
+      "  font-weight: 800;",
+      "  text-align: center;",
+      "  line-height: 1.4;",
+      "}",
+      "body.role-guest .ph-guest-wait-banner { display: flex !important; }",
+      ".ph-role-chip {",
+      "  display: none;",
+      "  align-items: center;",
+      "  gap: 5px;",
+      "  padding: 3px 10px;",
+      "  border-radius: 999px;",
+      "  font-size: 11px;",
+      "  font-weight: 900;",
+      "}",
+      "body.role-host .ph-role-chip-host { display: inline-flex !important; background: rgba(245,158,11,0.2); border: 1px solid rgba(251,191,36,0.55); color: #fde68a; }",
+      "body.role-guest .ph-role-chip-guest { display: inline-flex !important; background: rgba(56,189,248,0.2); border: 1px solid rgba(125,211,252,0.55); color: #bae6fd; }",
+      "body.role-solo .ph-role-chip-solo { display: inline-flex !important; background: rgba(167,139,250,0.2); border: 1px solid rgba(196,181,253,0.55); color: #ede9fe; }"
+    ].join("\n");
+    document.head.appendChild(style);
+  }
+
+  function normalizeRole(role) {
+    const r = String(role || "").trim().toLowerCase();
+    if (!r || r === "none") return "none";
+    if (r === "solo" || r.includes("싱글") || r.includes("솔로") || r.includes("봇")) return "solo";
+    if (r === "host" || r.includes("방장") || r === "tv") return "host";
+    if (r === "guest" || r.includes("참가") || r.includes("폰") || r.includes("게스트") || r === "phone") return "guest";
+    return "none";
+  }
+
+  function setRoleView(role) {
+    injectRoleCss();
+    const norm = normalizeRole(role);
+    currentRole = norm;
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.remove("role-host", "role-guest", "role-solo", "role-none");
+      document.body.classList.add("role-" + norm);
+    }
+    try { window.__phCurrentRole = norm; } catch (_) {}
+    return norm;
+  }
+
+  function getRoleView() {
+    return currentRole;
+  }
+
+  function ensureGuestBanner(containerSel, id, text) {
+    if (!containerSel || typeof document === "undefined") return;
+    if (document.getElementById(id)) return;
+    const target = document.querySelector(containerSel);
+    if (!target) return;
+    const div = document.createElement("div");
+    div.id = id;
+    div.className = "ph-guest-wait-banner ph-guest-only";
+    div.textContent = text;
+    target.appendChild(div);
+  }
+
+  function initRoleSplit(cfg) {
+    injectRoleCss();
+    if (!cfg || typeof document === "undefined") return;
+    const apply = () => {
+      if (Array.isArray(cfg.hostOnly)) {
+        cfg.hostOnly.forEach((sel) => {
+          document.querySelectorAll(sel).forEach((el) => {
+            if (el && el.classList) el.classList.add("ph-host-only");
+          });
+        });
+      }
+      if (Array.isArray(cfg.guestOnly)) {
+        cfg.guestOnly.forEach((sel) => {
+          document.querySelectorAll(sel).forEach((el) => {
+            if (el && el.classList) el.classList.add("ph-guest-only");
+          });
+        });
+      }
+      if (cfg.guestWaitTarget) {
+        ensureGuestBanner(
+          cfg.guestWaitTarget,
+          cfg.guestWaitId || "phGuestWaitLobby",
+          cfg.guestWaitText || "🙋 참가자 모드 · 방장이 게임을 시작하길 기다리는 중..."
+        );
+      }
+      if (cfg.guestResultTarget) {
+        ensureGuestBanner(
+          cfg.guestResultTarget,
+          cfg.guestResultId || "phGuestWaitResult",
+          cfg.guestResultText || "🙋 방장이 재시작 여부를 결정하는 중... (종료 / 다른 게임 버튼으로 이동 가능)"
+        );
+      }
+      if (currentRole === "none") {
+        setRoleView(cfg.defaultRole || "none");
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", apply);
+    } else {
+      apply();
+    }
+  }
 
   function getClient() {
     if (sbClient) return sbClient;
@@ -57,6 +184,7 @@
     if (lobbyCh && lobbySubscribed) {
       try { lobbyCh.untrack(); } catch (_) {}
     }
+    setRoleView("none");
   }
 
   function ensureLobbyChannel(onSync) {
@@ -130,6 +258,10 @@
 
   function saveActiveRoom(info) {
     if (!info || !info.file || !info.room) return;
+    if (info.role) {
+      const inferred = normalizeRole(info.role);
+      if (inferred !== "none") setRoleView(inferred);
+    }
     const clean = {
       file: String(info.file),
       name: String(info.name || info.file.replace(".html", "")),
@@ -228,7 +360,7 @@
         resumeEl.innerHTML = "";
       } else {
         const sc = statusBadgeColor(last.status);
-        const href = `./${encodeURIComponent(last.file)}?room=${encodeURIComponent(last.room)}&resume=1&v=20261222c`;
+        const href = `./${encodeURIComponent(last.file)}?room=${encodeURIComponent(last.room)}&resume=1&v=20261222l`;
         resumeEl.style.display = "block";
         resumeEl.innerHTML = `
           <div style="background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(234,88,12,0.12));border:1px solid rgba(251,191,36,0.5);border-radius:16px;padding:12px 14px;margin:10px 0;">
@@ -271,7 +403,7 @@
       } else {
         const rows = activeList.map((r) => {
           const sc = statusBadgeColor(r.status);
-          const href = `./${encodeURIComponent(r.file)}?room=${encodeURIComponent(r.room)}&resume=1&v=20261222c`;
+          const href = `./${encodeURIComponent(r.file)}?room=${encodeURIComponent(r.room)}&resume=1&v=20261222l`;
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:rgba(30,41,59,0.72);border:1px solid rgba(148,163,184,0.22);border-radius:11px;">
               <div style="min-width:0;">
@@ -326,6 +458,8 @@
     }
   }, true);
 
+  injectRoleCss();
+
   window.PartyHubSync = {
     saveActiveRoom,
     clearActiveRoom,
@@ -333,6 +467,9 @@
     getResumeParams,
     autoResumeIfRequested,
     renderHubLobby,
-    renderHubSections
+    renderHubSections,
+    setRoleView,
+    getRoleView,
+    initRoleSplit
   };
 })();
