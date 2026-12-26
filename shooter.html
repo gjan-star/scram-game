@@ -9,6 +9,7 @@
   <title>TV 사격장 — 폰 자이로 컨트롤러</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -23,13 +24,11 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100vh; height: 100dvh;
+      margin: 0; padding: 0; width: 100%; height: 100%;
       overflow: hidden; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
-      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-      overscroll-behavior: none;
+      user-select: none;
     }
-    .lobby-scroll { touch-action: pan-y; }
     .screen { display: none; width: 100%; height: 100%; position: relative; }
     .screen.active { display: flex; flex-direction: column; }
 
@@ -200,198 +199,37 @@
       100% { transform: scale(1); opacity: 1; }
     }
 
-    /* Phone Controller View (100dvh + Palm Rejection + Dual Grip) */
+    /* Phone Controller View */
     #viewPhone {
-      --dz-side: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
-      --dz-top: max(8px, env(safe-area-inset-top));
-      --dz-bottom: max(18px, env(safe-area-inset-bottom));
-      position: relative;
-      height: 100%;
-      max-height: 100dvh;
-      overflow: hidden;
-      touch-action: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-touch-callout: none;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(249,115,22,0.22), transparent 46%),
-        linear-gradient(180deg, #0b1120 0%, #0f172a 60%, #111827 100%);
-      padding: var(--dz-top) var(--dz-side) var(--dz-bottom);
-      gap: 7px;
+      background: radial-gradient(circle at 50% 0%, rgba(249,115,22,0.22), transparent 46%),
+                  linear-gradient(180deg, #0b1120, #111827);
+      padding: 10px 12px 18px;
       justify-content: space-between;
     }
-    /* Subtle visual safe-grip deadzone rim around left/right/bottom edges */
-    .palm-rim {
-      position: absolute; inset: 0; pointer-events: none; z-index: 2;
-      border-left: 10px solid rgba(15, 23, 42, 0.58);
-      border-right: 10px solid rgba(15, 23, 42, 0.58);
-      border-bottom: 14px solid rgba(15, 23, 42, 0.65);
-      box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
-      transition: box-shadow 0.18s ease;
-    }
-    .palm-rim.guard-flash {
-      box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.55), inset 0 0 22px rgba(250, 204, 21, 0.18);
-    }
-    .palm-tag {
-      position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
-      font-size: 9px; font-weight: 800; letter-spacing: 0.04em;
-      color: rgba(148,163,184,0.52); white-space: nowrap; pointer-events: none; z-index: 3;
-    }
-
-    .ph-shell {
-      position: relative; z-index: 4;
-      display: flex; flex-direction: column; gap: 7px;
-      flex: 1; min-height: 0; width: 100%;
-    }
-    .ph-col-left, .ph-col-center, .ph-col-right {
-      display: flex; flex-direction: column; gap: 7px; min-height: 0;
-    }
-    .ph-col-center { flex: 1; }
-    .ph-col-right { flex-shrink: 0; }
-
-    /* Compact header */
     .ctrl-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 5px 10px; border-radius: 13px; flex-shrink: 0;
-      background: rgba(15,23,42,0.88); border: 1px solid var(--border);
-    }
-    .ctrl-top-left, .ctrl-top-right {
-      display: flex; align-items: center; gap: 6px; min-width: 0;
-    }
-    .ph-meta-pill {
-      font-size: 11.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px;
-      background: rgba(30,41,59,0.9); border: 1px solid rgba(56,189,248,0.4); color: #38bdf8;
-      white-space: nowrap;
-    }
-    .ph-meta-pill.timer {
-      color: #facc15; border-color: rgba(250,204,21,0.5);
-      min-width: 44px; text-align: center;
-    }
-    .btn-help-mini {
-      border: 1px solid rgba(250,204,21,0.45);
-      background: rgba(250,204,21,0.12); color: #fef08a;
-      border-radius: 999px; padding: 4px 9px;
-      font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
-      touch-action: manipulation;
-    }
-    .btn-help-mini:active { transform: scale(0.95); }
-
-    /* Grip segmented switch */
-    .grip-switch {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 16px;
       background: rgba(15,23,42,0.9); border: 1px solid var(--border);
-      border-radius: 12px; padding: 3px; flex-shrink: 0;
     }
-    .grip-btn {
-      border: none; border-radius: 9px; padding: 6px 6px;
-      background: transparent; color: #94a3b8;
-      font-size: 11.5px; font-weight: 900; cursor: pointer;
-      white-space: nowrap; transition: background 0.15s, color 0.15s;
-      touch-action: manipulation;
-    }
-    .grip-btn.active {
-      background: linear-gradient(135deg, rgba(249,115,22,0.92), rgba(239,68,68,0.88));
-      color: #fff; box-shadow: 0 3px 10px rgba(249,115,22,0.35);
-    }
-
-    /* Compact stats strip */
     .ctrl-stats {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
     }
     .stat-box {
-      padding: 5px 6px; border-radius: 11px; text-align: center;
+      padding: 8px; border-radius: 14px; text-align: center;
       background: rgba(30,41,59,0.72); border: 1px solid var(--border);
     }
-    .stat-lbl { font-size: 9.5px; color: var(--muted); font-weight: 800; line-height: 1.1; }
-    .stat-val { font-size: 15px; font-weight: 900; color: #fff; margin-top: 1px; line-height: 1.15; }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); font-weight: 800; }
+    .stat-val { font-size: 18px; font-weight: 900; color: #fff; margin-top: 2px; }
 
-    /* Inline Grip Guide Card (visible in waiting/prep; collapsed during active play) */
-    .grip-guide-card {
-      display: flex; align-items: center; gap: 10px;
-      padding: 7px 10px; border-radius: 14px; flex-shrink: 0;
-      background: rgba(30,41,59,0.82);
-      border: 1px solid rgba(56,189,248,0.32);
-    }
-    .grip-svg-wrap {
-      width: 78px; height: 54px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: rgba(15,23,42,0.75); border-radius: 10px;
-      border: 1px solid rgba(148,163,184,0.2);
-    }
-    .grip-guide-text { min-width: 0; flex: 1; }
-    .grip-guide-title { font-size: 11.5px; font-weight: 900; color: #38bdf8; margin-bottom: 2px; }
-    .grip-guide-desc { font-size: 10.5px; color: #cbd5e1; line-height: 1.32; margin: 0; }
-
-    /* Bold Ammo Panel (Prime sightline!) */
-    .ammo-panel {
-      display: flex; flex-direction: column; gap: 5px;
-      padding: 8px 12px; border-radius: 16px; flex-shrink: 0;
-      background: linear-gradient(180deg, rgba(30,41,59,0.92), rgba(15,23,42,0.94));
-      border: 2px solid rgba(250,204,21,0.45);
-      box-shadow: 0 6px 18px rgba(0,0,0,0.3);
-      transition: border-color 0.16s, background 0.16s;
-    }
-    .ammo-panel.is-empty {
-      border-color: #ef4444;
-      background: linear-gradient(180deg, rgba(127,29,29,0.72), rgba(69,10,10,0.88));
-      animation: ammoAlertPulse 0.55s ease-in-out infinite alternate;
-    }
-    .ammo-panel.is-reloading {
-      border-color: #38bdf8;
-      background: linear-gradient(180deg, rgba(12,74,110,0.72), rgba(15,23,42,0.92));
-    }
-    @keyframes ammoAlertPulse {
-      from { box-shadow: 0 0 8px rgba(239,68,68,0.35); }
-      to   { box-shadow: 0 0 22px rgba(239,68,68,0.82); }
-    }
-    .ammo-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-    }
-    .weapon-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 9px; border-radius: 999px;
-      background: rgba(15,23,42,0.85); border: 1.5px solid #f97316;
-      color: #fde047; font-size: 11.5px; font-weight: 900; white-space: nowrap;
-    }
-    .ammo-count-big {
-      font-size: 26px; font-weight: 900; line-height: 1; letter-spacing: 0.02em;
-      color: #fef08a; text-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    }
-    .ammo-panel.is-empty .ammo-count-big { color: #fecaca; }
-    .ammo-count-big small { font-size: 14px; font-weight: 800; color: #94a3b8; }
-    .ammo-row {
-      display: flex; align-items: center; justify-content: center; gap: 7px;
-      min-height: 28px;
-    }
-    .bullet {
-      flex: 1; max-width: 24px; height: 26px; border-radius: 7px 7px 3px 3px;
-      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 70%, #b45309 100%);
-      border: 1.5px solid #fef9c3;
-      box-shadow: 0 2px 8px rgba(250,204,21,0.4);
-      transition: opacity 0.12s, transform 0.12s;
-    }
-    .bullet.spent {
-      opacity: 0.16; transform: scaleY(0.55); box-shadow: none;
-      background: #475569; border-color: #64748b;
-    }
-    .ammo-alert {
-      text-align: center; font-size: 11px; font-weight: 900;
-      color: #94a3b8; min-height: 14px; line-height: 1.2;
-    }
-    .ammo-panel.is-empty .ammo-alert { color: #fecaca; }
-    .ammo-panel.is-reloading .ammo-alert { color: #7dd3fc; }
-
-    /* Aim preview (flexible vertical filler) */
     .aim-preview-wrap {
-      flex: 1; min-height: 82px; max-height: 210px;
-      border-radius: 18px; position: relative;
-      background: radial-gradient(circle at center, rgba(249,115,22,0.12), rgba(15,23,42,0.92));
-      border: 2px dashed rgba(148,163,184,0.34); overflow: hidden;
+      flex: 1; min-height: 110px; max-height: 200px;
+      margin: 10px 0; border-radius: 20px; position: relative;
+      background: radial-gradient(circle at center, rgba(249,115,22,0.12), rgba(15,23,42,0.9));
+      border: 2px dashed rgba(148,163,184,0.35); overflow: hidden;
       display: flex; align-items: center; justify-content: center;
-      pointer-events: none;
     }
     .aim-cross {
-      position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+      position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px;
       border-radius: 50%; border: 3px solid #f97316;
       box-shadow: 0 0 16px rgba(249,115,22,0.7); pointer-events: none;
     }
@@ -400,163 +238,52 @@
       margin: -3px 0 0 -3px; border-radius: 50%; background: #fff;
     }
     .aim-hint {
-      font-size: 11.5px; font-weight: 800; color: #cbd5e1; text-align: center;
-      padding: 0 14px; pointer-events: none;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.65);
+      font-size: 12px; font-weight: 800; color: #cbd5e1; text-align: center;
+      padding: 0 12px; pointer-events: none;
     }
-
-    /* Utility buttons separated safely from edge & fire trigger */
-    .ctrl-mid-btns {
-      display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px;
-      flex-shrink: 0;
-    }
-    .btn-cal, .btn-reload {
-      min-height: 48px; padding: 10px 8px; border-radius: 14px;
-      font-size: 13.5px; font-weight: 900; cursor: pointer;
-      touch-action: manipulation; white-space: nowrap;
-      display: flex; align-items: center; justify-content: center; gap: 4px;
-    }
+    .ctrl-mid-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .btn-cal {
-      border: 2px solid #38bdf8;
+      padding: 13px 10px; border-radius: 15px; border: 2px solid #38bdf8;
       background: rgba(56,189,248,0.16); color: #e0f2fe;
+      font-size: 14px; font-weight: 900; cursor: pointer;
     }
     .btn-reload {
-      border: 2px solid #facc15;
-      background: rgba(250,204,21,0.16); color: #fef08a;
+      padding: 13px 10px; border-radius: 15px; border: 2px solid #facc15;
+      background: rgba(250,204,21,0.14); color: #fef08a;
+      font-size: 14px; font-weight: 900; cursor: pointer;
     }
     .btn-reload.empty {
-      animation: pulseWarn 0.6s infinite alternate;
-      border-color: #ef4444; background: rgba(239,68,68,0.34); color: #fff;
-      box-shadow: 0 0 18px rgba(239,68,68,0.5);
+      animation: pulseWarn 0.7s infinite alternate;
+      border-color: #ef4444; background: rgba(239,68,68,0.28); color: #fff;
     }
-    .btn-cal:active, .btn-reload:active { transform: scale(0.96); }
-    @keyframes pulseWarn { from { transform: scale(1); } to { transform: scale(1.035); } }
+    @keyframes pulseWarn { from { transform: scale(1); } to { transform: scale(1.03); } }
 
-    /* Big ergonomic Fire Zone inset from bottom & side palm deadzones */
+    .weapon-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px; margin: 0 auto 8px;
+      background: rgba(30,41,59,0.9); border: 1.5px solid #f97316;
+      color: #fde047; font-size: 13px; font-weight: 900;
+    }
+    .ammo-row {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      margin-bottom: 10px;
+    }
+    .bullet {
+      width: 14px; height: 24px; border-radius: 6px 6px 3px 3px;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      border: 1.5px solid #fef9c3; transition: opacity 0.12s, transform 0.12s;
+    }
+    .bullet.spent { opacity: 0.16; transform: scaleY(0.65); }
+
     .btn-fire {
-      width: 100%; height: clamp(132px, 24dvh, 210px);
-      border-radius: 26px;
-      border: 3px solid rgba(255,255,255,0.48);
-      background:
-        radial-gradient(circle at 50% 35%, rgba(255,255,255,0.28), transparent 44%),
-        radial-gradient(circle at 50% 30%, #fb923c, #ef4444 68%, #b91c1c);
-      color: #fff; font-size: 32px; font-weight: 900; letter-spacing: 0.04em;
-      box-shadow: 0 12px 30px rgba(239,68,68,0.46), inset 0 4px 12px rgba(255,255,255,0.32);
-      cursor: pointer; touch-action: none;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-      position: relative; overflow: hidden;
+      width: 100%; height: 156px; border-radius: 28px; border: 3px solid rgba(255,255,255,0.45);
+      background: radial-gradient(circle at 50% 30%, #fb923c, #ef4444 70%, #b91c1c);
+      color: #fff; font-size: 36px; font-weight: 900; letter-spacing: 0.04em;
+      box-shadow: 0 14px 36px rgba(239,68,68,0.5), inset 0 4px 12px rgba(255,255,255,0.35);
+      cursor: pointer; touch-action: manipulation;
     }
-    .btn-fire-sub {
-      font-size: 11px; font-weight: 800; color: rgba(255,255,255,0.88);
-      letter-spacing: 0.02em; pointer-events: none;
-    }
-    .btn-fire:active { transform: scale(0.96); filter: brightness(1.16); }
-    .btn-fire.empty {
-      background: linear-gradient(180deg, #475569, #334155);
-      border-color: rgba(248,113,113,0.75);
-      box-shadow: none;
-    }
-
-    /* During active play: collapse inline grip guide & extra chrome for maximum space */
-    body.is-playing #viewPhone .grip-guide-card { display: none !important; }
-    body.is-playing #viewPhone .grip-switch { display: none !important; }
-    body.is-playing #viewPhone .btn-fire { height: clamp(150px, 28dvh, 230px); }
-
-    /* Grip Guide Modal (accessible even while playing via "? 그립") */
-    .grip-modal {
-      position: fixed; inset: 0; z-index: 80;
-      display: none; align-items: center; justify-content: center;
-      background: rgba(9,13,24,0.76); backdrop-filter: blur(5px);
-      padding: 18px;
-    }
-    .grip-modal.show { display: flex; }
-    .grip-modal-card {
-      width: 100%; max-width: 420px; border-radius: 22px;
-      background: #0f172a; border: 2px solid rgba(56,189,248,0.55);
-      padding: 16px; color: #f8fafc;
-      box-shadow: 0 22px 50px rgba(0,0,0,0.65);
-    }
-    .grip-modal-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 12px;
-    }
-    .grip-modal-box {
-      padding: 10px; border-radius: 14px;
-      background: rgba(30,41,59,0.85); border: 1.5px solid var(--border);
-      text-align: center;
-    }
-    .grip-modal-box.active { border-color: #f97316; background: rgba(249,115,22,0.12); }
-
-    /* Landscape Pistol Grip Layout */
-    #viewPhone.grip-landscape .ph-shell {
-      display: grid;
-      grid-template-columns: minmax(150px, 26%) minmax(0, 1fr) minmax(168px, 34%);
-      grid-template-rows: 100%;
-      gap: 10px;
-      align-items: stretch;
-    }
-    #viewPhone.grip-landscape .ph-col-left {
-      justify-content: space-between;
-      gap: 6px;
-    }
-    #viewPhone.grip-landscape .ctrl-top {
-      flex-wrap: wrap; padding: 5px 8px; gap: 4px;
-    }
-    #viewPhone.grip-landscape .ctrl-stats {
-      grid-template-columns: repeat(3, 1fr); gap: 4px;
-    }
-    #viewPhone.grip-landscape .stat-box { padding: 4px 3px; }
-    #viewPhone.grip-landscape .stat-val { font-size: 13.5px; }
-    #viewPhone.grip-landscape .ctrl-mid-btns {
-      grid-template-columns: 1fr; gap: 6px; margin-top: auto;
-    }
-    #viewPhone.grip-landscape .btn-cal,
-    #viewPhone.grip-landscape .btn-reload { min-height: 46px; font-size: 13px; }
-    #viewPhone.grip-landscape .ph-col-center {
-      justify-content: space-between; gap: 6px;
-    }
-    #viewPhone.grip-landscape .grip-guide-card { padding: 5px 8px; gap: 8px; }
-    #viewPhone.grip-landscape .grip-svg-wrap { width: 66px; height: 42px; }
-    #viewPhone.grip-landscape .ammo-panel { padding: 6px 10px; gap: 4px; }
-    #viewPhone.grip-landscape .ammo-count-big { font-size: 22px; }
-    #viewPhone.grip-landscape .bullet { height: 22px; }
-    #viewPhone.grip-landscape .aim-preview-wrap { min-height: 60px; max-height: none; flex: 1; }
-    #viewPhone.grip-landscape .ph-col-right {
-      display: flex; align-items: stretch; justify-content: center;
-    }
-    #viewPhone.grip-landscape .btn-fire {
-      height: 100%; min-height: 160px; max-height: none;
-      font-size: 28px; border-radius: 26px;
-    }
-    /* When user selects Landscape Grip while device is physically narrow portrait */
-    @media (max-width: 540px) {
-      #viewPhone.grip-landscape .ph-shell {
-        display: flex; flex-direction: column; gap: 7px;
-      }
-      #viewPhone.grip-landscape .ctrl-mid-btns {
-        grid-template-columns: 1fr 1.25fr; margin-top: 0;
-      }
-      #viewPhone.grip-landscape .btn-fire {
-        height: clamp(138px, 25dvh, 210px); min-height: 120px;
-      }
-    }
-
-    /* Hardware landscape short-height fine-tuning */
-    @media (orientation: landscape) and (max-height: 520px) {
-      #viewPhone {
-        --dz-top: max(6px, env(safe-area-inset-top));
-        --dz-bottom: max(12px, env(safe-area-inset-bottom));
-        --dz-side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
-      }
-      .grip-guide-card { display: none !important; }
-      #viewPhone .ph-shell {
-        display: grid;
-        grid-template-columns: minmax(156px, 27%) minmax(0, 1fr) minmax(176px, 34%);
-        grid-template-rows: 100%;
-        gap: 10px;
-      }
-      #viewPhone .ctrl-mid-btns { grid-template-columns: 1fr; margin-top: auto; }
-      #viewPhone .btn-fire { height: 100%; min-height: 160px; }
-    }
+    .btn-fire:active { transform: scale(0.95); filter: brightness(1.18); }
+    .btn-fire.empty { background: linear-gradient(180deg, #475569, #334155); box-shadow: none; }
 
     /* Toast */
     .toast {
@@ -584,11 +311,144 @@ body.is-playing #btnTVLeave,
 body.is-playing #btnPhoneLeave,
 body.is-playing .bottom-nav,
 body.is-playing footer,
-body.is-playing .ph-avatar-btn {
+body.is-playing .ph-avatar-btn,
+body.is-playing .tv-hud,
+body.is-playing .tv-board {
   display: none !important;
 }
 /* === END PLAYING UI LOCK === */
-</style>
+.motion-reload-flash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(56, 189, 248, 0.22);
+  border: 2px solid rgba(56, 189, 248, 0.85);
+  border-radius: inherit;
+  color: #e0f2fe;
+  font-size: 20px;
+  font-weight: 900;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+  z-index: 6;
+}
+.motion-reload-flash.show { opacity: 1; }
+
+/* === GRIP UPGRADE + PALM REJECTION + 100dvh === */
+#viewPhone {
+  height: 100dvh; max-height: 100dvh; overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#viewPhone .ctrl-top-card { flex-shrink: 0; padding: 7px 10px; border-radius: 14px; }
+#viewPhone .ctrl-stats { gap: 5px; }
+#viewPhone .stat-box { padding: 4px 6px; }
+#viewPhone .stat-val { font-size: 14px; }
+#viewPhone .aim-preview-wrap {
+  flex: 1 1 88px; min-height: 76px; max-height: 185px; margin: 0;
+  touch-action: none;
+}
+.grip-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  flex-shrink: 0; margin-top: 2px;
+}
+.grip-toggle {
+  flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  background: rgba(15,23,42,0.9); border: 1px solid var(--border); border-radius: 12px; padding: 3px;
+}
+.grip-btn {
+  padding: 6px 6px; border: 0; border-radius: 9px; background: transparent;
+  color: #cbd5e1; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  touch-action: manipulation;
+}
+.grip-btn.active {
+  background: linear-gradient(135deg, #f97316, #ef4444); color: #fff;
+  box-shadow: 0 2px 8px rgba(249,115,22,0.35);
+}
+.grip-guide-btn {
+  padding: 6px 9px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.45);
+  background: rgba(14,165,233,0.16); color: #bae6fd; font-size: 11px; font-weight: 800;
+  cursor: pointer; white-space: nowrap; touch-action: manipulation;
+}
+.grip-guide-card {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  background: rgba(15,23,42,0.88); border: 1px solid rgba(148,163,184,0.28);
+  border-radius: 13px; padding: 7px 10px;
+}
+.grip-guide-card svg { width: 54px; height: 46px; flex-shrink: 0; }
+.grip-guide-text { font-size: 11px; line-height: 1.38; color: #e2e8f0; }
+.grip-guide-text strong { color: #fde047; }
+body.is-playing .grip-guide-card.inline-guide { display: none !important; }
+.ammo-panel {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 12px; border-radius: 14px;
+  background: rgba(15,23,42,0.92); border: 1.5px solid rgba(250,204,21,0.42);
+  margin-bottom: 6px; flex-shrink: 0;
+}
+.ammo-panel.empty {
+  border-color: #ef4444; background: rgba(127,29,29,0.55);
+  animation: pulseWarn 0.6s infinite alternate;
+}
+.ammo-panel.reloading {
+  border-color: #38bdf8; background: rgba(12,74,110,0.45);
+}
+.ammo-count-big {
+  font-size: 20px; font-weight: 900; color: #fde047; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ammo-panel.empty .ammo-count-big { color: #fecaca; }
+#viewPhone .ammo-row { margin-bottom: 0; gap: 5px; justify-content: flex-end; flex: 1; }
+#viewPhone .bullet { width: 12px; height: 22px; }
+#viewPhone .ctrl-mid-btns { gap: 8px; margin-bottom: 6px; }
+#viewPhone .btn-cal, #viewPhone .btn-reload { padding: 11px 8px; font-size: 13px; border-radius: 14px; touch-action: manipulation; }
+#viewPhone .btn-fire {
+  height: clamp(112px, 23dvh, 178px); border-radius: 26px; font-size: 32px;
+  margin-top: 2px; touch-action: none;
+}
+.palm-edge-hint {
+  position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none;
+  border-left: 14px solid rgba(148,163,184,0.08);
+  border-right: 14px solid rgba(148,163,184,0.08);
+  border-bottom: 12px solid rgba(148,163,184,0.08);
+}
+body.grip-active .palm-edge-hint { display: block; }
+.grip-modal-backdrop {
+  position: fixed; inset: 0; z-index: 120; display: none;
+  align-items: center; justify-content: center; padding: 18px;
+  background: rgba(2,6,23,0.82); backdrop-filter: blur(6px);
+}
+.grip-modal-backdrop.show { display: flex; }
+.grip-modal {
+  width: 100%; max-width: 360px; background: #0f172a;
+  border: 1.5px solid rgba(56,189,248,0.45); border-radius: 20px; padding: 16px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+}
+.grip-modal h3 { margin: 0 0 10px; font-size: 15px; font-weight: 900; color: #f8fafc; }
+.grip-modal .btn-sec { margin-top: 12px; }
+
+/* Landscape pistol grip layout */
+body.grip-landscape #viewPhone .ctrl-layout {
+  display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; flex: 1; min-height: 0; align-items: stretch;
+}
+body.grip-landscape #viewPhone .ctrl-right-col { display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+body.grip-landscape #viewPhone .btn-fire { height: clamp(110px, 44dvh, 210px); }
+@media (orientation: landscape) and (max-height: 520px) {
+  #viewPhone { padding: 6px max(18px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); gap: 4px; }
+  #viewPhone .ctrl-top-card { padding: 4px 8px; }
+  #viewPhone .aim-preview-wrap { min-height: 60px; max-height: 110px; }
+  #viewPhone .ammo-panel { padding: 4px 10px; margin-bottom: 4px; }
+  #viewPhone .ammo-count-big { font-size: 16px; }
+  #viewPhone .ctrl-mid-btns { margin-bottom: 4px; }
+  #viewPhone .btn-cal, #viewPhone .btn-reload { padding: 8px 6px; font-size: 12px; }
+  #viewPhone .btn-fire { height: clamp(86px, 34dvh, 140px); font-size: 26px; }
+  .grip-guide-card.inline-guide { display: none; }
+}
+/* === END GRIP UPGRADE === */
+
+  </style>
 </head>
 <body>
   <!-- 1. LOBBY VIEW -->
@@ -633,6 +493,7 @@ body.is-playing .ph-avatar-btn {
             큰 화면(TV·태블릿·노트북)에서 방을 열고 <strong>4자리 코드</strong>를 띄우면, 친구들이 각자 휴대폰으로 참가합니다. (최대 4명 쾌적)
           </p>
           <button type="button" class="btn-primary" id="btnCreateTV">📺 사격장 스크린 열기</button>
+          <button type="button" class="btn-sec" id="btnStartSolo" style="margin-top:8px;width:100%;">🤖 봇과 혼자 사격 (자이로/터치)</button>
         </div>
 
         <div class="card" id="phoneSetupCard" style="display:none;">
@@ -641,6 +502,25 @@ body.is-playing .ph-avatar-btn {
           <span class="label">3. TV 화면의 4자리 방 코드</span>
           <input class="input" id="inpCode" maxlength="4" inputmode="numeric" placeholder="예: 4821" style="margin-bottom:12px;text-align:center;font-size:20px;letter-spacing:0.2em;" />
           <button type="button" class="btn-primary" id="btnJoinPhone">🎯 컨트롤러 연결하기</button>
+        </div>
+
+        <div class="card" id="lobbyGyroCard" style="margin-top:10px;border:1px solid rgba(56,189,248,0.4);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <span class="label" style="margin:0;">🧭 자이로 사전 설정 (싱글 · 폰 컨트롤러)</span>
+            <span id="lobbyGyroStatus" style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.2);color:#cbd5e1;">확인 중</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+            <button type="button" id="btnLobbyAimTouch" class="btn-sec" style="font-size:12px;padding:8px 6px;">🖐 터치/마우스</button>
+            <button type="button" id="btnLobbyAimGyro" class="btn-sec" style="font-size:12px;padding:8px 6px;">🧭 자이로 조준</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
+            <button type="button" id="btnLobbyGyroPerm" class="btn-primary" style="font-size:12px;padding:9px 10px;background:linear-gradient(135deg,#f59e0b,#d97706);">📡 자이로 센서 미리 허용</button>
+            <select id="selLobbyGyroSens" aria-label="사전 자이로 감도" style="border:1px solid rgba(148,163,184,0.45);border-radius:10px;padding:8px 8px;font-size:12px;font-weight:800;background:#0f172a;color:#f8fafc;">
+              <option value="0.7">감도 낮음 (0.7×)</option>
+              <option value="1" selected>감도 보통 (1.0×)</option>
+              <option value="1.4">감도 높음 (1.4×)</option>
+            </select>
+          </div>
         </div>
       </div>
     </div>
@@ -662,6 +542,18 @@ body.is-playing .ph-avatar-btn {
     </div>
 
     <div class="tv-board" id="tvScoreBoard"></div>
+
+    <!-- Compact Solo Gyro Aiming Bar (shown ONLY in solo mode) -->
+    <div id="soloGyroBar" style="display:none;position:fixed;bottom:14px;left:14px;z-index:85;align-items:center;gap:6px;flex-wrap:wrap;background:rgba(15,23,42,0.84);border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:6px 10px;backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,0.35);">
+      <button type="button" id="btnSoloAimMode" style="border:none;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:900;background:#0284c7;color:#fff;cursor:pointer;">🖐 터치/마우스</button>
+      <button type="button" id="btnSoloGyroPerm" style="display:none;border:none;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:900;background:#f59e0b;color:#111;cursor:pointer;">📡 센서 허용</button>
+      <button type="button" id="btnSoloCalib" style="border:1px solid rgba(148,163,184,0.45);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:900;background:rgba(30,41,59,0.9);color:#f8fafc;cursor:pointer;">🎯 영점</button>
+      <select id="selSoloSens" aria-label="자이로 감도" style="border:1px solid rgba(148,163,184,0.45);border-radius:9px;padding:5px 7px;font-size:12px;font-weight:800;background:#0f172a;color:#e2e8f0;">
+        <option value="0.7">감도 낮음</option>
+        <option value="1" selected>감도 보통</option>
+        <option value="1.4">감도 높음</option>
+      </select>
+    </div>
 
     <!-- Calibration & Waiting Overlay -->
     <div class="tv-overlay show" id="tvCalibOverlay">
@@ -687,113 +579,68 @@ body.is-playing .ph-avatar-btn {
           <button type="button" class="btn-primary" id="btnTVReplay">🔄 다시 시작</button>
           <button type="button" class="btn-sec" id="btnTVBackLobby">대기 화면</button>
         </div>
+        <a class="btn-sec" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
       </div>
     </div>
   </section>
 
   <!-- 3. PHONE CONTROLLER VIEW -->
   <section class="screen" id="viewPhone">
-    <div class="palm-rim" id="palmRim" aria-hidden="true"></div>
-    <div class="palm-tag" aria-hidden="true">손바닥 오터치 방지 안전 테두리</div>
+    <div>
+      <div class="ctrl-top">
+        <button type="button" class="nav-btn" id="btnPhoneLeave">← 나가기</button>
+        <span style="font-size:12.5px;font-weight:900;color:#38bdf8;" id="phRoomLabel">----</span>
+        <span style="font-size:12px;font-weight:900;color:#facc15;" id="phTimerLabel">60s</span>
+      </div>
+      <div class="ctrl-stats">
+        <div class="stat-box"><div class="stat-lbl">점수</div><div class="stat-val" id="phScore">0</div></div>
+        <div class="stat-box"><div class="stat-lbl">명중률</div><div class="stat-val" id="phAcc">0%</div></div>
+        <div class="stat-box"><div class="stat-lbl">순위</div><div class="stat-val" id="phRank">-</div></div>
+      </div>
+    </div>
 
-    <div class="ph-shell">
-      <!-- LEFT / TOP COLUMN -->
-      <div class="ph-col-left">
-        <div class="ctrl-top">
-          <div class="ctrl-top-left">
-            <button type="button" class="nav-btn" id="btnPhoneLeave" style="padding:5px 9px;font-size:11px;">← 나가기</button>
-            <span class="ph-meta-pill" id="phRoomLabel">----</span>
-          </div>
-          <div class="ctrl-top-right">
-            <span class="ph-meta-pill timer" id="phTimerLabel">60s</span>
-            <button type="button" class="btn-help-mini" id="btnGripHelp">? 그립</button>
-          </div>
-        </div>
+    <div class="grip-bar">
+      <div class="grip-toggle" role="group" aria-label="그립 모드 선택">
+        <button type="button" class="grip-btn active" id="btnGripPortrait">📱 세로 리모컨</button>
+        <button type="button" class="grip-btn" id="btnGripLandscape">🔫 가로 권총</button>
+      </div>
+      <button type="button" class="grip-guide-btn" id="btnGripGuide">✋ 그립 안내</button>
+    </div>
+    <div class="grip-guide-card inline-guide" id="inlineGripGuide"></div>
 
-        <div class="grip-switch" role="tablist" aria-label="그립 모드 선택">
-          <button type="button" class="grip-btn active" id="btnGripPortrait" data-grip="portrait">📱 세로 리모컨</button>
-          <button type="button" class="grip-btn" id="btnGripLandscape" data-grip="landscape">🔫 가로 권총</button>
-        </div>
-
-        <div class="ctrl-stats">
-          <div class="stat-box"><div class="stat-lbl">점수</div><div class="stat-val" id="phScore">0</div></div>
-          <div class="stat-box"><div class="stat-lbl">명중률</div><div class="stat-val" id="phAcc">0%</div></div>
-          <div class="stat-box"><div class="stat-lbl">순위</div><div class="stat-val" id="phRank">-</div></div>
-        </div>
-
-        <button type="button" class="btn-sec" id="btnGyroPerm" style="display:none;padding:8px;font-size:12px;border-color:#fb923c;color:#fed7aa;">📲 iOS 모션 센서 허용하기</button>
-
-        <div class="ctrl-mid-btns">
-          <button type="button" class="btn-cal" id="btnCalibrate">🎯 영점 잡기</button>
-          <button type="button" class="btn-reload" id="btnReload">🔄 재장전</button>
-        </div>
+    <div class="ctrl-layout">
+      <div class="aim-preview-wrap" id="aimPreview">
+        <div class="aim-hint" id="phHint">TV 중앙을 가리키고 [🎯 영점 잡기]를 누르세요!</div>
+        <div class="aim-cross" id="aimDot" style="left:50%;top:50%;"></div>
+        <div class="motion-reload-flash" id="phReloadFlash">🔄 모션 장전 완료!</div>
       </div>
 
-      <!-- CENTER COLUMN -->
-      <div class="ph-col-center">
-        <div class="grip-guide-card" id="gripGuideInline">
-          <div class="grip-svg-wrap" id="gripInlineSvg"></div>
-          <div class="grip-guide-text">
-            <div class="grip-guide-title" id="gripInlineTitle">세로 리모컨 그립 (기본)</div>
-            <p class="grip-guide-desc" id="gripInlineDesc">하단·옆 모서리를 감싸 쥐고 엄지로 큰 [발사!]를 누르세요.<br>총구를 살짝 아래/위로 꺾거나 [재장전]을 누르면 장전됩니다.</p>
-          </div>
-        </div>
-
+      <div class="ctrl-right-col">
+        <button type="button" class="btn-sec" id="btnGyroPerm" style="margin-bottom:6px;padding:8px;font-size:12px;display:none;border-color:#fb923c;color:#fed7aa;">📲 iOS 모션 센서 허용하기</button>
         <div class="ammo-panel" id="ammoPanel">
-          <div class="ammo-head">
-            <span class="weapon-pill" id="phWeaponPill">🔫 권총</span>
-            <span class="ammo-count-big" id="ammoCountText">8 <small>/ 8</small></span>
+          <div>
+            <span class="weapon-pill" id="phWeaponPill" style="margin:0 0 2px;font-size:11px;padding:2px 8px;">🔫 권총</span>
+            <div class="ammo-count-big" id="ammoCountText">8 / 8</div>
           </div>
           <div class="ammo-row" id="ammoRow"></div>
-          <div class="ammo-alert" id="ammoAlert">총구 살짝 꺾기 · 가볍게 흔들기 · 버튼으로 재장전</div>
         </div>
-
-        <div class="aim-preview-wrap" id="aimPreview">
-          <div class="aim-hint" id="phHint">TV 중앙을 가리키고 [🎯 영점 잡기]를 누르세요!</div>
-          <div class="aim-cross" id="aimDot" style="left:50%;top:50%;"></div>
+        <div class="ctrl-mid-btns">
+          <button type="button" class="btn-cal" id="btnCalibrate">🎯 영점 잡기</button>
+          <button type="button" class="btn-reload" id="btnReload">🔄 재장전 (8/8)</button>
         </div>
-      </div>
-
-      <!-- RIGHT / BOTTOM COLUMN -->
-      <div class="ph-col-right">
-        <button type="button" class="btn-fire" id="btnFire">
-          <span>🔥 발사!</span>
-          <span class="btn-fire-sub" id="fireSubText">엄지로 가볍게 터치 (연발 가능)</span>
-        </button>
+        <button type="button" class="btn-fire" id="btnFire">🔥 발사!</button>
       </div>
     </div>
   </section>
 
-  <!-- Grip Guide Modal (always reachable during play) -->
-  <div class="grip-modal" id="gripGuideModal" role="dialog" aria-modal="true" aria-label="그립 잡는 법 안내">
-    <div class="grip-modal-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <h3 style="margin:0;font-size:16px;font-weight:900;color:#38bdf8;">🎮 그립 잡는 법 &amp; 조작 안내</h3>
-        <button type="button" class="nav-btn" id="btnCloseGripModal" style="padding:4px 10px;">닫기</button>
-      </div>
-      <div class="grip-modal-grid">
-        <div class="grip-modal-box" id="modalBoxPortrait">
-          <div style="height:64px;display:flex;align-items:center;justify-content:center;" id="modalSvgPortrait"></div>
-          <div style="font-size:12.5px;font-weight:900;color:#f8fafc;margin-top:4px;">📱 세로 리모컨</div>
-          <div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;margin-top:3px;">아래 모서리를 쥐고<br>엄지로 하단 발사!<br>가장자리는 오터치 방지</div>
-        </div>
-        <div class="grip-modal-box" id="modalBoxLandscape">
-          <div style="height:64px;display:flex;align-items:center;justify-content:center;" id="modalSvgLandscape"></div>
-          <div style="font-size:12.5px;font-weight:900;color:#f8fafc;margin-top:4px;">🔫 가로 권총</div>
-          <div style="font-size:10.5px;color:#cbd5e1;line-height:1.35;margin-top:3px;">폰을 가로로 눕혀<br>오른손 엄지로 우측 발사!<br>왼손으로 영점·재장전</div>
-        </div>
-      </div>
-      <div style="font-size:11px;color:#fde047;background:rgba(250,204,21,0.1);border:1px solid rgba(250,204,21,0.3);border-radius:10px;padding:8px 10px;line-height:1.4;margin-bottom:10px;">
-        💡 <strong>쉬운 재장전:</strong> 총구를 아래/위로 살짝 꺾기 · 가볍게 흔들기 · <strong>[재장전]</strong> 버튼<br>
-        🛡️ <strong>손바닥 보호:</strong> 좌·우·하단 테두리와 넓은 손바닥 터치는 자동으로 무시됩니다.
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button type="button" class="btn-sec" id="btnModalPickPortrait" style="padding:9px;font-size:12.5px;">세로 리모컨 선택</button>
-        <button type="button" class="btn-sec" id="btnModalPickLandscape" style="padding:9px;font-size:12.5px;">가로 권총 선택</button>
-      </div>
+  <div class="palm-edge-hint" aria-hidden="true"></div>
+  <div class="grip-modal-backdrop" id="gripModalBackdrop" role="dialog" aria-modal="true" aria-label="그립 잡는 법 안내">
+    <div class="grip-modal">
+      <h3 id="gripModalTitle">✋ 그립 잡는 법</h3>
+      <div id="gripModalBody"></div>
+      <button type="button" class="btn-sec" id="btnCloseGripModal">확인</button>
     </div>
   </div>
-
   <!-- Shared Countdown Overlay -->
   <div class="cd-overlay" id="cdOverlay">
     <div class="cd-big" id="cdText">3</div>
@@ -811,7 +658,13 @@ body.is-playing .ph-avatar-btn {
     const MAX_AMMO = 8;
     const AIM_THROTTLE_MS = 55; // ~18Hz to protect Supabase free tier
 
-    const myId = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+    const myId = (() => {
+      try {
+        let sid = sessionStorage.getItem("ph_id_shooter");
+        if (!sid) { sid = "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6); sessionStorage.setItem("ph_id_shooter", sid); }
+        return sid;
+      } catch (_) { return "sh-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6); }
+    })();
     const savedNick = localStorage.getItem("partyHubNickname") || "";
     if (savedNick) document.getElementById("inpNick").value = savedNick;
 
@@ -876,17 +729,26 @@ body.is-playing .ph-avatar-btn {
       pingTimer = setInterval(() => { if (channel && phase !== "playing") sendClockPing(); }, 8000);
     }
 
-    // Phone gyro, grip mode, palm rejection & ammo state
-    let gripMode = localStorage.getItem("shooterGripMode") === "landscape" ? "landscape" : "portrait";
+    // Phone gyro & ammo state
     let gyroActive = false;
-    let rawAlpha = 0, rawBeta = 0, rawGamma = 0;
-    let zeroAlpha = 0, zeroBeta = 0, zeroGamma = 0;
+    let isSolo = false;
+    let soloAimMode = (() => { try { return localStorage.getItem("ph_shooter_aim_mode") === "gyro" ? "gyro" : "touch"; } catch(_) { return "touch"; } })();
+    let soloGyroSens = (() => { try { const v = parseFloat(localStorage.getItem("ph_shooter_gyro_sens")); return (Number.isFinite(v) && v > 0) ? v : 1.0; } catch(_) { return 1.0; } })();
+    let rawAlpha = 0, rawBeta = 0;
+    let zeroAlpha = 0, zeroBeta = 0;
     let aimX = 0, aimY = 0; // normalized -1..1
     let lastAimSent = 0;
-    let lastReloadTriggerAt = 0;
-    let lastAccMag = null;
     let ammo = MAX_AMMO;
     let reloading = false;
+    let lastMotionReloadAt = 0;
+    let prevAccG = null;
+    let prevOrient = null;
+    let reloadFlashTimer = null;
+    const MOTION_RELOAD_COOLDOWN_MS = 750;
+    const MOTION_ACC_THRESHOLD = 9.5;
+    const MOTION_ACCG_DELTA_THRESHOLD = 9.5;
+    const MOTION_ORIENT_DELTA_DEG = 38;
+    const MOTION_ORIENT_WINDOW_MS = 220;
     let calibrated = false;
     let myShots = 0, myHits = 0, myScore = 0;
 
@@ -1032,6 +894,7 @@ body.is-playing .ph-avatar-btn {
       if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       roomCode = code;
       isHost = asHost;
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "shooter.html", name: "TV 사격장", room: code, nick: ((document.getElementById("inpNick") && document.getElementById("inpNick").value.trim()) || localStorage.getItem("partyHubNickname") || (asHost ? "TV 스크린" : "슈터")), playerId: myId, role: asHost ? "TV" : "폰", status: phase === "playing" ? "진행중" : (phase === "ended" ? "종료" : "대기중"), count: Object.keys(players).length || 1 });
       clockOffsetMs = 0; bestRttMs = Infinity;
       setRt("", "연결 중...");
 
@@ -1114,6 +977,11 @@ body.is-playing .ph-avatar-btn {
           }
         }
         if (payload.roundEndAt) roundEndAt = payload.roundEndAt;
+        if (payload.phase === "ended" && !isHost) {
+          document.body.classList.remove("is-playing");
+          const h = document.getElementById("phHint");
+          if (h) h.textContent = "🏆 라운드 종료! TV 화면에서 최종 순위를 확인하세요.";
+        }
       });
 
       channel.on("broadcast", { event: "start_match" }, ({ payload }) => {
@@ -1217,7 +1085,7 @@ body.is-playing .ph-avatar-btn {
     function makeTarget(id, forceGold = false) {
       const depth = 0.28 + (id % 3) * 0.20 + (Math.random() - 0.5) * 0.08;
       const isGold = forceGold || Math.random() < 0.18;
-      const patterns = ["strafe", "vertical", "diag", "figure8"];
+      const patterns = ["strafe", "vertical", "diag", "figure8", "dash", "orbit", "peek"];
       const pattern = isGold ? "gold" : patterns[Math.floor(Math.random() * patterns.length)];
       const plist = Object.values(players);
       const assignOwner = !isGold && plist.length > 0 && Math.random() < 0.25;
@@ -1522,121 +1390,328 @@ body.is-playing .ph-avatar-btn {
     }
 
     function drawRangeBackground() {
-      // Bright indoor range ceiling
-      const ceilG = ctx.createLinearGradient(0, 0, 0, CH * 0.28);
-      ceilG.addColorStop(0, "#cbd5e1");
-      ceilG.addColorStop(1, "#e2e8f0");
+      const topY = CH * 0.255;
+      const wallBotY = CH * 0.64;
+      const leftX = CW * 0.12;
+      const rightX = CW * 0.88;
+
+      // 1) Warm wood-paneled ceiling with recessed light gradient
+      const ceilG = ctx.createLinearGradient(0, 0, 0, topY + 24);
+      ceilG.addColorStop(0, "#70421b");
+      ceilG.addColorStop(0.28, "#b57a3c");
+      ceilG.addColorStop(0.62, "#e8be7d");
+      ceilG.addColorStop(0.86, "#d79f59");
+      ceilG.addColorStop(1, "#6c401c");
       ctx.fillStyle = ceilG;
-      ctx.fillRect(0, 0, CW, CH * 0.28);
+      ctx.fillRect(0, 0, CW, topY + 20);
 
-      // Back wall (warm cream plaster)
-      const wallG = ctx.createLinearGradient(0, CH * 0.2, 0, CH * 0.68);
-      wallG.addColorStop(0, "#f8fafc");
-      wallG.addColorStop(1, "#e2e8f0");
-      ctx.fillStyle = wallG;
-      ctx.fillRect(0, CH * 0.2, CW, CH * 0.48);
+      // Horizontal wood panel seams & subtle wood grain bands
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const y = (topY / 6) * i;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(62,33,12,0.12)" : "rgba(255,235,190,0.08)";
+        ctx.fillRect(0, y, CW, topY / 6);
+      }
+      // Subtle diagonal shadow beam across right-center ceiling
+      ctx.fillStyle = "rgba(42,21,8,0.22)";
+      ctx.beginPath();
+      ctx.moveTo(CW * 0.48, 0);
+      ctx.lineTo(CW * 0.72, 0);
+      ctx.lineTo(CW * 0.86, topY + 12);
+      ctx.lineTo(CW * 0.66, topY + 12);
+      ctx.closePath();
+      ctx.fill();
+      // Warm bright ceiling light glow across middle
+      const cGlow = ctx.createRadialGradient(CW * 0.5, CH * 0.14, 30, CW * 0.5, CH * 0.16, CW * 0.48);
+      cGlow.addColorStop(0, "rgba(255,247,214,0.52)");
+      cGlow.addColorStop(1, "rgba(255,247,214,0)");
+      ctx.fillStyle = cGlow;
+      ctx.fillRect(0, 0, CW, topY + 40);
+      // Dark front header fascia beams
+      ctx.fillStyle = "#5c3416";
+      ctx.fillRect(0, 0, CW, CH * 0.045);
+      ctx.fillStyle = "#3a1f0b";
+      ctx.fillRect(0, CH * 0.045, CW, 4);
+      ctx.restore();
 
-      // Side perspective walls
-      ctx.fillStyle = "#d6dde6";
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(CW * 0.14, CH * 0.22); ctx.lineTo(CW * 0.14, CH * 0.65); ctx.lineTo(0, CH); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(CW, 0); ctx.lineTo(CW * 0.86, CH * 0.22); ctx.lineTo(CW * 0.86, CH * 0.65); ctx.lineTo(CW, CH); ctx.closePath(); ctx.fill();
+      // 2) Dark sloped bulletproof rubber/steel backstop wall
+      const backG = ctx.createLinearGradient(0, topY, 0, wallBotY);
+      backG.addColorStop(0, "#101216");
+      backG.addColorStop(0.28, "#1f2228");
+      backG.addColorStop(0.68, "#292c33");
+      backG.addColorStop(1, "#181a1f");
+      ctx.fillStyle = backG;
+      ctx.fillRect(leftX - 8, topY, rightX - leftX + 16, wallBotY - topY);
 
-      // Overhead strip lights
-      for (let i = 0; i < 3; i++) {
-        const lx = CW * (0.28 + i * 0.22);
-        ctx.fillStyle = "rgba(255,255,255,0.95)";
-        ctx.fillRect(lx - 48, CH * 0.08, 96, 12);
-        const glow = ctx.createRadialGradient(lx, CH * 0.12, 8, lx, CH * 0.18, 170);
-        glow.addColorStop(0, "rgba(254,249,195,0.45)");
-        glow.addColorStop(1, "rgba(254,249,195,0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(lx - 170, CH * 0.05, 340, 220);
+      // Subtle dark rubber texture speckles on backstop
+      ctx.fillStyle = "rgba(255,255,255,0.025)";
+      for (let i = 0; i < 42; i++) {
+        const bx = leftX + ((i * 73) % Math.max(1, Math.floor(rightX - leftX)));
+        const by = topY + 18 + ((i * 41) % Math.max(1, Math.floor(wallBotY - topY - 26)));
+        ctx.fillRect(bx, by, 14, 2);
       }
 
-      // Shooting lane wooden floor
-      const floorG = ctx.createLinearGradient(0, CH * 0.65, 0, CH);
-      floorG.addColorStop(0, "#cbd5e1");
-      floorG.addColorStop(0.25, "#b59b7c");
-      floorG.addColorStop(1, "#7c6548");
-      ctx.fillStyle = floorG;
-      ctx.fillRect(0, CH * 0.65, CW, CH * 0.35);
+      // 3) Side perspective walls: upper dark acoustic foam + lower light brick masonry
+      const drawSideWall = (isLeft) => {
+        const xEdge = isLeft ? 0 : CW;
+        const xIn = isLeft ? leftX : rightX;
+        const midTopY = CH * 0.44;
+        const midEdgeY = CH * 0.50;
 
-      // Perspective lane lines
-      ctx.strokeStyle = "rgba(255,255,255,0.32)";
-      ctx.lineWidth = 2;
-      for (let i = -2; i <= 2; i++) {
+        // Upper dark acoustic panel zone
+        ctx.fillStyle = isLeft ? "#24272c" : "#2c2f36";
         ctx.beginPath();
-        ctx.moveTo(CW * 0.5 + i * CW * 0.11, CH * 0.65);
-        ctx.lineTo(CW * 0.5 + i * CW * 0.28, CH);
+        ctx.moveTo(xEdge, 0);
+        ctx.lineTo(xIn, topY);
+        ctx.lineTo(xIn, midTopY);
+        ctx.lineTo(xEdge, midEdgeY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Acoustic grid ribs
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xEdge, 0); ctx.lineTo(xIn, topY); ctx.lineTo(xIn, midTopY); ctx.lineTo(xEdge, midEdgeY);
+        ctx.closePath(); ctx.clip();
+        ctx.strokeStyle = "rgba(10,12,15,0.65)";
+        ctx.lineWidth = 2;
+        for (let r = 0; r <= 6; r++) {
+          const t = r / 6;
+          ctx.beginPath();
+          ctx.moveTo(xEdge, midEdgeY * t);
+          ctx.lineTo(xIn, topY + (midTopY - topY) * t);
+          ctx.stroke();
+        }
+        for (let c = 1; c < 6; c++) {
+          const t = c / 6;
+          const cx = xEdge + (xIn - xEdge) * t;
+          ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, CH * 0.55); ctx.stroke();
+        }
+        ctx.restore();
+
+        // Lower warm off-white / gray brick masonry
+        const brickG = ctx.createLinearGradient(xEdge, midEdgeY, xIn, wallBotY);
+        brickG.addColorStop(0, "#d8d3c8");
+        brickG.addColorStop(1, "#a7a296");
+        ctx.fillStyle = brickG;
+        ctx.beginPath();
+        ctx.moveTo(xEdge, midEdgeY);
+        ctx.lineTo(xIn, midTopY);
+        ctx.lineTo(xIn, wallBotY);
+        ctx.lineTo(xEdge, CH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Brick courses
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(xEdge, midEdgeY); ctx.lineTo(xIn, midTopY); ctx.lineTo(xIn, wallBotY); ctx.lineTo(xEdge, CH);
+        ctx.closePath(); ctx.clip();
+        ctx.strokeStyle = "rgba(92,86,74,0.34)";
+        ctx.lineWidth = 1.2;
+        for (let r = 1; r < 10; r++) {
+          const t = r / 10;
+          const y0 = midEdgeY + (CH - midEdgeY) * t;
+          const y1 = midTopY + (wallBotY - midTopY) * t;
+          ctx.beginPath(); ctx.moveTo(xEdge, y0); ctx.lineTo(xIn, y1); ctx.stroke();
+        }
+        for (let c = 1; c < 7; c++) {
+          const t = c / 7;
+          const cx = xEdge + (xIn - xEdge) * t;
+          ctx.beginPath(); ctx.moveTo(cx, midTopY - 20); ctx.lineTo(cx, CH); ctx.stroke();
+        }
+        ctx.restore();
+
+        // White distance plaques on wall ("5 M", "10 M")
+        const drawPlaque = (t, label) => {
+          const px = xEdge + (xIn - xEdge) * t;
+          const py = midEdgeY + (midTopY - midEdgeY) * t - 26;
+          const pw = 34 * (1 - t * 0.35), ph = 18 * (1 - t * 0.35);
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
+          ctx.strokeStyle = "#475569"; ctx.lineWidth = 1; ctx.strokeRect(px - pw / 2, py - ph / 2, pw, ph);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = `900 ${Math.max(8, Math.round(10 * (1 - t * 0.25)))}px sans-serif`;
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(label, px, py + 0.5);
+        };
+        drawPlaque(0.32, "5 M");
+        drawPlaque(0.72, "10 M");
+      };
+      drawSideWall(true);
+      drawSideWall(false);
+
+      // 4) Gray concrete floor with white lane lines & yellow distance labels (3 m, 5 m, 7 m, 10 m)
+      const floorG = ctx.createLinearGradient(0, wallBotY, 0, CH);
+      floorG.addColorStop(0, "#75777b");
+      floorG.addColorStop(0.25, "#94969a");
+      floorG.addColorStop(1, "#6f7175");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, wallBotY, CW, CH - wallBotY);
+
+      // Subtle floor sheen
+      const fSheen = ctx.createRadialGradient(CW * 0.5, CH * 0.78, 20, CW * 0.5, CH * 0.80, CW * 0.45);
+      fSheen.addColorStop(0, "rgba(255,250,235,0.16)");
+      fSheen.addColorStop(1, "rgba(255,250,235,0)");
+      ctx.fillStyle = fSheen;
+      ctx.fillRect(0, wallBotY, CW, CH - wallBotY);
+
+      // Bright yellow safety curb at base of backstop wall
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(leftX, wallBotY - 6, rightX - leftX, 9);
+      ctx.fillStyle = "#ca8a04";
+      ctx.fillRect(leftX, wallBotY + 3, rightX - leftX, 3);
+
+      // White perspective lane dividers (5 lanes)
+      const numLanes = 5;
+      ctx.strokeStyle = "rgba(248,250,252,0.78)";
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i <= numLanes; i++) {
+        const f = i / numLanes;
+        const xTop = leftX + (rightX - leftX) * f;
+        const xBot = -CW * 0.14 + CW * 1.28 * f;
+        ctx.beginPath();
+        ctx.moveTo(xTop, wallBotY + 6);
+        ctx.lineTo(xBot, CH);
         ctx.stroke();
       }
 
-      // Decorative red & white barrels (left & right cover props)
-      drawBarrel(CW * 0.12, CH * 0.66, Math.min(82, CW * 0.07));
-      drawBarrel(CW * 0.88, CH * 0.66, Math.min(82, CW * 0.07));
-      drawBarrel(CW * 0.20, CH * 0.72, Math.min(60, CW * 0.05));
-      drawBarrel(CW * 0.80, CH * 0.72, Math.min(60, CW * 0.05));
-
-      // Backstop target rail
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(CW * 0.14, CH * 0.62, CW * 0.72, 10);
-    }
-
-    function drawBarrel(cx, baseY, h) {
-      const w = h * 0.68;
+      // Yellow painted distance markings inside lanes ("3 m", "5 m", "7 m", "10 m")
+      const distMarks = [
+        { lbl: "10 m", t: 0.11, sz: 10 },
+        { lbl: "7 m",  t: 0.28, sz: 12 },
+        { lbl: "5 m",  t: 0.52, sz: 15 },
+        { lbl: "3 m",  t: 0.82, sz: 19 }
+      ];
       ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
-      ctx.beginPath(); ctx.ellipse(cx, baseY + 6, w * 0.62, 10, 0, 0, Math.PI * 2); ctx.fill();
-      // Main cylinder
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(cx - w / 2, baseY - h, w, h);
-      // White stripe
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(cx - w / 2, baseY - h * 0.62, w, h * 0.24);
-      // Top rim
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath(); ctx.ellipse(cx, baseY - h, w / 2, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#991b1b"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      distMarks.forEach((dm) => {
+        const y = wallBotY + 6 + (CH - wallBotY - 6) * dm.t;
+        ctx.font = `900 ${dm.sz}px sans-serif`;
+        ctx.fillStyle = "rgba(250,204,21,0.92)";
+        for (let i = 0; i < numLanes; i++) {
+          const f = (i + 0.5) / numLanes;
+          const xTop = leftX + (rightX - leftX) * f;
+          const xBot = -CW * 0.14 + CW * 1.28 * f;
+          const lx = xTop + (xBot - xTop) * dm.t;
+          ctx.save();
+          ctx.translate(lx, y);
+          ctx.scale(1.18, 0.58);
+          ctx.fillText(dm.lbl, 0, 0);
+          ctx.restore();
+        }
+      });
       ctx.restore();
+
+      // 5) Overhead metallic target rails converging toward back wall
+      for (let i = 0; i <= numLanes; i++) {
+        const f = i / numLanes;
+        const xTop = leftX + (rightX - leftX) * f;
+        const xEdge = CW * 0.5 + (f - 0.5) * CW * 1.48;
+        // Rail shadow
+        ctx.strokeStyle = "rgba(15,23,42,0.45)";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(xEdge, -4); ctx.lineTo(xTop, topY + 28); ctx.stroke();
+        // Metallic rail top
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(xEdge, -6); ctx.lineTo(xTop, topY + 26); ctx.stroke();
+        // Vertical ceiling support hanger bars
+        for (let s = 1; s <= 2; s++) {
+          const st = s * 0.34;
+          const hx = xEdge + (xTop - xEdge) * st;
+          const hy = -6 + (topY + 32) * st;
+          ctx.strokeStyle = "rgba(71,85,105,0.8)";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, hy); ctx.stroke();
+        }
+      }
+      // Horizontal backstop rail bar
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(leftX, topY + 24, rightX - leftX, 5);
     }
 
     function drawTarget(t) {
       const tx = CW * 0.5 + t.x * (CW * 0.36);
-      const ty = CH * (0.46 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.26) + (1 - t.up) * 80;
-      const rad = Math.max(24, (34 + t.depth * 30) * (CW / 1280 + 0.35) * 0.72);
+      const ty = CH * (0.45 + (t.depth - 0.5) * 0.14) + t.y * (CH * 0.23) + (1 - t.up) * -72;
+      const rad = Math.max(24, (32 + t.depth * 28) * (CW / 1280 + 0.35) * 0.72);
       const alpha = t.hitAt > 0 ? Math.max(0, 1 - (hostNowMs() - t.hitAt) / 220) : t.up;
       if (alpha <= 0.02) return;
 
+      const sheetW = rad * 2.08;
+      const sheetH = rad * 2.38;
+      const railY = CH * 0.255 + 26;
+
       ctx.save();
       ctx.globalAlpha = alpha;
-      // Stand pole
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(tx - 4, ty + rad * 0.7, 8, CH * 0.68 - (ty + rad * 0.7));
 
-      // Concentric bullseye rings
+      // Soft shadow cast onto dark backstop wall (upper-left lighting like 268979.jpg)
+      ctx.fillStyle = "rgba(0,0,0,0.34)";
+      ctx.fillRect(tx - sheetW / 2 + 12, ty - sheetH / 2 + 14, sheetW, sheetH);
+
+      // Vertical suspension metal rod from overhead rail down to paper target clip
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tx, railY);
+      ctx.lineTo(tx, ty - sheetH / 2 + 2);
+      ctx.stroke();
+      // Top trolley clip
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(tx - 6, railY - 3, 12, 8);
+      // Paper clamp bar
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(tx - sheetW * 0.28, ty - sheetH / 2 - 4, sheetW * 0.56, 8);
+
+      // Square white paper target sheet
+      const sheetBg = t.isGold ? "#fef9c3" : "#f5f5f0";
+      ctx.fillStyle = sheetBg;
+      ctx.fillRect(tx - sheetW / 2, ty - sheetH / 2, sheetW, sheetH);
+      ctx.strokeStyle = t.isGold ? "#d97706" : "#9ca3af";
+      ctx.lineWidth = t.isGold ? 2.5 : 1.5;
+      ctx.strokeRect(tx - sheetW / 2, ty - sheetH / 2, sheetW, sheetH);
+
+      // Concentric bullseye rings inside the paper target
+      const bullR = rad * 0.78;
       const rings = t.isGold
-        ? ["#b45309", "#facc15", "#fef08a", "#ffffff"]
-        : ["#b91c1c", "#ef4444", "#ffffff", "#ef4444"];
-      const ratios = [1, 0.74, 0.48, 0.24];
+        ? ["#92400e", "#d97706", "#facc15", "#fef08a", "#b45309"]
+        : ["#27272a", "#52525b", "#a1a1aa", "#e4e4e7", "#dc2626"];
+      const ratios = [1, 0.78, 0.56, 0.36, 0.16];
       rings.forEach((col, i) => {
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(tx, ty, rad * ratios[i], 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(tx, ty + 2, bullR * ratios[i], 0, Math.PI * 2);
+        ctx.fill();
       });
+
+      // Subtle crosshair scoring lines on paper target
+      ctx.strokeStyle = "rgba(39,39,42,0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tx - bullR * 1.12, ty + 2); ctx.lineTo(tx + bullR * 1.12, ty + 2);
+      ctx.moveTo(tx, ty + 2 - bullR * 1.12); ctx.lineTo(tx, ty + 2 + bullR * 1.12);
+      ctx.stroke();
+
+      // Target owner multiplier badge (existing mechanic preserved)
       if (t.ownerColor) {
         ctx.strokeStyle = t.ownerColor;
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.arc(tx, ty, rad + 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.strokeRect(tx - sheetW / 2 - 3, ty - sheetH / 2 - 3, sheetW + 6, sheetH + 6);
         ctx.fillStyle = t.ownerColor;
-        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(tx - 20, ty - rad - 22, 40, 18, 9); else ctx.rect(tx - 20, ty - rad - 22, 40, 18); ctx.fill();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(tx - 20, ty - sheetH / 2 - 26, 40, 18, 9);
+        else ctx.rect(tx - 20, ty - sheetH / 2 - 26, 40, 18);
+        ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.font = "900 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("×2", tx, ty - rad - 13);
+        ctx.fillText("×2", tx, ty - sheetH / 2 - 17);
       }
       if (t.isGold) {
         ctx.fillStyle = "#b45309";
-        ctx.font = `900 ${Math.round(rad * 0.46)}px sans-serif`;
+        ctx.font = `900 ${Math.round(rad * 0.42)}px sans-serif`;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("★", tx, ty + 1);
+        ctx.fillText("★", tx, ty + 2);
       }
       ctx.restore();
     }
@@ -1704,27 +1779,126 @@ body.is-playing .ph-avatar-btn {
       }
       ctx.restore();
 
-      // Bottom blaster/pistol model following player's aim horizontally
-      const baseX = CW * ((idx + 1) / (total + 1)) + p.x * 65;
-      const baseY = CH + 12 + p.recoil * 26;
-      const aimAngle = Math.atan2(sy - (CH - 20), sx - baseX) + Math.PI / 2;
+      // First-person tactical scoped rifle viewmodel (emerald lens optic + left hand)
+      const isMainGun = (idx === 0 || total === 1);
+      const baseX = isMainGun ? CW * 0.78 + p.x * 58 : CW * ((idx + 1) / (total + 1)) + p.x * 52;
+      const baseY = CH + 10 + p.recoil * 26;
+      const aimX = (sx - baseX) * 0.00055;
+      const aimY = (sy - CH * 0.5) * 0.00035;
+      const sc = isMainGun ? Math.min(1.22, Math.max(0.76, CW / 1100)) : Math.min(0.68, Math.max(0.45, CW / 1700));
+
       ctx.save();
       ctx.translate(baseX, baseY);
-      ctx.rotate(Math.max(-0.55, Math.min(0.55, aimAngle * 0.55)));
-      // Blaster body
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(-16, -98, 32, 86);
+      ctx.rotate(Math.max(-0.24, Math.min(0.24, aimX * 0.75 + aimY * 0.15)) - p.recoil * 0.06);
+      ctx.scale(sc, sc);
+
+      // Barrel & suppressor extending forward-left into the range
+      ctx.fillStyle = "#1b1d21";
+      ctx.beginPath();
+      ctx.moveTo(-165, -245); ctx.lineTo(-150, -252); ctx.lineTo(-42, -138); ctx.lineTo(-64, -124);
+      ctx.closePath(); ctx.fill();
+      // Suppressor highlight
+      ctx.strokeStyle = "#4b5563"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-154, -248); ctx.lineTo(-98, -188); ctx.stroke();
+
+      // Front iron sight post
+      ctx.fillStyle = "#111317";
+      ctx.fillRect(-118, -240, 8, 28);
+
+      // Handguard & upper receiver with Picatinny rail
+      ctx.fillStyle = "#2b2928";
+      ctx.beginPath();
+      ctx.moveTo(-112, -196);
+      ctx.lineTo(10, -108);
+      ctx.lineTo(95, -4);
+      ctx.lineTo(-22, -4);
+      ctx.lineTo(-125, -142);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#141416"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Picatinny rail teeth along top
+      ctx.fillStyle = "#18181b";
+      for (let r = 0; r < 10; r++) {
+        const rx = -98 + r * 11;
+        const ry = -182 + r * 8.2;
+        ctx.fillRect(rx, ry, 7, 5);
+      }
+
+      // Side receiver cooling vents
+      ctx.fillStyle = "#090a0c";
+      for (let v = 0; v < 3; v++) {
+        ctx.fillRect(-88 + v * 16, -132 + v * 10, 11, 5);
+      }
+
+      // Subtle team/player accent stripe on receiver
       ctx.fillStyle = p.color;
-      ctx.fillRect(-12, -92, 24, 46);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(-7, -116, 14, 22);
-      // Muzzle flash
+      ctx.fillRect(-52, -98, 26, 6);
+
+      // Left hand silhouette gripping the foregrip/handguard
+      const skinG = ctx.createLinearGradient(-150, -90, -70, 0);
+      skinG.addColorStop(0, "#d9a273");
+      skinG.addColorStop(0.55, "#b77c4e");
+      skinG.addColorStop(1, "#7c4c2a");
+      ctx.fillStyle = skinG;
+      ctx.beginPath();
+      ctx.moveTo(-136, 4);
+      ctx.quadraticCurveTo(-132, -74, -108, -110);
+      ctx.quadraticCurveTo(-92, -130, -82, -112);
+      ctx.lineTo(-76, -82);
+      ctx.quadraticCurveTo(-68, -42, -76, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Scope mount rings
+      ctx.fillStyle = "#16171a";
+      ctx.fillRect(-48, -172, 22, 26);
+      ctx.fillRect(-6, -142, 26, 30);
+
+      // Cylindrical optic scope body
+      ctx.fillStyle = "#222428";
+      ctx.beginPath();
+      ctx.ellipse(-34, -182, 42, 34, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1a1c20";
+      ctx.beginPath();
+      ctx.moveTo(-58, -210); ctx.lineTo(38, -134); ctx.lineTo(14, -92); ctx.lineTo(-78, -166);
+      ctx.closePath(); ctx.fill();
+
+      // Eyepiece rim facing player
+      ctx.fillStyle = "#111215";
+      ctx.beginPath();
+      ctx.ellipse(24, -112, 34, 42, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#3f434a"; ctx.lineWidth = 3; ctx.stroke();
+
+      // Iconic emerald-green coated scope lens (like 268979.jpg)
+      const lensG = ctx.createRadialGradient(18, -120, 4, 24, -112, 28);
+      lensG.addColorStop(0, "#34d399");
+      lensG.addColorStop(0.55, "#059669");
+      lensG.addColorStop(1, "#064e3b");
+      ctx.fillStyle = lensG;
+      ctx.beginPath();
+      ctx.ellipse(24, -112, 23, 29, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      // Lens specular glint
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(15, -125, 5, 10, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Muzzle flash on shot
       if (p.flash > 0.1) {
-        ctx.globalAlpha = p.flash;
-        ctx.fillStyle = "#fef08a";
-        ctx.beginPath(); ctx.arc(0, -124, 22 + p.flash * 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#fb923c";
-        ctx.beginPath(); ctx.arc(0, -124, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p.flash);
+        const fx = -168, fy = -256;
+        const mg = ctx.createRadialGradient(fx, fy, 4, fx, fy, 46 + p.flash * 26);
+        mg.addColorStop(0, "#fef9c3");
+        mg.addColorStop(0.4, "#fb923c");
+        mg.addColorStop(1, "rgba(251,146,60,0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(fx, fy, 46 + p.flash * 26, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -1771,6 +1945,49 @@ body.is-playing .ph-avatar-btn {
           } else if (t.pattern === "figure8") {
             t.x = t.baseX + Math.sin(t.phase) * 0.42;
             t.y = t.baseY + Math.sin(t.phase * 2) * 0.20;
+          } else if (t.pattern === "dash") {
+            // 4) 돌진(Charge / Dash): 느리게 준비 후 순간 가속
+            const burst = Math.pow(Math.max(0, Math.sin(t.phase * 1.15)), 4);
+            const dashMul = 0.28 + burst * 2.15;
+            t.x += t.vx * sdt * dashMul;
+            if (t.x > 0.78 || t.x < -0.78) { t.x = Math.max(-0.78, Math.min(0.78, t.x)); t.vx *= -1; }
+          } else if (t.pattern === "orbit") {
+            // 5) 스쳐 지나가기(Strafe / Orbit / Fly-by): 타원 궤도 선회
+            t.x = t.baseX + Math.cos(t.phase * 0.95) * 0.38;
+            t.y = t.baseY + Math.sin(t.phase * 0.95) * 0.24;
+          } else if (t.pattern === "peek") {
+            // 7) 숨기(Hide / Take Cover): 엄폐 하강 후 팝업 등장
+            const hideWave = Math.sin(t.phase * 0.85);
+            t.x = t.baseX + Math.sin(t.phase * 0.4) * 0.14;
+            t.y = hideWave < -0.25 ? Math.min(0.42, t.baseY + 0.42) : t.baseY - Math.max(0, hideWave) * 0.16;
+            t.up = hideWave < -0.35 ? Math.max(0.18, t.up - dt * 3.0) : Math.min(1, t.up + dt * 4.0);
+          }
+        }
+      }
+
+      // 11) 무리 짓기(Flock / Boids) & 12) 밀어내기(Separation): 활성 표적 겹침 방지 및 완만한 응집
+      if (phase === "playing") {
+        const liveTargets = targets.filter((tt) => tt.hitAt === 0 && tt.pattern !== "peek");
+        for (let i = 0; i < liveTargets.length; i++) {
+          const a = liveTargets[i];
+          let sepX = 0, sepY = 0, avgX = 0, avgY = 0, n = 0;
+          for (let j = 0; j < liveTargets.length; j++) {
+            if (i === j) continue;
+            const b = liveTargets[j];
+            const dx = a.x - b.x, dy = a.y - b.y;
+            const d = Math.hypot(dx, dy);
+            avgX += b.x; avgY += b.y; n++;
+            if (d > 0.001 && d < 0.26) {
+              const push = (0.26 - d) * 0.85;
+              sepX += (dx / d) * push;
+              sepY += (dy / d) * push;
+            }
+          }
+          if (n > 0) {
+            const cohX = ((avgX / n) - a.x) * 0.05;
+            const cohY = ((avgY / n) - a.y) * 0.04;
+            a.x = Math.max(-0.78, Math.min(0.78, a.x + (sepX + cohX) * dt));
+            a.y = Math.max(-0.46, Math.min(0.24, a.y + (sepY + cohY) * dt));
           }
         }
       }
@@ -1818,7 +2035,18 @@ body.is-playing .ph-avatar-btn {
         if (cv.hitAt > 0 && tNow - cv.hitAt > 380) return false;
         if (phase === "playing" && cv.hitAt === 0) {
           cv.phase += dt * 2.4 * civSpeedMul;
-          cv.x += cv.vx * dt * civSpeedMul;
+          // 6) 도망(Flee): 플레이어 조준선이 아주 가까우면 살짝 빠르게 피함
+          let fleeMul = 1.0;
+          const plistNow = Object.values(players);
+          for (const pl of plistNow) {
+            const dx = cv.x - (pl.x || 0);
+            if (Math.abs(dx) < 0.16 && Math.abs((pl.y || 0) - 0.18) < 0.26) {
+              cv.vx = (dx >= 0 ? 1 : -1) * Math.max(Math.abs(cv.vx), 0.28);
+              fleeMul = 1.65;
+              break;
+            }
+          }
+          cv.x += cv.vx * dt * civSpeedMul * fleeMul;
         }
         if (Math.abs(cv.x) > 1.15) return false;
         return true;
@@ -1936,9 +2164,83 @@ body.is-playing .ph-avatar-btn {
         return true;
       });
 
+      drawTVCanvasHud(tNow);
       ctx.restore();
       rafId = requestAnimationFrame(tvLoop);
     }
+
+    function drawTVRoundPill(c, x, y, w, h, r, bg, stroke, lw = 2) {
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, w, h, r);
+      else c.rect(x, y, w, h);
+      if (bg) { c.fillStyle = bg; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+    }
+
+    function drawTVCanvasHud(tNow) {
+      ctx.save();
+      ctx.textBaseline = "middle";
+
+      // Top-left room code & state pills
+      const codeTxt = roomCode || "----";
+      ctx.font = "900 18px -apple-system, BlinkMacSystemFont, sans-serif";
+      const cw = Math.max(92, ctx.measureText(codeTxt).width + 28);
+      drawTVRoundPill(ctx, 18, 16, cw, 38, 19, "rgba(15,23,42,0.82)", "#facc15", 2);
+      ctx.fillStyle = "#fde047"; ctx.textAlign = "center";
+      ctx.fillText(codeTxt, 18 + cw / 2, 35.5);
+
+      const stTxt = phase === "playing" ? "사격 중" : phase === "ended" ? "종료" : "대기 중";
+      ctx.font = "800 14px sans-serif";
+      const sw = Math.max(76, ctx.measureText(stTxt).width + 24);
+      drawTVRoundPill(ctx, 18 + cw + 10, 16, sw, 38, 19, "rgba(15,23,42,0.78)", "rgba(148,163,184,0.45)", 1.5);
+      ctx.fillStyle = phase === "playing" ? "#4ade80" : "#e2e8f0";
+      ctx.fillText(stTxt, 18 + cw + 10 + sw / 2, 35.5);
+
+      // Top-right timer pill
+      const leftSec = phase === "playing" ? Math.max(0, Math.ceil((roundEndAt - tNow) / 1000)) : 60;
+      const tTxt = `${leftSec}`;
+      ctx.font = "900 26px -apple-system, BlinkMacSystemFont, sans-serif";
+      const tw = Math.max(72, ctx.measureText(tTxt).width + 32);
+      drawTVRoundPill(ctx, CW - tw - 18, 14, tw, 44, 22, "rgba(15,23,42,0.85)", leftSec <= 10 && phase === "playing" ? "#ef4444" : "#38bdf8", 2.5);
+      ctx.fillStyle = leftSec <= 10 && phase === "playing" ? "#fca5a5" : "#fef08a";
+      ctx.fillText(tTxt, CW - tw / 2 - 18, 36.5);
+
+      // Bottom scoreboard chips
+      const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 6);
+      if (sorted.length > 0) {
+        const chipH = 38, gap = 10;
+        ctx.font = "800 14px sans-serif";
+        const widths = sorted.map((p, idx) => Math.max(110, ctx.measureText(`${idx + 1}. ${p.name}  ${p.score || 0}`).width + 52));
+        const totalW = widths.reduce((a, b) => a + b, 0) + gap * (sorted.length - 1);
+        let sx = Math.max(16, (CW - totalW) / 2);
+        const sy = CH - chipH - 16;
+        sorted.forEach((p, idx) => {
+          const w = widths[idx];
+          drawTVRoundPill(ctx, sx, sy, w, chipH, 19, "rgba(15,23,42,0.84)", p.color || "#38bdf8", 2);
+          const avX = sx + 20, avY = sy + chipH / 2;
+          const img = getAvatarImg(p.photo);
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.save();
+            ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.clip();
+            ctx.drawImage(img, avX - 12, avY - 12, 24, 24);
+            ctx.restore();
+          } else {
+            ctx.fillStyle = p.color || "#38bdf8";
+            ctx.beginPath(); ctx.arc(avX, avY, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fff"; ctx.font = "900 12px sans-serif"; ctx.textAlign = "center";
+            ctx.fillText((p.name || "?").slice(0, 1), avX, avY + 0.5);
+          }
+          ctx.fillStyle = "#f8fafc"; ctx.font = "800 13px sans-serif"; ctx.textAlign = "left";
+          ctx.fillText(`${idx + 1}. ${p.name}`, sx + 38, avY + 0.5);
+          ctx.fillStyle = "#facc15"; ctx.font = "900 15px sans-serif"; ctx.textAlign = "right";
+          ctx.fillText(`${p.score || 0}`, sx + w - 12, avY + 0.5);
+          sx += w + gap;
+        });
+      }
+
+      ctx.restore();
+    }
+
 
     function renderTVShooterGrid() {
       const grid = document.getElementById("tvShooterGrid");
@@ -2000,9 +2302,10 @@ body.is-playing .ph-avatar-btn {
         </div>`;
       }).join("");
       document.getElementById("tvResultOverlay").classList.add("show");
-      send("end_match", {
+      const _endPayload = {
         scores: sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, shots: p.shots, hits: p.hits }))
-      });
+      };
+      sendStartBurst("end_match", _endPayload);
     }
 
     function startCountdownLoop() {
@@ -2056,187 +2359,41 @@ body.is-playing .ph-avatar-btn {
     }
 
     // ---------- PHONE CONTROLLER LOGIC ----------
-    const SVG_PORTRAIT_GRIP = `
-      <svg viewBox="0 0 88 58" width="70" height="46" fill="none" aria-hidden="true">
-        <rect x="27" y="4" width="34" height="50" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
-        <rect x="30" y="9" width="28" height="22" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1"/>
-        <circle cx="44" cy="19" r="5" stroke="#f97316" stroke-width="1.6"/>
-        <rect x="31" y="34" width="26" height="15" rx="4" fill="#ef4444"/>
-        <text x="44" y="44" font-size="7" font-weight="900" fill="#fff" text-anchor="middle">FIRE</text>
-        <path d="M22 30c-4 4-4 15 5 20" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
-        <path d="M66 30c4 4 4 15-5 20" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
-        <line x1="27" y1="53" x2="61" y2="53" stroke="#facc15" stroke-width="2" stroke-dasharray="3 2"/>
-      </svg>`;
-
-    const SVG_LANDSCAPE_GRIP = `
-      <svg viewBox="0 0 96 58" width="76" height="46" fill="none" aria-hidden="true">
-        <rect x="10" y="12" width="76" height="34" rx="7" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
-        <rect x="16" y="18" width="19" height="22" rx="3" fill="#0f172a" stroke="#facc15" stroke-width="1.2"/>
-        <text x="25.5" y="31" font-size="5.5" font-weight="900" fill="#fef08a" text-anchor="middle">재장전</text>
-        <circle cx="46" cy="29" r="6" stroke="#38bdf8" stroke-width="1.6"/>
-        <rect x="59" y="16" width="22" height="26" rx="5" fill="#ef4444"/>
-        <text x="70" y="31" font-size="6.5" font-weight="900" fill="#fff" text-anchor="middle">FIRE</text>
-        <path d="M8 22c-5 4-5 14 2 18" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
-        <path d="M88 22c5 4 5 14-2 18" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/>
-        <line x1="12" y1="46" x2="84" y2="46" stroke="#facc15" stroke-width="2" stroke-dasharray="3 2"/>
-      </svg>`;
-
-    function applyGripMode(mode, notify = false) {
-      gripMode = mode === "landscape" ? "landscape" : "portrait";
-      try { localStorage.setItem("shooterGripMode", gripMode); } catch (_) {}
-      const viewPhone = document.getElementById("viewPhone");
-      viewPhone.classList.toggle("grip-landscape", gripMode === "landscape");
-      viewPhone.classList.toggle("grip-portrait", gripMode !== "landscape");
-
-      document.getElementById("btnGripPortrait").classList.toggle("active", gripMode === "portrait");
-      document.getElementById("btnGripLandscape").classList.toggle("active", gripMode === "landscape");
-      document.getElementById("modalBoxPortrait").classList.toggle("active", gripMode === "portrait");
-      document.getElementById("modalBoxLandscape").classList.toggle("active", gripMode === "landscape");
-
-      const svgInline = document.getElementById("gripInlineSvg");
-      const titleEl = document.getElementById("gripInlineTitle");
-      const descEl = document.getElementById("gripInlineDesc");
-      const fireSub = document.getElementById("fireSubText");
-
-      if (gripMode === "landscape") {
-        svgInline.innerHTML = SVG_LANDSCAPE_GRIP;
-        titleEl.textContent = "가로 권총 그립";
-        descEl.innerHTML = "폰을 가로로 쥐고 오른 엄지로 우측 [발사!]를 누르세요.<br>왼 엄지로 [재장전]·[영점], 가장자리는 오터치 방지!";
-        fireSub.textContent = "오른 엄지·검지 트리거";
-      } else {
-        svgInline.innerHTML = SVG_PORTRAIT_GRIP;
-        titleEl.textContent = "세로 리모컨 그립 (기본)";
-        descEl.innerHTML = "하단·옆 모서리를 감싸 쥐고 엄지로 큰 [발사!]를 누르세요.<br>총구를 아래/위로 살짝 꺾거나 [재장전]으로 장전!";
-        fireSub.textContent = "엄지로 넓게 터치 (연발 가능)";
-      }
-
-      if (notify) {
-        zeroAlpha = rawAlpha;
-        zeroBeta = rawBeta;
-        zeroGamma = rawGamma;
-        aimX = 0; aimY = 0;
-        const dot = document.getElementById("aimDot");
-        dot.style.left = "50%";
-        dot.style.top = "50%";
-        toast(gripMode === "landscape" ? "🔫 가로 권총 그립 적용 (영점 재조정 권장)" : "📱 세로 리모컨 그립 적용");
-      }
-    }
-
-    document.getElementById("modalSvgPortrait").innerHTML = SVG_PORTRAIT_GRIP;
-    document.getElementById("modalSvgLandscape").innerHTML = SVG_LANDSCAPE_GRIP;
-    applyGripMode(gripMode, false);
-
-    document.querySelectorAll(".grip-btn").forEach((btn) => {
-      btn.addEventListener("click", () => applyGripMode(btn.dataset.grip, true));
-    });
-    document.getElementById("btnGripHelp").addEventListener("click", () => {
-      document.getElementById("gripGuideModal").classList.add("show");
-    });
-    document.getElementById("btnCloseGripModal").addEventListener("click", () => {
-      document.getElementById("gripGuideModal").classList.remove("show");
-    });
-    document.getElementById("gripGuideModal").addEventListener("click", (e) => {
-      if (e.target.id === "gripGuideModal") document.getElementById("gripGuideModal").classList.remove("show");
-    });
-    document.getElementById("btnModalPickPortrait").addEventListener("click", () => {
-      applyGripMode("portrait", true);
-      document.getElementById("gripGuideModal").classList.remove("show");
-    });
-    document.getElementById("btnModalPickLandscape").addEventListener("click", () => {
-      applyGripMode("landscape", true);
-      document.getElementById("gripGuideModal").classList.remove("show");
-    });
-
-    // Palm Rejection Guard (large contact area + screen edge deadzone)
-    let palmFlashT = null;
-    function flashPalmRim() {
-      const rim = document.getElementById("palmRim");
-      if (!rim) return;
-      rim.classList.add("guard-flash");
-      clearTimeout(palmFlashT);
-      palmFlashT = setTimeout(() => rim.classList.remove("guard-flash"), 220);
-    }
-    function isPalmOrEdgeTouch(e) {
-      const vw = window.innerWidth || 390;
-      const vh = window.innerHeight || 844;
-      const edgeSide = 14;
-      const edgeBottom = 16;
-
-      if (e.type.startsWith("pointer")) {
-        if ((e.width && e.width >= 56) || (e.height && e.height >= 56)) return true;
-        if (e.clientX < edgeSide || e.clientX > vw - edgeSide || e.clientY > vh - edgeBottom) return true;
-      } else if (e.changedTouches && e.changedTouches.length > 0) {
-        const t = e.changedTouches[0];
-        if ((t.radiusX && t.radiusX >= 28) || (t.radiusY && t.radiusY >= 28)) return true;
-        if (t.clientX < edgeSide || t.clientX > vw - edgeSide || t.clientY > vh - edgeBottom) return true;
-      }
-      return false;
-    }
-
-    // Block accidental palm touches outside controls and prevent scroll/callout on phone view
-    const viewPhoneEl = document.getElementById("viewPhone");
-    ["touchstart", "touchmove"].forEach((ev) => {
-      viewPhoneEl.addEventListener(ev, (e) => {
-        if (e.type === "touchmove") { e.preventDefault(); return; }
-        if (isPalmOrEdgeTouch(e)) {
-          e.preventDefault();
-          flashPalmRim();
-          return;
-        }
-        const insideBtn = e.target && e.target.closest && e.target.closest("button");
-        if (!insideBtn) e.preventDefault();
-      }, { passive: false });
-    });
-    viewPhoneEl.addEventListener("contextmenu", (e) => e.preventDefault());
-
     function renderAmmo() {
       const wInfo = WEAPONS[myWeapon] || WEAPONS.pistol;
-      const panel = document.getElementById("ammoPanel");
       const pill = document.getElementById("phWeaponPill");
-      const countEl = document.getElementById("ammoCountText");
-      const alertEl = document.getElementById("ammoAlert");
       const rBtn = document.getElementById("btnReload");
       const fBtn = document.getElementById("btnFire");
       const row = document.getElementById("ammoRow");
-
-      panel.classList.remove("is-empty", "is-reloading");
-
       if (myWeapon !== "pistol") {
-        pill.textContent = `${wInfo.icon} ${wInfo.label}`;
+        pill.textContent = `${wInfo.icon} ${wInfo.label} · ${mySpecialAmmo}/${wInfo.maxAmmo}`;
         pill.style.borderColor = wInfo.col;
         pill.style.color = wInfo.col;
-        countEl.innerHTML = `${mySpecialAmmo} <small>/ ${wInfo.maxAmmo}</small>`;
         const slots = Math.min(12, wInfo.maxAmmo);
         const lit = Math.ceil((mySpecialAmmo / wInfo.maxAmmo) * slots);
         let html = "";
         for (let i = 0; i < slots; i++) html += `<div class="bullet ${i >= lit ? "spent" : ""}" style="background:${wInfo.col};border-color:#fff;"></div>`;
         row.innerHTML = html;
-        alertEl.textContent = `${wInfo.label} 특수탄 사용 중!`;
-        rBtn.textContent = `${wInfo.icon} 특수탄`;
+        rBtn.textContent = `${wInfo.icon} 특수탄 사용 중`;
         rBtn.classList.remove("empty");
         fBtn.classList.remove("empty");
       } else {
-        pill.textContent = `🔫 권총`;
+        pill.textContent = reloading ? "🔫 권총 · 재장전 중" : (ammo <= 0 ? "⚠ 탄알 없음!" : "🔫 권총");
+        const _ap = document.getElementById("ammoPanel");
+        const _act = document.getElementById("ammoCountText");
+        if (_act) _act.textContent = reloading ? "장전 중" : `${ammo} / ${MAX_AMMO}`;
+        if (_ap) { _ap.classList.toggle("empty", !reloading && ammo <= 0); _ap.classList.toggle("reloading", reloading); }
         pill.style.borderColor = "#f97316";
         pill.style.color = "#fde047";
-        countEl.innerHTML = `${ammo} <small>/ ${MAX_AMMO}</small>`;
         let html = "";
         for (let i = 0; i < MAX_AMMO; i++) html += `<div class="bullet ${i >= ammo ? "spent" : ""}"></div>`;
         row.innerHTML = html;
         if (reloading) {
-          panel.classList.add("is-reloading");
-          alertEl.textContent = "🔄 재장전 중... 잠시만 기다리세요!";
-          rBtn.textContent = "🔄 장전 중...";
+          rBtn.textContent = "🔄 재장전 중...";
           rBtn.classList.remove("empty");
-        } else if (ammo <= 0) {
-          panel.classList.add("is-empty");
-          alertEl.textContent = "⚠️ 탄알 없음! 총구 꺾기 / 흔들기 / [재장전]";
-          rBtn.textContent = "🔄 재장전!";
-          rBtn.classList.add("empty");
         } else {
-          alertEl.textContent = "총구 살짝 꺾기 · 가볍게 흔들기 · [재장전]";
           rBtn.textContent = `🔄 재장전 (${ammo}/${MAX_AMMO})`;
-          rBtn.classList.remove("empty");
+          rBtn.classList.toggle("empty", ammo <= 0);
         }
         fBtn.classList.toggle("empty", ammo <= 0 || reloading);
       }
@@ -2249,55 +2406,89 @@ body.is-playing .ph-avatar-btn {
       document.getElementById("phRank").textContent = rank > 0 ? `${rank}/${total}` : "-";
     }
 
-    function getOrientationAngle() {
-      if (window.screen && screen.orientation && typeof screen.orientation.angle === "number") {
-        return screen.orientation.angle;
+    function canMotionReload(now) {
+      if (isHost) return false;
+      if (myWeapon !== "pistol") return false;
+      if (reloading || ammo >= MAX_AMMO) return false;
+      if (now - lastMotionReloadAt < MOTION_RELOAD_COOLDOWN_MS) return false;
+      return true;
+    }
+
+    function triggerMotionReload(now) {
+      if (!canMotionReload(now)) return false;
+      lastMotionReloadAt = now;
+      doReload(true);
+      return true;
+    }
+
+    function onDeviceMotion(e) {
+      if (isHost) return;
+      const now = Date.now();
+      const acc = e.acceleration;
+      if (acc && typeof acc.x === "number" && typeof acc.y === "number" && typeof acc.z === "number") {
+        const mag = Math.hypot(acc.x, acc.y, acc.z);
+        if (mag > MOTION_ACC_THRESHOLD) {
+          triggerMotionReload(now);
+        }
+        return;
       }
-      return typeof window.orientation === "number" ? window.orientation : 0;
+      const ag = e.accelerationIncludingGravity;
+      if (ag && typeof ag.x === "number" && typeof ag.y === "number" && typeof ag.z === "number") {
+        if (prevAccG) {
+          const delta = Math.hypot(ag.x - prevAccG.x, ag.y - prevAccG.y, ag.z - prevAccG.z);
+          if (delta > MOTION_ACCG_DELTA_THRESHOLD) {
+            triggerMotionReload(now);
+          }
+        }
+        prevAccG = { x: ag.x, y: ag.y, z: ag.z };
+      }
     }
 
     function onOrientation(e) {
       if (isHost) return;
+      const nowOrient = Date.now();
+      if (typeof e.beta === "number" && typeof e.gamma === "number") {
+        if (prevOrient && (nowOrient - prevOrient.t) <= MOTION_ORIENT_WINDOW_MS) {
+          const dBeta = Math.abs(wrapAngleDeg(e.beta - prevOrient.beta));
+          const dGamma = Math.abs(wrapAngleDeg(e.gamma - prevOrient.gamma));
+          if (dBeta >= MOTION_ORIENT_DELTA_DEG || dGamma >= MOTION_ORIENT_DELTA_DEG) {
+            triggerMotionReload(nowOrient);
+          }
+        }
+        prevOrient = { beta: e.beta, gamma: e.gamma, t: nowOrient };
+      }
       if (typeof e.alpha === "number") rawAlpha = e.alpha;
       if (typeof e.beta === "number") rawBeta = e.beta;
       if (typeof e.gamma === "number") rawGamma = e.gamma;
       gyroActive = true;
-
-      const yaw = wrapAngleDeg(rawAlpha - zeroAlpha);
-      let pitch = wrapAngleDeg(rawBeta - zeroBeta);
-
+      const yawRaw = wrapAngleDeg(rawAlpha - zeroAlpha);
+      const pitchBeta = wrapAngleDeg(rawBeta - zeroBeta);
+      const pitchGamma = wrapAngleDeg(rawGamma - zeroGamma);
+      let yaw = yawRaw;
+      let pitch = pitchBeta;
       if (gripMode === "landscape") {
-        const ang = getOrientationAngle();
-        if (ang === 90) {
-          pitch = -wrapAngleDeg(rawGamma - zeroGamma);
-        } else if (ang === 270 || ang === -90) {
-          pitch = wrapAngleDeg(rawGamma - zeroGamma);
-        } else {
-          // Portrait-locked phone using landscape pistol grip UI
-          pitch = wrapAngleDeg(rawBeta - zeroBeta);
-        }
-        aimX = Math.max(-1, Math.min(1, -yaw / 32));
-        aimY = Math.max(-1, Math.min(1, -pitch / 22));
-      } else {
-        // Portrait remote grip
-        aimX = Math.max(-1, Math.min(1, -yaw / 30));
-        aimY = Math.max(-1, Math.min(1, -pitch / 22));
+        const scrAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === "number")
+          ? window.screen.orientation.angle
+          : (typeof window.orientation === "number" ? window.orientation : 90);
+        const sign = (scrAngle === -90 || scrAngle === 270) ? -1 : 1;
+        pitch = pitchGamma * sign;
       }
-
-      // Easy tilt-to-reload gesture (gentle muzzle dip/lift beyond ±28° after calibration)
-      if (calibrated && myWeapon === "pistol" && !reloading && ammo < MAX_AMMO) {
-        if (Math.abs(pitch) >= 28) {
-          const nowTs = Date.now();
-          if (nowTs - lastReloadTriggerAt > 1100) {
-            lastReloadTriggerAt = nowTs;
-            doReload("기울기 재장전!");
-          }
-        }
+      if (calibrated && Math.abs(pitch) >= 28 && canMotionReload(nowOrient)) {
+        triggerMotionReload(nowOrient);
       }
-
+      // Natural gun sweep mapping: ~30 deg horizontal, ~22 deg vertical (scaled by solo sensitivity)
+      const _sens = (typeof soloGyroSens === "number" && soloGyroSens > 0) ? soloGyroSens : 1;
+      aimX = Math.max(-1, Math.min(1, (-yaw / 30) * _sens));
+      aimY = Math.max(-1, Math.min(1, (-pitch / 22) * _sens));
       const dot = document.getElementById("aimDot");
-      dot.style.left = (50 + aimX * 44) + "%";
-      dot.style.top = (50 + aimY * 42) + "%";
+      if (dot) {
+        dot.style.left = (50 + aimX * 44) + "%";
+        dot.style.top = (50 + aimY * 42) + "%";
+      }
+      if (isSolo && soloAimMode === "gyro" && players[myId]) {
+        players[myId].x = aimX;
+        players[myId].y = aimY;
+      }
 
       const now = Date.now();
       if (channel && now - lastAimSent >= AIM_THROTTLE_MS) {
@@ -2306,31 +2497,101 @@ body.is-playing .ph-avatar-btn {
       }
     }
 
-    function onDeviceMotion(e) {
-      if (isHost || myWeapon !== "pistol" || reloading || ammo >= MAX_AMMO) return;
-      const a = e.accelerationIncludingGravity || e.acceleration;
-      if (!a) return;
-      const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
-      if (lastAccMag !== null) {
-        const delta = Math.abs(mag - lastAccMag);
-        // Gentle flick threshold (9.5 m/s²) so users don't have to shake hard
-        if (delta > 9.5) {
-          const nowTs = Date.now();
-          if (nowTs - lastReloadTriggerAt > 1100) {
-            lastReloadTriggerAt = nowTs;
-            doReload("흔들기 재장전!");
-          }
-        }
-      }
-      lastAccMag = mag;
-    }
-
     function attachGyro() {
       window.removeEventListener("deviceorientation", onOrientation, true);
       window.addEventListener("deviceorientation", onOrientation, true);
       window.removeEventListener("devicemotion", onDeviceMotion, true);
       window.addEventListener("devicemotion", onDeviceMotion, true);
     }
+
+
+    // === Grip Mode + SVG Guide + Palm Rejection ===
+    let gripMode = (localStorage.getItem("shooter_grip_mode") === "landscape") ? "landscape" : "portrait";
+    let rawGamma = 0, zeroGamma = 0;
+
+    function getGripGuideHTML(mode) {
+      if (mode === "landscape") {
+        return `<svg viewBox="0 0 64 48" aria-hidden="true">
+          <rect x="6" y="12" width="52" height="24" rx="5" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+          <circle cx="48" cy="24" r="6" fill="#ef4444" opacity="0.9"/>
+          <rect x="12" y="18" width="16" height="4" rx="2" fill="#facc15"/>
+          <rect x="12" y="25" width="12" height="4" rx="2" fill="#38bdf8"/>
+          <path d="M2 24h4M58 24h4" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="grip-guide-text"><strong>가로 권총 그립</strong>: 폰을 가로로 쥐고 검지·엄지로 오른쪽 발사 버튼 클릭<br/>장전: 총구를 위/아래 살짝 꺾기(±28°) 또는 흔들기·버튼</div>`;
+      }
+      return `<svg viewBox="0 0 64 48" aria-hidden="true">
+        <rect x="20" y="3" width="24" height="42" rx="5" fill="#1e293b" stroke="#f97316" stroke-width="2"/>
+        <rect x="24" y="9" width="16" height="6" rx="2" fill="#facc15"/>
+        <rect x="24" y="18" width="7" height="5" rx="1.5" fill="#38bdf8"/>
+        <rect x="33" y="18" width="7" height="5" rx="1.5" fill="#facc15"/>
+        <circle cx="32" cy="34" r="7" fill="#ef4444" opacity="0.9"/>
+      </svg>
+      <div class="grip-guide-text"><strong>세로 리모컨 그립</strong>: 한 손으로 폰을 리모컨처럼 쥐고 엄지로 발사<br/>장전: 총구 살짝 꺾기(±28°)·가볍게 흔들기 또는 [재장전] 버튼</div>`;
+    }
+
+    function applyGripMode(mode) {
+      gripMode = mode === "landscape" ? "landscape" : "portrait";
+      try { localStorage.setItem("shooter_grip_mode", gripMode); } catch (_) {}
+      document.body.classList.toggle("grip-landscape", gripMode === "landscape");
+      const bp = document.getElementById("btnGripPortrait");
+      const bl = document.getElementById("btnGripLandscape");
+      if (bp) bp.classList.toggle("active", gripMode === "portrait");
+      if (bl) bl.classList.toggle("active", gripMode === "landscape");
+      const inlineG = document.getElementById("inlineGripGuide");
+      if (inlineG) inlineG.innerHTML = getGripGuideHTML(gripMode);
+      const mBody = document.getElementById("gripModalBody");
+      if (mBody) mBody.innerHTML = `<div class="grip-guide-card">${getGripGuideHTML(gripMode)}</div>`;
+      const mTitle = document.getElementById("gripModalTitle");
+      if (mTitle) mTitle.textContent = gripMode === "landscape" ? "🔫 가로 권총 그립 잡는 법" : "📱 세로 리모컨 그립 잡는 법";
+    }
+
+    function isPalmRejected(e, allowFireBtn = false) {
+      if (!e) return false;
+      const w = Math.max(e.width || 0, (e.radiusX || 0) * 2);
+      const h = Math.max(e.height || 0, (e.radiusY || 0) * 2);
+      if (w >= 46 || h >= 46) return true;
+      const x = typeof e.clientX === "number" ? e.clientX : -1;
+      const y = typeof e.clientY === "number" ? e.clientY : -1;
+      const vw = window.innerWidth || 390;
+      const vh = window.innerHeight || 844;
+      if (!allowFireBtn && (x >= 0 && (x < 14 || x > vw - 14 || y > vh - 12))) return true;
+      return false;
+    }
+
+    // Ignore palm touchstart/pointerdown outside interactive controls
+    document.addEventListener("touchstart", (e) => {
+      if (!document.body.classList.contains("grip-active")) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      const target = e.target;
+      if (target && target.closest && target.closest("button, input, select, a, .grip-modal")) return;
+      if (isPalmRejected(t, false) || true) {
+        if (e.cancelable) e.preventDefault();
+      }
+    }, { passive: false });
+
+    const _bp = document.getElementById("btnGripPortrait");
+    const _bl = document.getElementById("btnGripLandscape");
+    if (_bp) _bp.addEventListener("click", () => { applyGripMode("portrait"); toast("📱 세로 리모컨 그립으로 전환"); });
+    if (_bl) _bl.addEventListener("click", () => { applyGripMode("landscape"); toast("🔫 가로 권총 그립으로 전환 (영점을 다시 잡아주세요)"); });
+    const _bg = document.getElementById("btnGripGuide");
+    const _gm = document.getElementById("gripModalBackdrop");
+    const _gc = document.getElementById("btnCloseGripModal");
+    if (_bg && _gm) _bg.addEventListener("click", () => _gm.classList.add("show"));
+    if (_gc && _gm) _gc.addEventListener("click", () => _gm.classList.remove("show"));
+    if (_gm) _gm.addEventListener("click", (e) => { if (e.target === _gm) _gm.classList.remove("show"); });
+    applyGripMode(gripMode);
+
+
+    try {
+      const _vpEl = document.getElementById("viewPhone");
+      if (_vpEl && typeof MutationObserver !== "undefined") {
+        const _syncGripActive = () => document.body.classList.toggle("grip-active", _vpEl.classList.contains("active"));
+        _syncGripActive();
+        new MutationObserver(_syncGripActive).observe(_vpEl, { attributes: true, attributeFilter: ["class"] });
+      }
+    } catch (_) {}
 
     function checkGyroPermissionUI() {
       const btn = document.getElementById("btnGyroPerm");
@@ -2346,18 +2607,22 @@ body.is-playing .ph-avatar-btn {
 
     document.getElementById("btnGyroPerm").addEventListener("click", async () => {
       try {
-        let granted = true;
+        let orientGranted = true;
+        let motionGranted = true;
         if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-          const res = await DeviceOrientationEvent.requestPermission();
-          granted = res === "granted";
+          orientGranted = (await DeviceOrientationEvent.requestPermission()) === "granted";
         }
         if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-          try { await DeviceMotionEvent.requestPermission(); } catch (_) {}
+          try {
+            motionGranted = (await DeviceMotionEvent.requestPermission()) === "granted";
+          } catch (_) {
+            motionGranted = false;
+          }
         }
-        if (granted) {
+        if (orientGranted || motionGranted) {
           document.getElementById("btnGyroPerm").style.display = "none";
           attachGyro();
-          toast("✅ 모션 센서 허용 완료!");
+          toast(motionGranted ? "✅ 조준·모션 재장전 센서 허용 완료!" : "✅ 조준 센서 허용 완료! (수동·기울기 재장전 지원)");
         } else {
           toast("모션 센서 권한이 거부되었습니다.");
         }
@@ -2382,20 +2647,30 @@ body.is-playing .ph-avatar-btn {
       toast("🎯 TV 중앙 영점이 잡혔습니다!");
     });
 
-    function doReload(reasonLabel) {
-      if (reloading || ammo === MAX_AMMO || myWeapon !== "pistol") return;
+    function doReload(isMotion = false) {
+      if (myWeapon !== "pistol" || reloading || ammo === MAX_AMMO) return;
       reloading = true;
       sfx.reload();
-      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
-      if (reasonLabel) toast(`🔄 ${reasonLabel}`);
+      if (isMotion) {
+        if (navigator.vibrate) navigator.vibrate([35, 30, 55]);
+        const flashEl = document.getElementById("phReloadFlash");
+        if (flashEl) {
+          flashEl.classList.add("show");
+          if (reloadFlashTimer) clearTimeout(reloadFlashTimer);
+          reloadFlashTimer = setTimeout(() => flashEl.classList.remove("show"), 650);
+        }
+        toast("🔄 모션 장전 완료!");
+      } else if (navigator.vibrate) {
+        navigator.vibrate(25);
+      }
       renderAmmo();
       setTimeout(() => {
         ammo = MAX_AMMO;
         reloading = false;
         renderAmmo();
-      }, 750);
+      }, 850);
     }
-    document.getElementById("btnReload").addEventListener("click", () => doReload(""));
+    document.getElementById("btnReload").addEventListener("click", () => doReload(false));
 
     function fireOnce() {
       if (myWeapon !== "pistol") {
@@ -2415,7 +2690,7 @@ body.is-playing .ph-avatar-btn {
       if (reloading) return;
       if (ammo <= 0) {
         sfx.empty();
-        toast("⚠️ 탄알 없음! 총구 꺾기·흔들기·[재장전]");
+        toast("탄창이 비었습니다! [🔄 재장전]을 누르세요.");
         return;
       }
       ammo -= 1;
@@ -2427,11 +2702,7 @@ body.is-playing .ph-avatar-btn {
     }
     const fireBtnEl = document.getElementById("btnFire");
     fireBtnEl.addEventListener("pointerdown", (e) => {
-      if (isPalmOrEdgeTouch(e)) {
-        e.preventDefault();
-        flashPalmRim();
-        return;
-      }
+      if (isPalmRejected(e, true)) return;
       e.preventDefault();
       sfx.ensure();
       fireOnce();
@@ -2487,7 +2758,277 @@ body.is-playing .ph-avatar-btn {
     }
     document.addEventListener("visibilitychange", onAppResume);
     window.addEventListener("pageshow", onAppResume);
-  })();
+    window.addEventListener("focus", onAppResume);
+  
+
+      // === SOLO MODE + GYRO AIM SETTINGS (inside main IIFE scope) ===
+      let _shBotTimer = null;
+
+      function syncSoloGyroUI() {
+        const bar = document.getElementById("soloGyroBar");
+        if (bar) bar.style.display = isSolo ? "flex" : "none";
+        const modeBtn = document.getElementById("btnSoloAimMode");
+        if (modeBtn) {
+          modeBtn.textContent = soloAimMode === "gyro" ? "🧭 자이로 조준" : "🖐 터치/마우스";
+          modeBtn.style.background = soloAimMode === "gyro" ? "#16a34a" : "#0284c7";
+        }
+        const permBtn = document.getElementById("btnSoloGyroPerm");
+        if (permBtn) {
+          const needPerm = (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function");
+          permBtn.style.display = (isSolo && soloAimMode === "gyro" && needPerm && !gyroActive) ? "inline-block" : "none";
+        }
+      }
+
+      const _btnSoloAimMode = document.getElementById("btnSoloAimMode");
+      if (_btnSoloAimMode) {
+        _btnSoloAimMode.addEventListener("click", async () => {
+          sfx.ensure();
+          if (soloAimMode === "touch") {
+            const hasOrient = typeof window.DeviceOrientationEvent !== "undefined";
+            if (!hasOrient) {
+              toast("이 기기는 자이로 센서를 지원하지 않아 터치/마우스로 유지합니다.");
+              soloAimMode = "touch"; syncSoloGyroUI(); return;
+            }
+            if (typeof DeviceOrientationEvent.requestPermission === "function") {
+              try {
+                const res = await DeviceOrientationEvent.requestPermission();
+                if (res !== "granted") {
+                  toast("자이로 권한이 거부되어 터치/마우스로 유지합니다.");
+                  soloAimMode = "touch"; syncSoloGyroUI(); return;
+                }
+              } catch (_) {
+                toast("자이로 권한 요청 실패 → 터치/마우스로 유지합니다.");
+                soloAimMode = "touch"; syncSoloGyroUI(); return;
+              }
+            }
+            soloAimMode = "gyro";
+            try { localStorage.setItem("ph_shooter_aim_mode", "gyro"); } catch (_) {}
+            syncLobbyGyroCard();
+            attachGyro();
+            zeroAlpha = rawAlpha; zeroBeta = rawBeta;
+            syncSoloGyroUI();
+            toast("🧭 자이로 조준 ON! 화면을 탭하면 현재 조준점으로 발사됩니다.");
+          } else {
+            soloAimMode = "touch";
+            try { localStorage.setItem("ph_shooter_aim_mode", "touch"); } catch (_) {}
+            syncSoloGyroUI(); syncLobbyGyroCard();
+            toast("🖐 터치/마우스 조준 모드로 전환했습니다.");
+          }
+        });
+      }
+
+      const _btnSoloGyroPerm = document.getElementById("btnSoloGyroPerm");
+      if (_btnSoloGyroPerm) {
+        _btnSoloGyroPerm.addEventListener("click", async () => {
+          try {
+            if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+              const r = await DeviceOrientationEvent.requestPermission();
+              if (r !== "granted") { toast("자이로 권한이 거부되었습니다."); return; }
+            }
+            attachGyro();
+            gyroActive = true;
+            syncSoloGyroUI();
+            toast("✅ 자이로 센서 허용 완료!");
+          } catch (_) {
+            toast("센서 권한 요청 실패 → 터치/마우스 조준을 이용하세요.");
+          }
+        });
+      }
+
+      const _btnSoloCalib = document.getElementById("btnSoloCalib");
+      if (_btnSoloCalib) {
+        _btnSoloCalib.addEventListener("click", () => {
+          sfx.ensure();
+          zeroAlpha = rawAlpha;
+          zeroBeta = rawBeta;
+          aimX = 0; aimY = 0;
+          if (players[myId]) { players[myId].x = 0; players[myId].y = 0; }
+          if (navigator.vibrate) navigator.vibrate(25);
+          toast("🎯 현재 자세를 중앙 영점으로 보정했습니다!");
+        });
+      }
+
+      const _selSoloSens = document.getElementById("selSoloSens");
+      if (_selSoloSens) {
+        _selSoloSens.value = String(soloGyroSens);
+        _selSoloSens.addEventListener("change", () => {
+          const v = parseFloat(_selSoloSens.value);
+          soloGyroSens = (Number.isFinite(v) && v > 0) ? v : 1.0;
+          try { localStorage.setItem("ph_shooter_gyro_sens", String(soloGyroSens)); } catch (_) {}
+          const lSel = document.getElementById("selLobbyGyroSens");
+          if (lSel) lSel.value = String(soloGyroSens);
+          toast(`자이로 감도: ${soloGyroSens}x`);
+        });
+      }
+
+      // === LOBBY GYRO PRE-SETUP SYNC ===
+      let _lobbyGyroState = (typeof window.DeviceOrientationEvent === "undefined")
+        ? "unsupported"
+        : ((typeof DeviceOrientationEvent.requestPermission === "function") ? "prompt" : "granted");
+
+      function syncLobbyGyroCard() {
+        const badge = document.getElementById("lobbyGyroStatus");
+        if (badge) {
+          if (_lobbyGyroState === "granted" || gyroActive) {
+            badge.textContent = "허용됨"; badge.style.background = "rgba(34,197,94,0.22)"; badge.style.color = "#86efac";
+          } else if (_lobbyGyroState === "unsupported") {
+            badge.textContent = "미지원"; badge.style.background = "rgba(239,68,68,0.2)"; badge.style.color = "#fca5a5";
+          } else {
+            badge.textContent = "미허용"; badge.style.background = "rgba(245,158,11,0.22)"; badge.style.color = "#fde68a";
+          }
+        }
+        const bT = document.getElementById("btnLobbyAimTouch");
+        const bG = document.getElementById("btnLobbyAimGyro");
+        if (bT && bG) {
+          bT.style.background = soloAimMode === "touch" ? "#0284c7" : "rgba(30,41,59,0.85)";
+          bT.style.color = "#fff";
+          bG.style.background = soloAimMode === "gyro" ? "#16a34a" : "rgba(30,41,59,0.85)";
+          bG.style.color = "#fff";
+        }
+        const lSel = document.getElementById("selLobbyGyroSens");
+        if (lSel) lSel.value = String(soloGyroSens);
+        const sSel = document.getElementById("selSoloSens");
+        if (sSel) sSel.value = String(soloGyroSens);
+      }
+
+      const _bLT = document.getElementById("btnLobbyAimTouch");
+      if (_bLT) _bLT.addEventListener("click", () => {
+        soloAimMode = "touch";
+        try { localStorage.setItem("ph_shooter_aim_mode", "touch"); } catch (_) {}
+        syncLobbyGyroCard(); syncSoloGyroUI();
+      });
+      const _bLG = document.getElementById("btnLobbyAimGyro");
+      if (_bLG) _bLG.addEventListener("click", () => {
+        if (_lobbyGyroState === "unsupported") {
+          toast("이 기기는 자이로 센서를 지원하지 않습니다.");
+          soloAimMode = "touch";
+        } else {
+          soloAimMode = "gyro";
+        }
+        try { localStorage.setItem("ph_shooter_aim_mode", soloAimMode); } catch (_) {}
+        syncLobbyGyroCard(); syncSoloGyroUI();
+      });
+      const _bLP = document.getElementById("btnLobbyGyroPerm");
+      if (_bLP) _bLP.addEventListener("click", async () => {
+        sfx.ensure();
+        if (typeof window.DeviceOrientationEvent === "undefined") {
+          _lobbyGyroState = "unsupported"; syncLobbyGyroCard();
+          toast("이 기기는 자이로 센서를 지원하지 않습니다."); return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === "function") {
+            const r = await DeviceOrientationEvent.requestPermission();
+            if (r !== "granted") {
+              _lobbyGyroState = "prompt"; syncLobbyGyroCard();
+              toast("자이로 권한이 거부되었습니다. 터치/마우스로 이용하세요."); return;
+            }
+          }
+          if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+            try { await DeviceMotionEvent.requestPermission(); } catch (_) {}
+          }
+          _lobbyGyroState = "granted";
+          gyroActive = true;
+          attachGyro();
+          syncLobbyGyroCard(); syncSoloGyroUI();
+          toast("✅ 자이로 센서 허용 완료! 게임 진입 시 바로 작동합니다.");
+        } catch (_) {
+          toast("센서 권한 요청 실패 → 터치/마우스로 자동 유지됩니다.");
+        }
+      });
+      const _lSens = document.getElementById("selLobbyGyroSens");
+      if (_lSens) _lSens.addEventListener("change", () => {
+        const v = parseFloat(_lSens.value);
+        soloGyroSens = (Number.isFinite(v) && v > 0) ? v : 1.0;
+        try { localStorage.setItem("ph_shooter_gyro_sens", String(soloGyroSens)); } catch (_) {}
+        syncLobbyGyroCard();
+        toast(`사전 자이로 감도 저장: ${soloGyroSens}x`);
+      });
+      syncLobbyGyroCard();
+
+      const _btnTVLeaveEl = document.getElementById("btnTVLeave");
+      if (_btnTVLeaveEl) {
+        _btnTVLeaveEl.addEventListener("click", () => {
+          isSolo = false;
+          if (_shBotTimer) { clearInterval(_shBotTimer); _shBotTimer = null; }
+          syncSoloGyroUI();
+        });
+      }
+
+      const _btnSolo = document.getElementById("btnStartSolo");
+      if (_btnSolo) {
+        _btnSolo.addEventListener("click", () => {
+          sfx.ensure();
+          if (_shBotTimer) { clearInterval(_shBotTimer); _shBotTimer = null; }
+          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+          isHost = true; isSolo = true; roomCode = "SOLO";
+          showScreen("viewTV");
+          if (typeof resizeRangeCanvas === "function") resizeRangeCanvas();
+          players = {
+            [myId]: { id: myId, name: nick, color: "#38bdf8", x: 0, y: 0, score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0 },
+            "bot-1": { id: "bot-1", name: "🤖 스나이퍼봇", color: "#fbbf24", x: -0.35, y: -0.05, score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true },
+            "bot-2": { id: "bot-2", name: "🤖 레인저봇", color: "#4ade80", x: 0.35, y: -0.02, score: 0, shots: 0, hits: 0, recoil: 0, flash: 0, weapon: "pistol", specialAmmo: 0, isBot: true }
+          };
+          const cv = document.getElementById("rangeCanvas");
+          if (cv && !cv._soloClickBound) {
+            cv._soloClickBound = true;
+            cv.addEventListener("pointerdown", (e) => {
+              if (!isSolo || phase !== "playing" || !players[myId]) return;
+              if (soloAimMode === "gyro") {
+                handleTVShot(players[myId], players[myId].x || 0, players[myId].y || 0);
+              } else {
+                const r = cv.getBoundingClientRect();
+                const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+                const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+                players[myId].x = nx; players[myId].y = ny;
+                handleTVShot(players[myId], nx, ny);
+              }
+            });
+            cv.addEventListener("pointermove", (e) => {
+              if (!isSolo || soloAimMode === "gyro" || !players[myId]) return;
+              const r = cv.getBoundingClientRect();
+              players[myId].x = ((e.clientX - r.left) / r.width) * 2 - 1;
+              players[myId].y = ((e.clientY - r.top) / r.height) * 2 - 1;
+            });
+          }
+          syncSoloGyroUI();
+          if (!rafId) rafId = requestAnimationFrame(tvLoop);
+          startTVMatch();
+          toast("🤖 혼자 사격 시작! 하단 버튼으로 자이로 조준/영점을 조절하세요.");
+          _shBotTimer = setInterval(() => {
+            if (phase === "ended") { clearInterval(_shBotTimer); _shBotTimer = null; return; }
+            if (phase !== "playing") return;
+            const liveT = targets.filter((t) => t.hitAt === 0);
+            ["bot-1", "bot-2"].forEach((bid) => {
+              const b = players[bid];
+              if (!b) return;
+              b.shots += 1;
+              if (bid === "bot-1" && liveT.length > 0) {
+                // 3) 앞질러 쫓기(Intercept / Lead Pursuit): 스나이퍼봇은 표적 이동을 예측해 조준
+                const pick = liveT.find((t) => t.isGold) || liveT[Math.floor(Math.random() * liveT.length)];
+                const leadX = pick.x + (pick.vx || 0) * 0.18;
+                const leadY = pick.y + (pick.vy || 0) * 0.12;
+                b.x = Math.max(-0.78, Math.min(0.78, b.x + (leadX - b.x) * 0.65 + (Math.random() - 0.5) * 0.08));
+                b.y = Math.max(-0.42, Math.min(0.24, b.y + (leadY - b.y) * 0.65 + (Math.random() - 0.5) * 0.06));
+                b.tx = b.x; b.ty = b.y;
+              } else {
+                // 9) 돌아다니기(Wander): 레인저봇은 부드러운 배회 조준
+                b._wAng = (b._wAng || 0) + (Math.random() - 0.5) * 1.3;
+                b.x = Math.max(-0.75, Math.min(0.75, (b.x || 0) + Math.cos(b._wAng) * 0.16));
+                b.y = Math.max(-0.35, Math.min(0.25, (b.y || 0) + Math.sin(b._wAng) * 0.10));
+                b.tx = b.x; b.ty = b.y;
+              }
+              b.recoil = 0.6;
+              if (Math.random() < (bid === "bot-1" ? 0.62 : 0.48)) {
+                b.hits += 1;
+                b.score += Math.random() < 0.2 ? 25 : 10;
+              }
+            });
+            if (typeof renderTVScoreboard === "function") renderTVScoreboard();
+          }, 1150);
+        });
+      }
+
+    })();
   </script>
 
   <!-- Hub Telegram Gate Protection -->
@@ -2536,5 +3077,43 @@ body.is-playing .ph-avatar-btn {
     }
   })();
   </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({
+        inputSel: "#inpCode",
+        nickSel: "#inpNick",
+        btnSel: "#btnJoinPhone",
+        onBeforeJoin: () => {
+          const btnPhone = document.getElementById("tabPhone") || document.getElementById("btnModePhone");
+          if (btnPhone) btnPhone.click();
+          const pc = document.getElementById("phoneSetupCard");
+          if (pc) pc.style.display = "block";
+        }
+      });
+    }
+  </script>
+  
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#btnTVStart", "#btnTVBackLobby"], "guestWaitTarget": "#viewPhone", "guestResultTarget": "#tvResultOverlay", "guestWaitText": "🙋 참가자(폰) 모드 · TV 메인 화면을 보며 방장 시작/종료에 맞춰 플레이하세요", "guestResultText": "🙋 TV 메인 화면에서 결과를 확인하고 방장이 다음 라운드를 시작하길 기다리는 중...", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateTV"], "host");
+    bindRole(["#btnJoinPhone"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnTVBackLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

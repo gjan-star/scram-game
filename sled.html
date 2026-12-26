@@ -9,6 +9,7 @@
   <title>펭귄 썰매 대회 · 모바일 자이로 레이스</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
+  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root {
       --sky-top: #1d9bf0;
@@ -255,7 +256,10 @@ body.is-playing #btnBackToLobby,
 body.is-playing #btnRestartMatch,
 body.is-playing .bottom-nav,
 body.is-playing footer,
-body.is-playing .ph-avatar-btn {
+body.is-playing .ph-avatar-btn,
+body.is-playing .arcade-hud-left,
+body.is-playing .bottom-progress-hud,
+body.is-playing #tiltLabel {
   display: none !important;
 }
 /* === END PLAYING UI LOCK === */
@@ -294,8 +298,23 @@ body.is-playing .ph-avatar-btn {
           <button type="button" id="btnSledAvatar"></button>
         </div>
         <input class="text-input" id="inpNickname" maxlength="10" placeholder="닉네임 입력" />
+        <div id="sledLobbyGyroCard" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.08);border:1px solid rgba(2,132,199,0.35);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;">
+            <span style="font-size:12px;font-weight:900;color:#0284c7;">🧭 자이로 사전 설정 (기울기 전용)</span>
+            <span id="sledGyroStatus" style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.25);color:#334155;">확인 중</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
+            <button type="button" id="btnSledGyroPerm" class="btn-secondary" style="font-size:12px;padding:8px 10px;">📡 센서 미리 허용</button>
+            <select id="selSledGyroSens" aria-label="눈썰매 자이로 감도" style="border:1px solid rgba(2,132,199,0.45);border-radius:9px;padding:7px 8px;font-size:12px;font-weight:800;background:#fff;color:#0f172a;">
+              <option value="0.7">감도 낮음 (0.7×)</option>
+              <option value="1" selected>감도 보통 (1.0×)</option>
+              <option value="1.4">감도 높음 (1.4×)</option>
+            </select>
+          </div>
+        </div>
         <div id="createPanel" style="margin-top:10px;">
           <button type="button" class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
+          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
         <div id="joinPanel" style="display:none;margin-top:10px;">
           <div class="row-2">
@@ -377,7 +396,7 @@ body.is-playing .ph-avatar-btn {
       <button type="button" class="btn-primary" id="btnRestartMatch">🔁 한 판 더 하기</button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
         <button type="button" class="btn-secondary" id="btnBackToLobby">🔄 대기실(로비)로</button>
-        <a class="btn-secondary" href="./index.html?v=20261220j" style="text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 게임 허브로</a>
+        <a class="btn-secondary" href="./index.html" style="text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
       </div>
     </div>
   </div>
@@ -400,7 +419,8 @@ body.is-playing .ph-avatar-btn {
     ];
 
     const hubPlayerId = localStorage.getItem("partyHubPlayerId") || "";
-    const myId = hubPlayerId || ("sled-" + Math.random().toString(36).slice(2, 9));
+    const _slSessId = (() => { try { let v = sessionStorage.getItem("ph_id_sled"); if (!v) { v = "sled-" + Math.random().toString(36).slice(2, 9); sessionStorage.setItem("ph_id_sled", v); } return v; } catch(_) { return "sled-" + Math.random().toString(36).slice(2, 9); } })();
+    const myId = hubPlayerId || _slSessId;
     const savedNick = localStorage.getItem("partyHubNickname") || "";
 
     const state = {
@@ -593,7 +613,7 @@ body.is-playing .ph-avatar-btn {
       if (!silent) toast(`${req.name}님 승인 완료`);
     }
 
-    function disconnectRoom() {
+    function disconnectOnline() {
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
       if (channel && sbClient) try { sbClient.removeChannel(channel); } catch (_) {}
@@ -602,7 +622,7 @@ body.is-playing .ph-avatar-btn {
     }
 
     function connectOnline(code, asHost, nick) {
-      disconnectRoom();
+      disconnectOnline();
       const client = getClient(); if (!client) { setRtBadge("err", "연결 실패"); return; }
       setRtBadge("mid", "연결 중...");
       state.isHost = asHost; state.roomCode = code; state.nickname = nick || (asHost ? "방장" : "참가자"); state.approved = asHost;
@@ -612,6 +632,7 @@ body.is-playing .ph-avatar-btn {
       } else {
         document.getElementById("onlineRoomBox").style.display = "none"; document.getElementById("waitApprovalBanner").style.display = "block";
       }
+      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "sled.html", name: "눈썰매 레이스", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
       document.getElementById("displayRoomCode").textContent = code;
       document.getElementById("onlineRoleBadge").textContent = asHost ? "방장" : "참가자";
       renderLobbyMembers();
@@ -622,7 +643,7 @@ body.is-playing .ph-avatar-btn {
         Object.keys(pres).forEach(pid => { if (pid === myId) return; const e = pres[pid][0] || {}; if (!state.players.some(p => p.id === pid) && !state.pending.some(x => x.id === pid)) { const req = { id: pid, name: e.name || "참가자", photo: e.photo || "" }; if (state.autoApprove) { approveJoiner(req, true); } else { state.pending.push(req); ch = true; } } });
         if (ch) renderLobbyMembers();
       });
-      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players }); });
+      channel.on("broadcast", { event: "state_request" }, () => { if (state.isHost) send("state_sync", { players: state.players, running: state.running, ended: resultShown, matchId: state.activeMatchId || "" }); });
       channel.on("broadcast", { event: "join_request" }, ({ payload }) => {
         if (!state.isHost || !payload || !payload.id) return;
         if (state.players.some(p => p.id === payload.id)) { send("join_approved", { targetId: payload.id, players: state.players }); return; }
@@ -634,8 +655,20 @@ body.is-playing .ph-avatar-btn {
         document.getElementById("waitApprovalBanner").style.display = "none"; document.getElementById("onlineRoomBox").style.display = "block";
         renderLobbyMembers(); toast("✅ 입장 승인 완료!");
       });
-      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectRoom(); toast("❌ 거절되었습니다."); });
-      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => { if (!payload || (!state.approved && !state.isHost)) return; if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); } });
+      channel.on("broadcast", { event: "join_rejected" }, ({ payload }) => { if (!payload || payload.targetId !== myId) return; disconnectOnline(); toast("❌ 거절되었습니다."); });
+      channel.on("broadcast", { event: "state_sync" }, ({ payload }) => {
+        if (!payload || (!state.approved && !state.isHost)) return;
+        if (Array.isArray(payload.players)) { state.players = payload.players; renderLobbyMembers(); }
+        if (payload.ended && !resultShown) { showResultModal(true); }
+      });
+      channel.on("broadcast", { event: "match_end" }, ({ payload }) => {
+        if (!payload) return;
+        if (Array.isArray(payload.players)) state.players = payload.players;
+        if (state.isHost && payload.from && payload.from !== myId) {
+          sendStartBurst("match_end", { players: state.players, matchId: payload.matchId || state.activeMatchId || "", from: myId });
+        }
+        showResultModal(true);
+      });
       channel.on("broadcast", { event: "avatar_update" }, ({ payload }) => { if (!payload) return; const p = state.players.find(x => x.id === payload.playerId); if (p) { p.photo = payload.photo || ""; renderLobbyMembers(); } });
       channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
         if (!state.isHost || !payload || !payload.from) return;
@@ -732,7 +765,70 @@ body.is-playing .ph-avatar-btn {
         state.rafId = requestAnimationFrame(loop);
         return;
       }
+      const t = hostNowMs();
+      const leadPlayer = state.players.reduce((best, cur) => ((cur.dist || 0) > (best.dist || 0) ? cur : best), state.players[0] || { dist: 0, x: 0 });
       for (const p of state.players) {
+        if (p.isBot && !p.finishTime) {
+          if (!p._botSpd) p._botSpd = 38 + Math.random() * 14;
+          if (!p._botNextDash) p._botNextDash = t + 3200 + Math.random() * 3500;
+          // 4) 돌진(Charge / Dash): 주기적 부스트 구간
+          let curSpd = p._botSpd;
+          if (t >= p._botNextDash) {
+            p._botDashUntil = t + 1400;
+            p._botNextDash = t + 5500 + Math.random() * 4000;
+          }
+          if (t < (p._botDashUntil || 0)) curSpd *= 1.32;
+
+          let steerGoal = 0;
+          const objs = state.objects || [];
+          // 6) 도망(Flee): 전방 블록 장애물 회피 & 1) 곧장 쫓기(Direct Chase): 전방 코인/별/램프 추격
+          let nearestBlock = null, blockDist = 999;
+          let nearestItem = null, itemDist = 999;
+          for (let i = 0; i < objs.length; i++) {
+            const o = objs[i];
+            const dd = o.d - (p.dist || 0);
+            if (dd < 4 || dd > 52) continue;
+            if (o.type === "block" && dd < blockDist && Math.abs(o.x - (p.x || 0)) < 0.34) {
+              blockDist = dd; nearestBlock = o;
+            } else if ((o.type === "coin" || o.type === "star" || o.type === "ramp") && dd < itemDist) {
+              itemDist = dd; nearestItem = o;
+            }
+          }
+          if (nearestBlock) {
+            // 장애물 반대 방향으로 회피
+            steerGoal += ((p.x || 0) >= nearestBlock.x ? 1 : -1) * 1.35;
+          } else if (nearestItem) {
+            // 보상 아이템 쪽으로 직접 조향 추격
+            steerGoal += (nearestItem.x - (p.x || 0)) * 2.2;
+          } else if (p.id === "bot-3" && leadPlayer && leadPlayer.id !== p.id && (leadPlayer.dist - (p.dist || 0)) > 18) {
+            // 10) 대장 따라가기(Follow Leader): 뒤처진 눈여우봇이 선두 라인을 추종
+            steerGoal += ((leadPlayer.x || 0) - (p.x || 0)) * 1.1;
+            curSpd *= 1.08;
+          } else {
+            steerGoal += Math.sin((now / 1000) * (1.0 + (p._botPhase || 0)) + (p._botPhase || 0)) * 0.45;
+          }
+
+          // 12) 밀어내기(Separation / Push Back): 근처 다른 썰매와 겹치지 않게 좌우 분리
+          for (const other of state.players) {
+            if (other.id === p.id) continue;
+            if (Math.abs((other.dist || 0) - (p.dist || 0)) < 26) {
+              const dx = (p.x || 0) - (other.x || 0);
+              if (Math.abs(dx) < 0.28) {
+                steerGoal += (dx >= 0 ? 1 : -1) * (0.28 - Math.abs(dx)) * 3.0;
+              }
+            }
+          }
+
+          p.dist = Math.min(GOAL_DIST, (p.dist || 0) + curSpd * dt);
+          p.x = Math.max(-0.84, Math.min(0.84, (p.x || 0) + steerGoal * 1.55 * dt));
+          p.targetX = p.x; p.targetDist = p.dist;
+          if (nearestItem && itemDist < 12 && Math.abs(nearestItem.x - p.x) < 0.25 && Math.random() < dt * 2.2) {
+            p.coins = (p.coins || 0) + 1;
+            p.score = (p.score || 0) + (nearestItem.type === "star" ? 30 : 10);
+          }
+          if (p.dist >= GOAL_DIST) { p.finishTime = t - state.startAt; checkAllFinished(); }
+          continue;
+        }
         if (p.id !== myId) {
           const k = Math.min(1, dt * 11);
           if (typeof p.targetX === "number") p.x += (p.targetX - (p.x || 0)) * k;
@@ -741,7 +837,6 @@ body.is-playing .ph-avatar-btn {
         }
       }
       state.lastFrame = now;
-      const t = Date.now();
 
       const cv = document.getElementById("sledCanvas");
       const w = cv.clientWidth || 360, h = cv.clientHeight || 640;
@@ -749,7 +844,7 @@ body.is-playing .ph-avatar-btn {
       // Physics (pure gyro gamma steering — NO left/right buttons)
       if (!state.finished) {
         const tilt = Math.max(-35, Math.min(35, state.rawGamma - state.zeroGamma));
-        const steer = tilt / 25;
+        const steer = (tilt / 25) * (state.gyroSens || 1.0);
         state.vx += steer * 4.0 * dt;
         state.vx *= Math.pow(0.24, dt);
         state.x += state.vx * dt;
@@ -1212,15 +1307,79 @@ body.is-playing .ph-avatar-btn {
         return true;
       });
 
+      drawSledCanvasHud(ctx, w, h);
+      ctx.restore();
+    }
+
+    function drawSledRoundPill(ctx, x, y, w, h, r, bg, stroke) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+      if (bg) { ctx.fillStyle = bg; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
+
+    function drawSledCanvasHud(ctx, w, h) {
+      const sorted = [...state.players].sort((a, b) => (b.dist || 0) - (a.dist || 0));
+      const rank = Math.max(1, sorted.findIndex((p) => p.id === myId) + 1);
+      const scoreVal = state.score || 0;
+      const coinVal = state.coins || 0;
+      const distVal = Math.round(state.dist || 0);
+      const pct = Math.max(0, Math.min(1, (state.dist || 0) / GOAL_DIST));
+      const relTilt = Math.round((state.rawGamma || 0) - (state.zeroGamma || 0));
+      const tiltTxt = `${relTilt > 0 ? "+" : ""}${relTilt}°`;
+
+      ctx.save();
+      ctx.font = "900 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+
+      // Top-left arcade pills
+      const pills = [
+        { txt: `👑 ${scoreVal}`, bg: "rgba(15,23,42,0.72)", col: "#fde047", border: "rgba(250,204,21,0.5)" },
+        { txt: `P ${coinVal}`, bg: "rgba(15,23,42,0.72)", col: "#bae6fd", border: "rgba(56,189,248,0.5)" },
+        { txt: `🏁 ${rank}위 · ${distVal}m`, bg: "rgba(15,23,42,0.72)", col: "#f8fafc", border: "rgba(255,255,255,0.35)" }
+      ];
+      let py = 12;
+      pills.forEach((pl) => {
+        const pw = Math.max(70, ctx.measureText(pl.txt).width + 20);
+        drawSledRoundPill(ctx, 12, py, pw, 26, 13, pl.bg, pl.border);
+        ctx.fillStyle = pl.col;
+        ctx.fillText(pl.txt, 22, py + 13.5);
+        py += 31;
+      });
+
+      // Top-right tilt pill (placed below/beside calibrate button area)
+      const tw = Math.max(48, ctx.measureText(tiltTxt).width + 18);
+      drawSledRoundPill(ctx, w - tw - 12, 48, tw, 24, 12, "rgba(15,23,42,0.72)", "rgba(125,211,252,0.45)");
+      ctx.fillStyle = "#e0f2fe"; ctx.textAlign = "center";
+      ctx.fillText(tiltTxt, w - tw / 2 - 12, 60.5);
+
+      // Bottom progress gauge bar
+      const gw = Math.min(280, w - 48);
+      const gx = w / 2 - gw / 2;
+      const gy = h - 30;
+      drawSledRoundPill(ctx, gx, gy, gw, 18, 9, "rgba(15,23,42,0.65)", "rgba(255,255,255,0.5)");
+      const fw = Math.max(18, gw * pct);
+      drawSledRoundPill(ctx, gx, gy, fw, 18, 9, "#0ea5e9", null);
+      ctx.fillStyle = "#ffffff"; ctx.font = "900 11px sans-serif";
+      ctx.fillText(`${Math.round(pct * 100)}%`, w / 2, gy + 9.5);
+      ctx.font = "15px sans-serif";
+      ctx.fillText("🛷", gx + Math.max(10, Math.min(gw - 10, gw * pct)), gy - 10);
+
       ctx.restore();
     }
 
     let finishGraceTimer = null;
     let resultShown = false;
 
-    function showResultModal() {
+    function showResultModal(fromRemote = false) {
       if (resultShown) return;
       resultShown = true;
+      if (window.PartyHubSync && state.roomCode) window.PartyHubSync.saveActiveRoom({ file: "sled.html", name: "눈썰매 레이스", room: state.roomCode, nick: state.nickname, playerId: myId, role: state.isHost ? "방장" : "참가자", status: "종료", count: state.players.length || 1 });
+      if (!fromRemote && channel && (state.isHost || state.approved)) {
+        sendStartBurst("match_end", { players: state.players, matchId: state.activeMatchId || "", from: myId });
+      }
       if (finishGraceTimer) { clearTimeout(finishGraceTimer); finishGraceTimer = null; }
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.syncTimer) { clearInterval(state.syncTimer); state.syncTimer = null; }
@@ -1316,7 +1475,8 @@ body.is-playing .ph-avatar-btn {
     attachGateLogoutWatcher(); checkHubStatusOnLoad();
 
     function _onSlResume() {
-      if (document.hidden || !channel) return;
+      if (document.hidden) return;
+      if (!channel || channel.state === "closed" || channel.state === "errored") { if (state.roomCode) { try { connectOnline(state.roomCode, state.isHost); } catch (_) {} } return; }
       const now = Date.now();
       if (now - state.lastRecoverTs < 2000) return;
       state.lastRecoverTs = now;
@@ -1324,7 +1484,110 @@ body.is-playing .ph-avatar-btn {
     }
     document.addEventListener("visibilitychange", _onSlResume);
     window.addEventListener("pageshow", _onSlResume);
-  })();
+    window.addEventListener("focus", _onSlResume);
+  
+
+      // === SLED LOBBY GYRO PRE-SETUP ===
+      state.gyroSens = (() => { try { const v = parseFloat(localStorage.getItem("ph_sled_gyro_sens")); return (Number.isFinite(v) && v > 0) ? v : 1.0; } catch(_) { return 1.0; } })();
+      let _sledGyroState = (typeof window.DeviceOrientationEvent === "undefined")
+        ? "unsupported"
+        : ((typeof DeviceOrientationEvent.requestPermission === "function") ? "prompt" : "granted");
+
+      function syncSledGyroUI() {
+        const badge = document.getElementById("sledGyroStatus");
+        if (badge) {
+          if (_sledGyroState === "granted") { badge.textContent = "허용됨"; badge.style.background = "rgba(34,197,94,0.2)"; badge.style.color = "#15803d"; }
+          else if (_sledGyroState === "unsupported") { badge.textContent = "미지원"; badge.style.background = "rgba(239,68,68,0.18)"; badge.style.color = "#b91c1c"; }
+          else { badge.textContent = "미허용"; badge.style.background = "rgba(245,158,11,0.22)"; badge.style.color = "#b45309"; }
+        }
+        const sel = document.getElementById("selSledGyroSens");
+        if (sel) sel.value = String(state.gyroSens);
+      }
+
+      const _btnSledPerm = document.getElementById("btnSledGyroPerm");
+      if (_btnSledPerm) {
+        _btnSledPerm.addEventListener("click", async () => {
+          if (typeof window.DeviceOrientationEvent === "undefined") {
+            _sledGyroState = "unsupported"; syncSledGyroUI();
+            toast("이 기기는 자이로 센서를 지원하지 않습니다."); return;
+          }
+          try {
+            if (typeof DeviceOrientationEvent.requestPermission === "function") {
+              const r = await DeviceOrientationEvent.requestPermission();
+              if (r !== "granted") {
+                _sledGyroState = "prompt"; syncSledGyroUI();
+                toast("자이로 권한이 거부되었습니다."); return;
+              }
+            }
+            _sledGyroState = "granted";
+            if (typeof attachGyro === "function") attachGyro();
+            syncSledGyroUI();
+            toast("✅ 자이로 센서 허용 완료! 출발 시 바로 기울기 조종됩니다.");
+          } catch (_) {
+            toast("센서 권한 요청 실패");
+          }
+        });
+      }
+
+      const _selSledSens = document.getElementById("selSledGyroSens");
+      if (_selSledSens) {
+        _selSledSens.value = String(state.gyroSens);
+        _selSledSens.addEventListener("change", () => {
+          const v = parseFloat(_selSledSens.value);
+          state.gyroSens = (Number.isFinite(v) && v > 0) ? v : 1.0;
+          try { localStorage.setItem("ph_sled_gyro_sens", String(state.gyroSens)); } catch (_) {}
+          toast(`자이로 감도 저장: ${state.gyroSens}x`);
+        });
+      }
+      syncSledGyroUI();
+
+      // === SOLO MODE (inside main IIFE scope) ===
+      const _btnSolo = document.getElementById("btnStartSolo");
+      if (_btnSolo) {
+        _btnSolo.addEventListener("click", () => {
+          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
+          state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
+          const myPhoto = window.PartyHubAvatar ? window.PartyHubAvatar.get() : "";
+          state.players = [
+            { id: myId, name: nick, photo: myPhoto, isHost: true, x: 0, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-1", name: "🤖 북극곰봇", photo: "", isBot: true, _botPhase: 0.4, _botSpd: 44, x: -0.4, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-2", name: "🤖 펭귄봇", photo: "", isBot: true, _botPhase: 1.7, _botSpd: 48, x: 0.3, dist: 0, finishTime: null, score: 0, coins: 0 },
+            { id: "bot-3", name: "🤖 눈여우봇", photo: "", isBot: true, _botPhase: 3.1, _botSpd: 41, x: 0.6, dist: 0, finishTime: null, score: 0, coins: 0 }
+          ];
+          startRaceLocal({ players: state.players, seed: Math.floor(Math.random() * 999999) + 1, matchId: "solo-sl-" + Date.now(), startAt: hostNowMs() + 900 });
+          toast("🤖 봇 3명과 눈썰매 레이스 시작! (폰을 기울여 조종)");
+        });
+      }
+
+    })();
   </script>
+  <script>
+    if (window.PartyHubSync) {
+      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
+    }
+  </script>
+  
+
+<!-- PH_ROLE_SPLIT_WIRING -->
+<script>
+  (function () {
+    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
+    window.PartyHubSync.initRoleSplit({"hostOnly": ["#pendingWrap", "#btnStartGame", "#btnRestartMatch", "#nextGamePrompt"], "guestWaitTarget": "#onlineRoomBox", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (아래 ‘종료 / 다른 게임’으로 이동 가능)", "defaultRole": "none"});
+    function bindRole(sels, role) {
+      sels.forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        el.addEventListener("click", function () {
+          window.PartyHubSync.setRoleView(role);
+        });
+      });
+    }
+    bindRole(["#btnCreateRoom"], "host");
+    bindRole(["#btnJoinRoom"], "guest");
+    bindRole(["#btnStartSolo"], "solo");
+    bindRole(["#btnExitLobby"], "none");
+  })();
+</script>
+<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>
