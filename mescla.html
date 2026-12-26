@@ -423,7 +423,6 @@ body.is-playing .ph-avatar-btn {
 /* === END PLAYING UI LOCK === */
 </style>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222l"></script>
 </head>
 <body>
   <div class="penalty-flash" id="penaltyFlash"></div>
@@ -459,7 +458,6 @@ body.is-playing .ph-avatar-btn {
 
         <div id="createPanel" style="margin-top:10px;">
           <button class="btn-secondary" id="btnCreateRoom">✨ 4자리 방 코드 생성 &amp; 연결</button>
-          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;">🤖 봇과 혼자하기 (싱글)</button>
         </div>
 
         <div id="joinPanel" style="display:none; margin-top:10px;">
@@ -563,7 +561,6 @@ body.is-playing .ph-avatar-btn {
         <button class="btn-primary" id="btnReplay" style="padding:12px;font-size:14px;">다시 하기</button>
         <button class="btn-secondary" id="btnBackSetup">로비로</button>
       </div>
-      <a class="btn-secondary" href="./index.html" style="margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
 
@@ -656,13 +653,7 @@ body.is-playing .ph-avatar-btn {
     }
     const sfx = new SFX();
 
-    const myId = (() => {
-      try {
-        let sid = sessionStorage.getItem("ph_id_mescla");
-        if (!sid) { sid = localStorage.getItem("partyHubPlayerId") || ("m-" + Math.random().toString(36).slice(2, 9)); sessionStorage.setItem("ph_id_mescla", sid); }
-        return sid;
-      } catch (_) { return "m-" + Math.random().toString(36).slice(2, 9); }
-    })();
+    const myId = "m-" + Math.random().toString(36).slice(2, 9);
     const state = {
       isHost: true,
       approved: false,
@@ -948,7 +939,6 @@ body.is-playing .ph-avatar-btn {
       state.roomCode = code;
       state.nickname = nick || (asHost ? "방장" : "참가자");
       state.approved = asHost;
-      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "mescla.html", name: "MESCLA!", room: code, nick: state.nickname, playerId: myId, role: asHost ? "방장" : "참가자", status: state.running ? "진행중" : "대기중", count: state.players.length || 1 });
 
       if (asHost) {
         state.players = [{ id: myId, name: state.nickname, colorId: state.myColorId, score: 0, isHost: true, avatar: window.PartyHubAvatar ? window.PartyHubAvatar.get() : "" }];
@@ -1063,7 +1053,6 @@ body.is-playing .ph-avatar-btn {
         renderComboSelector();
         renderLobbyMembers();
         if (state.running) renderScoreboard();
-        if (payload.phase === "end" && state.phase !== "end") finishGame(true);
       });
 
       channel.on("broadcast", { event: "color_select" }, ({ payload }) => {
@@ -1163,7 +1152,7 @@ body.is-playing .ph-avatar-btn {
             if (p && typeof sc.score === "number") p.score = sc.score;
           });
         }
-        if (state.phase !== "end") finishGame(true);
+        if (state.running) finishGame();
       });
 
       channel.subscribe((status) => {
@@ -1208,7 +1197,7 @@ body.is-playing .ph-avatar-btn {
     // Fast escalating turnover pacing (zero blank tiles!)
     function currentTurnoverMs() {
       const total = Math.max(1000, state.endAt - state.startAt);
-      const prog = Math.max(0, Math.min(1, (Date.now() - state.startAt) / total));
+      const prog = Math.max(0, Math.min(1, (hostNowMs() - state.startAt) / total));
       if (state.mode === "rush") return Math.round(1450 - prog * 850); // ~1.45s -> ~0.60s
       if (state.mode === "hold") return Math.round(2400 - prog * 1050); // ~2.40s -> ~1.35s
       return Math.round(960 - prog * 520); // ~0.96s -> ~0.44s
@@ -1243,7 +1232,7 @@ body.is-playing .ph-avatar-btn {
       }
       state.halves[hIdx] = {
         colorId: nextColor,
-        swapAt: Date.now() + currentTurnoverMs() * (0.82 + Math.random() * 0.38)
+        swapAt: hostNowMs() + currentTurnoverMs() * (0.82 + Math.random() * 0.38)
       };
       renderTwoHalves();
     }
@@ -1711,18 +1700,15 @@ body.is-playing .ph-avatar-btn {
       });
 
       if (left <= 0) {
-        finishGame(false);
+        if (state.isHost) send("game_end", { scores: state.players.map((p) => ({ id: p.id, score: p.score })) });
+        finishGame();
       }
     }
 
-    function finishGame(fromRemote = false) {
-      if (state.phase === "end") return;
+    function finishGame() {
       clearCountdownTimers();
       hideCountdownOverlay();
       state.phase = "end";
-      if (!fromRemote && state.isHost) {
-        sendStartBurst("game_end", { scores: state.players.map((p) => ({ id: p.id, score: p.score })) });
-      }
   document.body.classList.remove("is-playing");
       state.running = false;
       if (state.loopId) { clearInterval(state.loopId); state.loopId = null; }
@@ -1854,45 +1840,11 @@ body.is-playing .ph-avatar-btn {
     }
     document.addEventListener("visibilitychange", onAppResume);
     window.addEventListener("pageshow", onAppResume);
-    window.addEventListener("focus", onAppResume);
 
     // Initial render
     renderComboSelector();
     renderLobbyMembers();
-  
-
-      // === SOLO MODE (inside main IIFE scope) ===
-      let _msBotTimer = null;
-      const _btnSolo = document.getElementById("btnStartSolo");
-      if (_btnSolo) {
-        _btnSolo.addEventListener("click", () => {
-          if (_msBotTimer) { clearInterval(_msBotTimer); _msBotTimer = null; }
-          const nick = (document.getElementById("inpNick")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-          state.isHost = true; state.approved = true; state.isSolo = true; state.roomCode = "SOLO"; state.nickname = nick;
-          state.players = [
-            { id: myId, name: nick, colorId: state.myColorId || 0, score: 0, isHost: true },
-            { id: "bot-1", name: "🤖 러시봇", colorId: 1, score: 0, isBot: true },
-            { id: "bot-2", name: "🤖 콤보봇", colorId: 2, score: 0, isBot: true },
-            { id: "bot-3", name: "🤖 반응봇", colorId: 3, score: 0, isBot: true }
-          ];
-          state.startAt = hostNowMs();
-          state.endAt = state.startAt + (state.durationSec || 45) * 1000;
-          state.phase = "play";
-          startMatchLocal(false);
-          toast("🤖 봇 3명과 MESCLA 싱글 대전 시작!");
-          _msBotTimer = setInterval(() => {
-            if (!state.running || state.phase === "end") { clearInterval(_msBotTimer); _msBotTimer = null; return; }
-            const bots = state.players.filter((p) => p.isBot);
-            if (bots.length) {
-              const b = bots[Math.floor(Math.random() * bots.length)];
-              b.score = (b.score || 0) + (Math.random() < 0.7 ? 1 : 2);
-              renderScoreboard();
-            }
-          }, 1250);
-        });
-      }
-
-    })();
+  })();
   </script>
 
   <script>
@@ -2065,33 +2017,5 @@ body.is-playing .ph-avatar-btn {
     requestAnimationFrame(tick);
   })();
   </script>
-  <script>
-    if (window.PartyHubSync) {
-      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpJoinCode", btnSel: "#btnJoinRoom" });
-    }
-  </script>
-  
-
-<!-- PH_ROLE_SPLIT_WIRING -->
-<script>
-  (function () {
-    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
-    window.PartyHubSync.initRoleSplit({"hostOnly": ["#pendingWrap", "#settingsLockTag", "#modeChips", "#btnStartGame", "#btnBackSetup"], "guestWaitTarget": "#onlineRoomBox", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 모드 선택 및 게임 시작을 하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (종료 / 다른 게임 버튼으로 이동 가능)", "defaultRole": "none"});
-    function bindRole(sels, role) {
-      sels.forEach(function (sel) {
-        var el = document.querySelector(sel);
-        if (!el) return;
-        el.addEventListener("click", function () {
-          window.PartyHubSync.setRoleView(role);
-        });
-      });
-    }
-    bindRole(["#btnCreateRoom"], "host");
-    bindRole(["#btnJoinRoom"], "guest");
-    bindRole(["#btnStartSolo"], "solo");
-    bindRole([], "none");
-  })();
-</script>
-<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>
