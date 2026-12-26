@@ -770,158 +770,8 @@ body.is-playing .ph-avatar-btn {
   display: none !important;
 }
 /* === END PLAYING UI LOCK === */
-.map-stage { position: relative; overflow: hidden !important; }
-.map-rotate-wrap {
-  position: absolute;
-  width: 150vmax;
-  height: 150vmax;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(0deg);
-  transform-origin: center center;
-  transition: transform 0.16s linear;
-  will-change: transform;
-}
-.map-rotate-wrap #leafletMap { width: 100% !important; height: 100% !important; }
-.scram-upright {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  transform: rotate(var(--map-rot, 0deg));
-  transition: transform 0.16s linear;
-}
-.scram-cone-wrap {
-  position: absolute;
-  width: 84px;
-  height: 84px;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(var(--cone-deg, 0deg));
-  pointer-events: none;
-  z-index: -1;
-}
-.scram-item-marker {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  background: linear-gradient(135deg, rgba(120, 53, 15, 0.94), rgba(217, 119, 6, 0.94));
-  border: 2px solid #fde68a;
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.78);
-  transform: translate(-50%, -50%) rotate(calc(var(--map-rot, 0deg)));
-  animation: itemFloat 1.8s ease-in-out infinite;
-}
-.scram-item-marker.opening {
-  border-color: #4ade80;
-  box-shadow: 0 0 18px rgba(74, 222, 128, 0.95);
-  transform: translate(-50%, -50%) rotate(calc(var(--map-rot, 0deg))) scale(1.16);
-}
-@keyframes itemFloat { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
-.scram-alarm-marker {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(239, 68, 68, 0.25);
-  border: 2.5px dashed #ef4444;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  transform: translate(-50%, -50%) rotate(calc(var(--map-rot, 0deg)));
-  animation: pingPulse 1s ease-out infinite;
-}
-@keyframes pingPulse {
-  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
-  100% { box-shadow: 0 0 0 22px rgba(239, 68, 68, 0); }
-}
-.chest-dwell-hud {
-  display: none;
-  position: absolute;
-  left: 50%;
-  bottom: 84px;
-  transform: translateX(-50%);
-  width: min(88%, 290px);
-  z-index: 520;
-  background: rgba(15, 23, 42, 0.93);
-  border: 1.5px solid #fbbf24;
-  border-radius: 14px;
-  padding: 9px 12px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
-}
-.chest-dwell-hud.active { display: block; }
-.chest-dwell-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 800;
-  color: #fde68a;
-  margin-bottom: 6px;
-}
-.chest-dwell-bar {
-  width: 100%;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-.chest-dwell-fill {
-  width: 0%;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #fbbf24, #4ade80);
-  transition: width 0.12s linear;
-}
-.scram-fake-ping {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(255, 42, 75, 0.85);
-  border: 2px solid #fff;
-  transform: translate(-50%, -50%) rotate(var(--map-rot, 0deg));
-  animation: markerPing 0.7s ease-out infinite;
-}
-.active-buff-bar {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  justify-content: center;
-  pointer-events: none;
-  margin-top: 4px;
-}
-.buff-chip {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff;
-  background: rgba(15, 23, 42, 0.86);
-  border: 1px solid rgba(56, 189, 248, 0.65);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-.oob-countdown {
-  margin-top: 10px;
-  display: inline-block;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: rgba(220, 38, 38, 0.9);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-}
-.btn-ping:disabled {
-  opacity: 0.48 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(0.45);
-}
 </style>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222l"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -966,10 +816,6 @@ body.is-playing .ph-avatar-btn {
             <button class="mini-action-btn pin-btn" id="btnOpenPinModal" style="display:none;">🔑 PIN 해제</button>
           </div>
         </div>
-        <label id="autoApproveWrap" style="display:none;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 12px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);font-size:12.5px;color:#d1fae5;cursor:pointer;">
-          <span>⚡ 자동 승인 (잠금 전 즉시 입장)</span>
-          <input type="checkbox" id="chkAutoApprove" checked style="width:18px;height:18px;accent-color:#22c55e;cursor:pointer;" />
-        </label>
 
         <div class="hero-banner">
           <div class="hero-kicker">● SUPABASE REALTIME + OPENSTREETMAP LIVE</div>
@@ -1038,10 +884,9 @@ body.is-playing .ph-avatar-btn {
               <small>전원 휴대폰에 동시에 빨간 경보 발동</small>
             </div>
             <div class="chip-group" id="pingChips">
-              <button class="chip host-only" data-sec="0">끄기</button>
               <button class="chip host-only" data-sec="30">30초</button>
-              <button class="chip active-red host-only" data-sec="60">60초</button>
-              <button class="chip host-only" data-sec="90">90초</button>
+              <button class="chip active-red host-only" data-sec="120">2분</button>
+              <button class="chip host-only" data-sec="300">5분</button>
             </div>
           </div>
 
@@ -1054,18 +899,6 @@ body.is-playing .ph-avatar-btn {
               <button class="chip host-only" data-m="10">10m</button>
               <button class="chip active-red host-only" data-m="15">15m</button>
               <button class="chip host-only" data-m="20">20m</button>
-            </div>
-          </div>
-
-          <div class="control-row" style="flex-direction: column; align-items: stretch;">
-            <div class="control-label">
-              <strong>🎁 보물 상자 체류 시간 (반경 8m)</strong>
-              <small>상자 8m 안에서 아래 시간만큼 버텨야 열림 · 좋은 버프 68% / 함정 32%</small>
-            </div>
-            <div class="chip-group" id="chestDwellChips">
-              <button class="chip host-only" data-sec="5">5초</button>
-              <button class="chip active host-only" data-sec="8">8초</button>
-              <button class="chip host-only" data-sec="10">10초</button>
             </div>
           </div>
         </div>
@@ -1083,7 +916,7 @@ body.is-playing .ph-avatar-btn {
       <!-- 2. Real Leaflet Map View -->
       <section class="view map-view" id="view-map">
         <div class="map-stage">
-          <div class="map-rotate-wrap" id="mapRotateWrap"><div id="leafletMap"></div></div>
+          <div id="leafletMap"></div>
 
           <div class="map-hud-top">
             <div class="hud-timer-box">
@@ -1102,14 +935,6 @@ body.is-playing .ph-avatar-btn {
             </div>
           </div>
 
-          <div class="active-buff-bar" id="activeBuffBar"></div>
-          <div class="chest-dwell-hud" id="chestDwellHud">
-            <div class="chest-dwell-head">
-              <span id="chestDwellLabel">🎁 상자 여는 중...</span>
-              <span id="chestDwellTime">0.0s / 8s</span>
-            </div>
-            <div class="chest-dwell-bar"><div class="chest-dwell-fill" id="chestDwellFill"></div></div>
-          </div>
           <div class="map-status-chips">
             <span class="mini-badge blue" id="badgeAliveCount">생존 0 / 0</span>
             <span class="mini-badge" id="badgeRadius">존 500m</span>
@@ -1117,8 +942,6 @@ body.is-playing .ph-avatar-btn {
             <span class="mini-badge" id="badgeCatchRadius">검거 15m</span>
             <span class="mini-badge on" id="badgePresence">접속 0명</span>
             <button class="mini-badge theme-btn" id="btnTileTheme" title="다크/라이트 지도 전환">🌙 다크맵</button>
-            <button class="mini-badge theme-btn" id="btnHeadingToggle" title="헤딩업/북쪽 고정 전환">🧭 헤딩업 ON</button>
-            <button class="mini-badge warn" id="btnCompassPerm" style="display:none;">🧭 방향 허용</button>
             <span class="mini-badge warn" id="badgeRoomLock" style="display:none;">🔒 입장 마감</span>
           </div>
 
@@ -1131,7 +954,6 @@ body.is-playing .ph-avatar-btn {
             <div class="oob-card">
               <h3>⚠️ 플레이 존 이탈!</h3>
               <p>실제 GPS 위치가 붉은 원 밖입니다.<br />즉시 안전 구역 안으로 복귀하세요.</p>
-              <div class="oob-countdown" id="oobCountdown">20초 후 자동 탈락</div>
             </div>
           </div>
 
@@ -1145,9 +967,9 @@ body.is-playing .ph-avatar-btn {
 
         <div class="map-controls">
           <div class="map-action-bar">
-            <button class="btn-ping host-only" id="btnManualPing" disabled title="자동 핑 전용">
+            <button class="btn-ping host-only" id="btnManualPing">
               <span>📡</span>
-              <span id="pingBtnLabel">자동 핑 전용</span>
+              <span id="pingBtnLabel">강제 Ping! 발송</span>
             </button>
             <button class="btn-gps" id="btnToggleGps">
               <span>📍</span>
@@ -1301,7 +1123,6 @@ body.is-playing .ph-avatar-btn {
           <button class="btn-primary" id="btnCreateRoom" style="background: linear-gradient(135deg, #ff9f1a 0%, #e06100 100%); box-shadow: 0 8px 24px rgba(255,159,26,0.32);">
             👑 방 만들고 실시간 연결
           </button>
-          <button type="button" class="btn-primary" id="btnStartSolo" style="margin-top:8px;background:linear-gradient(135deg,#0ea5e9,#2563eb);">🤖 봇과 혼자하기 (싱글)</button>
           <div class="gate-error" id="gateHostError"></div>
         </div>
 
@@ -1382,7 +1203,6 @@ body.is-playing .ph-avatar-btn {
         <p class="winner-desc" id="winnerDesc">제한 시간 동안 생존자가 끝까지 버텼습니다.</p>
         <button class="btn-primary host-only" id="btnPlayAgain">로비로 돌아가기</button>
         <button class="btn-sec" id="btnCloseWinner" style="width: 100%; margin-top: 8px;">지도 계속 보기</button>
-        <a class="btn-sec" href="./index.html" style="width: 100%; margin-top: 8px; text-decoration: none; display: flex; align-items: center; justify-content: center;">🏠 종료 / 다른 게임</a>
       </div>
     </div>
 
@@ -1501,13 +1321,7 @@ body.is-playing .ph-avatar-btn {
       }
 
       const state = {
-        myId: (() => {
-          try {
-            let sid = sessionStorage.getItem("ph_id_scram");
-            if (!sid) { sid = localStorage.getItem("partyHubPlayerId") || makeClientId(); sessionStorage.setItem("ph_id_scram", sid); }
-            return sid;
-          } catch (_) { return makeClientId(); }
-        })(),
+        myId: makeClientId(),
         roomCode: randomFourDigits(),
         adminPin: "1234",
         roomLocked: false,
@@ -1517,13 +1331,12 @@ body.is-playing .ph-avatar-btn {
         rtStatus: "error",
         presenceCount: 0,
         awaitingApproval: false,
-        autoApprove: true,
 
         pendingRequests: [],
         view: "lobby",
         seekerCount: 1,
         roundDurationSec: 900,
-        pingIntervalSec: 60,
+        pingIntervalSec: 120,
 
         matchStartAt: null,
         clockOffsetMs: 0,
@@ -1534,31 +1347,6 @@ body.is-playing .ph-avatar-btn {
         roundRemaining: 900,
         pingRemaining: 120,
         pingRevealTimer: 0,
-        radarRevealUntil: 0,
-        radarBoostUntil: 0,
-        myHeading: 0,
-        headingUp: true,
-        oobSinceTs: null,
-        oobRemainSec: 20,
-        items: [],
-        fakePings: [],
-        jammingForSeekUntil: 0,
-        jammingForRunUntil: 0,
-        netBoostUntil: 0,
-        hasShield: false,
-        shieldInvulnUntil: 0,
-        chestRadiusM: 8,
-        chestDwellSec: 8,
-        chestProgressId: null,
-        chestDwellMs: 0,
-        chestLastTickMs: 0,
-        forcedExposeUntil: 0,
-        trapPulseUntil: 0,
-        trapBlindUntil: 0,
-        trapAlarms: [],
-        myGpsAccuracy: null,
-        stealthUntil: 0,
-        skipNextPingUntil: 0,
         running: false,
         paused: false,
         ended: false,
@@ -1685,7 +1473,7 @@ body.is-playing .ph-avatar-btn {
         if (
           !state.running || state.paused || state.ended ||
           !state.roleAssigned || state.myRole !== "SEEK" ||
-          !me || !me.hasGps || me.status === "OUT" || me.status === "CAUGHT"
+          !me || !me.hasGps
         ) {
           state.proximityTargetId = null;
           state.proximityTargetDist = null;
@@ -1696,9 +1484,8 @@ body.is-playing .ph-avatar-btn {
         let closest = null;
         state.players.forEach((p) => {
           if (p.id === state.myId || p.role !== "RUN" || p.status !== "ALIVE" || !p.hasGps) return;
-          const effRadius = state.catchRadiusM + ((state.myRole === "SEEK" && Date.now() < state.netBoostUntil) ? 10 : 0);
           const dist = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-          if (dist <= effRadius && (!closest || dist < closest.dist)) {
+          if (dist <= state.catchRadiusM && (!closest || dist < closest.dist)) {
             closest = { id: p.id, name: p.name, dist };
           }
         });
@@ -1716,24 +1503,7 @@ body.is-playing .ph-avatar-btn {
       }
 
       function triggerCatchEvent(target, dist, catcherName) {
-        if (!target || target.status === "CAUGHT" || target.status === "OUT") return;
-        const nowTs = Date.now();
-        if (target.id === state.myId && (state.hasShield || nowTs < state.shieldInvulnUntil)) {
-          if (state.hasShield) {
-            state.hasShield = false;
-            state.shieldInvulnUntil = nowTs + 5000;
-            sendBroadcast("shield_used", { id: state.myId, name: target.name });
-            showToast("🛡️ 방어막 발동! 1회 검거 무효 (5초 무적)");
-            sound.tone(760, 0.2, "triangle", 0.14);
-            updateBuffBar();
-          }
-          return;
-        }
-        if (target.hasShield) {
-          target.hasShield = false;
-          showToast(`🛡️ ${target.name}님의 방어막이 검거를 막았습니다!`);
-          return;
-        }
+        if (!target || target.status === "CAUGHT") return;
         target.status = "CAUGHT";
         sound.playCatch();
         if (navigator.vibrate) navigator.vibrate([120, 60, 220]);
@@ -1910,473 +1680,41 @@ body.is-playing .ph-avatar-btn {
         }
       }
 
-      const ITEM_DEFS = {
-        stealth:    { icon: "👻", label: "은신", isTrap: false },
-        radar:      { icon: "📡", label: "레이더", isTrap: false },
-        fake_ping:  { icon: "🎯", label: "가짜 핑", isTrap: false },
-        shield_net: { icon: "🛡️", label: "방어막/그물", isTrap: false },
-        jamming:    { icon: "🌫️", label: "재밍", isTrap: false }
-      };
-      const TRAP_DEFS = {
-        trap_expose: { icon: "🚨", label: "강제 위치 노출", isTrap: true },
-        trap_pulse:  { icon: "💣", label: "불발 함정", isTrap: true },
-        trap_blind:  { icon: "😵", label: "시야 재밍", isTrap: true },
-        trap_alarm:  { icon: "📢", label: "경보 발동", isTrap: true }
-      };
-      const ITEM_KEYS = Object.keys(ITEM_DEFS);
-      const TRAP_KEYS = Object.keys(TRAP_DEFS);
-      const CHEST_GOOD_PROB = 0.68; // 좋은 버프 68% / 함정 32%
-      const itemMarkerMap = new Map();
-      const itemCircleMap = new Map();
-      const fakePingMarkerMap = new Map();
-      const trapAlarmMarkerMap = new Map();
-
-      function randomPointInZone(anchor, maxRadiusM) {
-        const r = maxRadiusM * Math.sqrt(Math.random());
-        const theta = Math.random() * Math.PI * 2;
-        const dLat = (r * Math.cos(theta)) / 111320;
-        const dLng = (r * Math.sin(theta)) / (111320 * Math.cos(anchor.lat * Math.PI / 180));
-        return { lat: anchor.lat + dLat, lng: anchor.lng + dLng };
-      }
-
-      function spawnItemInZone(idOverride) {
-        if (!state.zoneAnchor) return null;
-        const rad = Math.max(40, (state.zoneRadiusM || 500) * 0.85);
-        const pt = randomPointInZone(state.zoneAnchor, rad);
-        return {
-          id: idOverride || ("it-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6)),
-          type: "mystery",
-          icon: "🎁",
-          label: "미스터리 보물 상자",
-          lat: pt.lat,
-          lng: pt.lng
-        };
-      }
-
-      function rollChestOutcome() {
-        if (Math.random() < CHEST_GOOD_PROB) {
-          return ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)];
-        }
-        return TRAP_KEYS[Math.floor(Math.random() * TRAP_KEYS.length)];
-      }
-
-      function spawnInitialItems() {
-        if (!state.zoneAnchor) return;
-        const count = 5 + Math.floor(Math.random() * 3); // 5~7개
-        state.items = [];
-        for (let i = 0; i < count; i++) {
-          const it = spawnItemInZone();
-          if (it) state.items.push(it);
-        }
-      }
-
-      function applyItemEffect(item, pickerRole, isMine) {
-        const nowTs = Date.now();
-        const picker = state.players.find((x) => x.id === item.pickerId);
-        if (item.type === "stealth") {
-          if (isMine) {
-            if (pickerRole === "RUN") { state.skipNextPingUntil = nowTs + 90000; showToast("🎉 대박! 👻 은신 — 다음 자동 핑 1회 숨김"); }
-            else { state.stealthUntil = nowTs + 15000; showToast("🎉 대박! 👻 은신 — 15초간 위치 숨김"); }
-          }
-          if (picker) {
-            if (pickerRole === "RUN") picker.skipNextPingUntil = nowTs + 90000;
-            else picker.stealthUntil = nowTs + 15000;
-          }
-        } else if (item.type === "radar") {
-          if (isMine) {
-            if (pickerRole === "SEEK") {
-              state.radarRevealUntil = nowTs + 8000;
-              snapshotAllPlayersForPing();
-              showToast("🎉 대박! 📡 레이더 — 8초간 도망자 위치·시야 스캔");
-            } else {
-              state.radarBoostUntil = nowTs + 12000;
-              showToast("🎉 대박! 📡 레이더 — 12초간 가까운 술래 방향 표시");
-            }
-          }
-        } else if (item.type === "fake_ping") {
-          const fp = {
-            id: "fp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
-            lat: item.lat,
-            lng: item.lng,
-            forTeam: pickerRole === "RUN" ? "SEEK" : "RUN",
-            expiresAt: nowTs + 12000
-          };
-          state.fakePings.push(fp);
-          if (isMine) showToast("🎉 대박! 🎯 가짜 핑 — 12초간 상대 시선 분산");
-        } else if (item.type === "shield_net") {
-          if (pickerRole === "RUN") {
-            if (isMine) { state.hasShield = true; showToast("🎉 대박! 🛡️ 방어막 — 1회 검거 무효"); }
-            if (picker) picker.hasShield = true;
-          } else if (isMine) {
-            state.netBoostUntil = nowTs + 25000;
-            showToast("🎉 대박! 🧲 그물 — 25초간 검거 반경 +10m 확대");
-          }
-        } else if (item.type === "jamming") {
-          if (pickerRole === "RUN") state.jammingForSeekUntil = nowTs + 15000;
-          else state.jammingForRunUntil = nowTs + 15000;
-          if (isMine) showToast("🎉 대박! 🌫️ 재밍 — 15초간 상대 시야각 차단");
-        } else if (item.type === "trap_expose") {
-          if (picker) {
-            picker.forcedExposeUntil = nowTs + 25000;
-            if (typeof item.lat === "number" && typeof item.lng === "number") {
-              picker.pingLat = item.lat;
-              picker.pingLng = item.lng;
-              picker.pingHeading = picker.heading || 0;
-            }
-          }
-          if (isMine) {
-            state.forcedExposeUntil = nowTs + 25000;
-            showToast("💀 함정! 🚨 강제 위치 노출 — 25초간 실시간 위치 발각!");
-          } else if (pickerRole !== state.myRole) {
-            showToast(`🚨 ${picker ? picker.name : "상대"}님 함정 발동! 25초간 위치 노출`);
-          }
-        } else if (item.type === "trap_pulse") {
-          if (isMine) {
-            state.trapPulseUntil = nowTs + 30000;
-            state.pingRemaining = Math.max(1, Math.min(state.pingRemaining || 30, 15));
-            showToast("💀 함정! 💣 불발 함정 — 30초간 자동 핑 주기 단축!");
-          }
-        } else if (item.type === "trap_blind") {
-          if (isMine) {
-            state.trapBlindUntil = nowTs + 18000;
-            showToast("💀 함정! 😵 시야 재밍 — 18초간 본인 레이더·상대 정보 차단!");
-          }
-        } else if (item.type === "trap_alarm") {
-          const jitterLat = (typeof item.lat === "number" ? item.lat : 0) + (Math.random() - 0.5) * 0.00028;
-          const jitterLng = (typeof item.lng === "number" ? item.lng : 0) + (Math.random() - 0.5) * 0.00028;
-          if (!isMine && pickerRole !== state.myRole && typeof item.lat === "number") {
-            state.trapAlarms.push({
-              id: "alm-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
-              lat: jitterLat,
-              lng: jitterLng,
-              label: picker ? `${picker.name} 경보` : "상자 경보",
-              expiresAt: nowTs + 18000
-            });
-            showToast(`📢 경보 발동! ${picker ? picker.name : "상대"}님이 상자 함정을 열었습니다`);
-          } else if (isMine) {
-            showToast("💀 함정! 📢 경보 발동 — 상대 전원에게 대략 위치 전송!");
-          }
-        }
-        updateBuffBar();
-        renderItemMarkers();
-        renderPlayerMarkersOnMap();
-      }
-
-      function updateChestDwellHud(active, secElapsed, totalSec) {
-        const hud = document.getElementById("chestDwellHud");
-        const fill = document.getElementById("chestDwellFill");
-        const lbl = document.getElementById("chestDwellLabel");
-        const tm = document.getElementById("chestDwellTime");
-        if (!hud) return;
-        if (!active) {
-          hud.classList.remove("active");
-          if (fill) fill.style.width = "0%";
-          return;
-        }
-        hud.classList.add("active");
-        const pct = Math.min(100, (secElapsed / Math.max(1, totalSec)) * 100);
-        if (fill) fill.style.width = pct.toFixed(1) + "%";
-        if (lbl) lbl.textContent = "🎁 상자 여는 중... (8m 유지)";
-        if (tm) tm.textContent = `${Math.min(totalSec, secElapsed).toFixed(1)}s / ${totalSec}s`;
-      }
-
-      function resetChestDwell(notifyCancel) {
-        if (notifyCancel && state.chestDwellMs >= 1000) {
-          showToast(`⚠️ 반경 ${state.chestRadiusM || 8}m 이탈! 상자 개봉 취소`);
-        }
-        state.chestProgressId = null;
-        state.chestDwellMs = 0;
-        state.chestLastTickMs = 0;
-        updateChestDwellHud(false, 0, state.chestDwellSec || 8);
-      }
-
-      function checkItemAutoPickup(nowOverride) {
-        if (!state.running || state.ended || !state.roleAssigned) {
-          if (state.chestProgressId) resetChestDwell(false);
-          return;
-        }
-        const me = getMe();
-        if (!me || !me.hasGps || me.status === "OUT" || me.status === "CAUGHT") {
-          if (state.chestProgressId) resetChestDwell(false);
-          return;
-        }
-        const radiusM = Number(state.chestRadiusM) || 8;
-        const dwellSec = Math.max(5, Math.min(10, Number(state.chestDwellSec) || 8));
-        const dwellNeedMs = dwellSec * 1000;
-        const nowTs = typeof nowOverride === "number" ? nowOverride : Date.now();
-
-        let closestIdx = -1;
-        let closestDist = Infinity;
-        for (let i = 0; i < state.items.length; i++) {
-          const it = state.items[i];
-          const d = haversineMeters(me.lat, me.lng, it.lat, it.lng);
-          if (d <= radiusM && d < closestDist) {
-            closestDist = d;
-            closestIdx = i;
-          }
-        }
-
-        if (closestIdx < 0) {
-          if (state.chestProgressId) {
-            resetChestDwell(true);
-            renderItemMarkers();
-          }
-          return;
-        }
-
-        const it = state.items[closestIdx];
-        if (state.chestProgressId !== it.id) {
-          state.chestProgressId = it.id;
-          state.chestDwellMs = 0;
-          state.chestLastTickMs = nowTs;
-          renderItemMarkers();
-        } else {
-          const dt = Math.max(0, Math.min(1500, nowTs - (state.chestLastTickMs || nowTs)));
-          state.chestDwellMs += dt;
-          state.chestLastTickMs = nowTs;
-        }
-
-        updateChestDwellHud(true, state.chestDwellMs / 1000, dwellSec);
-
-        if (state.chestDwellMs >= dwellNeedMs) {
-          state.items.splice(closestIdx, 1);
-          resetChestDwell(false);
-          const resolvedType = it.type && it.type !== "mystery" ? it.type : rollChestOutcome();
-          const isTrap = Boolean(TRAP_DEFS[resolvedType]);
-          try {
-            if (navigator.vibrate) navigator.vibrate(isTrap ? [160, 70, 160] : [55, 35, 90]);
-          } catch (_) {}
-          if (isTrap) sound.tone(240, 0.28, "sawtooth", 0.14);
-          else sound.tone(880, 0.16, "sine", 0.14);
-
-          const picked = Object.assign({}, it, { type: resolvedType, pickerId: state.myId, pickerRole: state.myRole });
-          applyItemEffect(picked, state.myRole, true);
-          sendBroadcast("item_pickup", {
-            itemId: it.id,
-            pickerId: state.myId,
-            pickerRole: state.myRole,
-            type: resolvedType,
-            lat: me.lat,
-            lng: me.lng
-          });
-          if (state.isHost) {
-            setTimeout(() => {
-              if (!state.running || state.ended) return;
-              const resp = spawnItemInZone();
-              if (resp) { state.items.push(resp); sendBroadcast("item_spawn", { item: resp }); renderItemMarkers(); }
-            }, 45000);
-          }
-          renderItemMarkers();
-        }
-      }
-
-      function applyMapRotation() {
-        const deg = state.headingUp ? -Number(state.myHeading || 0) : 0;
-        const wrap = document.getElementById("mapRotateWrap");
-        if (wrap) wrap.style.transform = `translate(-50%, -50%) rotate(${deg}deg)`;
-        const stage = document.querySelector(".map-stage");
-        if (stage && stage.style && stage.style.setProperty) {
-          stage.style.setProperty("--map-rot", `${state.headingUp ? Number(state.myHeading || 0) : 0}deg`);
-        }
-      }
-
-      function updateBuffBar() {
-        const bar = document.getElementById("activeBuffBar");
-        if (!bar) return;
-        const nowTs = Date.now();
-        const chips = [];
-        if (state.hasShield) chips.push("🛡️ 방어막");
-        if (nowTs < state.shieldInvulnUntil) chips.push(`🛡️ 무적 ${Math.ceil((state.shieldInvulnUntil - nowTs)/1000)}s`);
-        if (nowTs < state.stealthUntil) chips.push(`👻 은신 ${Math.ceil((state.stealthUntil - nowTs)/1000)}s`);
-        if (nowTs < state.skipNextPingUntil) chips.push("👻 핑은신 대기");
-        if (nowTs < state.netBoostUntil) chips.push(`🧲 ${state.catchRadiusM + 10}m ${Math.ceil((state.netBoostUntil - nowTs)/1000)}s`);
-        if (nowTs < state.radarRevealUntil) chips.push(`📡 스캔 ${Math.ceil((state.radarRevealUntil - nowTs)/1000)}s`);
-        if (nowTs < state.radarBoostUntil) {
-          const me = getMe();
-          let nearTxt = "";
-          if (me && me.hasGps) {
-            let best = null;
-            state.players.forEach((p) => {
-              if (p.role === "SEEK" && p.status !== "OUT" && p.hasGps) {
-                const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-                if (!best || d < best.d) best = { d, name: p.name };
-              }
-            });
-            if (best) nearTxt = ` ${best.d}m`;
-          }
-          chips.push(`📡 술래${nearTxt} ${Math.ceil((state.radarBoostUntil - nowTs)/1000)}s`);
-        }
-        if ((state.myRole === "SEEK" && nowTs < state.jammingForSeekUntil) || (state.myRole === "RUN" && nowTs < state.jammingForRunUntil)) {
-          chips.push("🌫️ 시야 재밍됨");
-        }
-        if (nowTs < state.forcedExposeUntil) chips.push(`🚨 위치노출 ${Math.ceil((state.forcedExposeUntil - nowTs)/1000)}s`);
-        if (nowTs < state.trapPulseUntil) chips.push(`💣 핑단축 ${Math.ceil((state.trapPulseUntil - nowTs)/1000)}s`);
-        if (nowTs < state.trapBlindUntil) chips.push(`😵 시야재밍 ${Math.ceil((state.trapBlindUntil - nowTs)/1000)}s`);
-        bar.innerHTML = chips.map((c) => `<span class="buff-chip">${c}</span>`).join("");
-      }
-
-      function snapshotAllPlayersForPing() {
-        const nowTs = Date.now();
-        state.players.forEach((p) => {
-          if (p.skipNextPingUntil && nowTs < p.skipNextPingUntil) {
-            p.pingLat = null; p.pingLng = null; p.pingHeading = null;
-            p.skipNextPingUntil = 0;
-            if (p.id === state.myId) state.skipNextPingUntil = 0;
-            return;
-          }
-          if (p.hasGps && typeof p.lat === "number" && typeof p.lng === "number") {
-            p.pingLat = p.lat;
-            p.pingLng = p.lng;
-            p.pingHeading = typeof p.heading === "number" ? p.heading : 0;
-          } else {
-            p.pingLat = null; p.pingLng = null; p.pingHeading = null;
-          }
-        });
-      }
-
-      function getVisibleMarkerState(p) {
-        const isMe = p.id === state.myId;
-        const nowTs = Date.now();
-        const isActiveMatch = Boolean(state.running && !state.ended && state.roleAssigned);
-        const pingActive = state.pingRevealTimer > 0 || nowTs < state.radarRevealUntil;
-        const isSameTeam = isMe || p.role === state.myRole;
-        const isElim = p.status === "CAUGHT" || p.status === "OUT";
-
-        // Lobby, Ended, Same Team, or Eliminated: always live
-        if (!isActiveMatch || isSameTeam || isElim) {
-          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return null;
-          return { lat: p.lat, lng: p.lng, heading: typeof p.heading === "number" ? p.heading : 0, isSnapshot: false };
-        }
-        // Own blind trap: hides opponent markers temporarily
-        if (nowTs < state.trapBlindUntil) return null;
-        // Opponent forced-expose trap: live reveal
-        if (p.forcedExposeUntil && nowTs < p.forcedExposeUntil && typeof p.lat === "number" && typeof p.lng === "number") {
-          return { lat: p.lat, lng: p.lng, heading: typeof p.heading === "number" ? p.heading : 0, isSnapshot: false };
-        }
-        // Asymmetric rule:
-        // 1) RUN sees SEEK live position + view cone (unless SEEK stealth active)
-        if (state.myRole === "RUN" && p.role === "SEEK") {
-          if (p.stealthUntil && nowTs < p.stealthUntil) return null;
-          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return null;
-          return { lat: p.lat, lng: p.lng, heading: typeof p.heading === "number" ? p.heading : 0, isSnapshot: false };
-        }
-        // 2) SEEK sees RUN ONLY during ping/radar as a frozen snapshot (position + heading)
-        if (state.myRole === "SEEK" && p.role === "RUN") {
-          if (pingActive && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
-            return { lat: p.pingLat, lng: p.pingLng, heading: typeof p.pingHeading === "number" ? p.pingHeading : 0, isSnapshot: true };
-          }
-          return null;
-        }
-        return null;
-      }
-
-      function renderItemMarkers() {
-        if (!map) return;
-        const keep = new Set();
-        const radM = Number(state.chestRadiusM) || 8;
-        if (state.running && !state.ended) {
-          state.items.forEach((it) => {
-            keep.add(it.id);
-            const isOpening = state.chestProgressId === it.id;
-            const icon = L.divIcon({
-              className: "",
-              html: `<div class="scram-item-marker${isOpening ? " opening" : ""}" title="미스터리 보물 상자 (반경 ${radM}m)">🎁</div>`,
-              iconSize: [0, 0]
-            });
-            if (itemMarkerMap.has(it.id)) {
-              const mk = itemMarkerMap.get(it.id); mk.setLatLng([it.lat, it.lng]); mk.setIcon(icon);
-            } else {
-              itemMarkerMap.set(it.id, L.marker([it.lat, it.lng], { icon }).addTo(map));
-            }
-            const cColor = isOpening ? "#4ade80" : "#fbbf24";
-            if (itemCircleMap.has(it.id)) {
-              const c = itemCircleMap.get(it.id);
-              c.setLatLng([it.lat, it.lng]);
-              c.setRadius(radM);
-              c.setStyle({ color: cColor, fillColor: cColor, fillOpacity: isOpening ? 0.22 : 0.08 });
-            } else {
-              itemCircleMap.set(it.id, L.circle([it.lat, it.lng], {
-                radius: radM,
-                color: cColor,
-                weight: 2,
-                dashArray: "5, 5",
-                fillColor: cColor,
-                fillOpacity: isOpening ? 0.22 : 0.08,
-                interactive: false
-              }).addTo(map));
-            }
-          });
-        }
-        for (const [id, mk] of itemMarkerMap.entries()) {
-          if (!keep.has(id)) { map.removeLayer(mk); itemMarkerMap.delete(id); }
-        }
-        for (const [id, c] of itemCircleMap.entries()) {
-          if (!keep.has(id)) { map.removeLayer(c); itemCircleMap.delete(id); }
-        }
-        // Fake pings
-        const nowTs = Date.now();
-        state.fakePings = state.fakePings.filter((fp) => nowTs < fp.expiresAt);
-        const keepFp = new Set();
-        state.fakePings.forEach((fp) => {
-          if (fp.forTeam !== state.myRole) return;
-          keepFp.add(fp.id);
-          const icon = L.divIcon({ className: "", html: `<div class="scram-fake-ping"></div>`, iconSize: [0, 0] });
-          if (fakePingMarkerMap.has(fp.id)) fakePingMarkerMap.get(fp.id).setLatLng([fp.lat, fp.lng]);
-          else fakePingMarkerMap.set(fp.id, L.marker([fp.lat, fp.lng], { icon }).addTo(map));
-        });
-        for (const [id, mk] of fakePingMarkerMap.entries()) {
-          if (!keepFp.has(id)) { map.removeLayer(mk); fakePingMarkerMap.delete(id); }
-        }
-        // Trap alarm markers
-        state.trapAlarms = (state.trapAlarms || []).filter((a) => nowTs < a.expiresAt);
-        const keepAlm = new Set();
-        state.trapAlarms.forEach((a) => {
-          keepAlm.add(a.id);
-          const icon = L.divIcon({ className: "", html: `<div class="scram-alarm-marker" title="${a.label}">📢</div>`, iconSize: [0, 0] });
-          if (trapAlarmMarkerMap.has(a.id)) trapAlarmMarkerMap.get(a.id).setLatLng([a.lat, a.lng]);
-          else trapAlarmMarkerMap.set(a.id, L.marker([a.lat, a.lng], { icon }).addTo(map));
-        });
-        for (const [id, mk] of trapAlarmMarkerMap.entries()) {
-          if (!keepAlm.has(id)) { map.removeLayer(mk); trapAlarmMarkerMap.delete(id); }
-        }
-      }
-
       function renderPlayerMarkersOnMap() {
         if (!map) return;
         const activeIds = new Set();
+        const pingActive = state.pingRevealTimer > 0;
 
         state.players.forEach((p) => {
-          const vis = getVisibleMarkerState(p);
-          if (!vis) return;
+          if (!p.hasGps || typeof p.lat !== "number" || typeof p.lng !== "number") return;
           const isMe = p.id === state.myId;
+          let isWithinCatchRange = false;
+          if (state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE" && p.hasGps && getMe() && getMe().hasGps) {
+            const mePos = getMe();
+            isWithinCatchRange = haversineMeters(mePos.lat, mePos.lng, p.lat, p.lng) <= state.catchRadiusM;
+          }
+          const showRunner = isMe || !state.roleAssigned || state.myRole === "RUN" || pingActive || isWithinCatchRange || p.status === "CAUGHT";
+          if (!isMe && p.role === "RUN" && !showRunner) return;
 
           activeIds.add(p.id);
           let dotClass = "run";
           if (p.status === "CAUGHT") dotClass = "caught";
-          else if (vis.isSnapshot) dotClass = "ping-pulse";
+          else if (pingActive && p.role === "RUN" && p.status === "ALIVE") dotClass = "ping-pulse";
           else if (isMe) dotClass = "me";
           else if (p.role === "SEEK") dotClass = "seek";
 
-          const nowTs = Date.now();
-          const jammed = (state.myRole === "SEEK" && nowTs < state.jammingForSeekUntil) || (state.myRole === "RUN" && nowTs < state.jammingForRunUntil);
-          const coneCol = p.role === "SEEK" ? "rgba(255,42,75,0.42)" : (isMe ? "rgba(56,189,248,0.45)" : "rgba(255,159,26,0.38)");
-          const showCone = !jammed && p.status !== "CAUGHT" && p.status !== "OUT";
-          const coneHtml = showCone
-            ? `<div class="scram-cone-wrap" style="--cone-deg:${Math.round(vis.heading || 0)}deg;"><svg viewBox="0 0 84 84" width="84" height="84"><path d="M42,42 L18,6 A42,42 0 0,1 66,6 Z" fill="${coneCol}"/></svg></div>`
-            : "";
-          const lbl = vis.isSnapshot ? `${p.name} (포착)` : (p.status === "OUT" ? `${p.name} (이탈)` : p.name);
           const icon = L.divIcon({
             className: "",
-            html: `<div class="scram-marker">${coneHtml}<div class="scram-upright"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${lbl}</div></div></div>`,
+            html: `<div class="scram-marker"><div class="scram-dot ${dotClass}"></div><div class="scram-label">${p.name}</div></div>`,
             iconSize: [0, 0]
           });
 
           if (markerMap.has(p.id)) {
             const mk = markerMap.get(p.id);
-            mk.setLatLng([vis.lat, vis.lng]);
+            mk.setLatLng([p.lat, p.lng]);
             mk.setIcon(icon);
           } else {
-            const mk = L.marker([vis.lat, vis.lng], { icon }).addTo(map);
+            const mk = L.marker([p.lat, p.lng], { icon }).addTo(map);
             markerMap.set(p.id, mk);
           }
         });
@@ -2392,38 +1730,19 @@ body.is-playing .ph-avatar-btn {
       function checkRealOutOfBounds() {
         const me = getMe();
         const overlay = document.getElementById("oobOverlay");
-        const cdEl = document.getElementById("oobCountdown");
-        if (!me || !me.hasGps || !state.zoneAnchor || !state.running || state.ended || me.status === "OUT" || me.status === "CAUGHT") {
-          state.oobSinceTs = null;
-          state.oobRemainSec = 20;
-          if (overlay) overlay.classList.remove("show");
+        if (!me || !me.hasGps || !state.zoneAnchor || !state.running) {
+          overlay.classList.remove("show");
           return;
         }
         const dist = haversineMeters(me.lat, me.lng, state.zoneAnchor.lat, state.zoneAnchor.lng);
         if (dist > state.zoneRadiusM) {
-          const nowTs = Date.now();
-          if (!state.oobSinceTs) state.oobSinceTs = nowTs;
-          const elapsedSec = Math.floor((nowTs - state.oobSinceTs) / 1000);
-          const remain = Math.max(0, 20 - elapsedSec);
-          state.oobRemainSec = remain;
-          if (cdEl) cdEl.textContent = `${remain}초 후 자동 탈락`;
-          if (overlay) overlay.classList.add("show");
-          if (nowTs - state.lastOobSound > 2400) {
+          overlay.classList.add("show");
+          if (Date.now() - state.lastOobSound > 2400) {
             sound.playOob();
-            state.lastOobSound = nowTs;
-          }
-          if (remain <= 0) {
-            me.status = "OUT";
-            if (overlay) overlay.classList.remove("show");
-            showCatchAlertBanner(`⚠️ ${me.name}님이 구역 밖 이탈(20초 초과)로 자동 탈락했습니다!`);
-            sendBroadcastRetry("oob_out", { id: state.myId, name: me.name });
-            renderRoster(); renderPlayerMarkersOnMap(); updateHud(); updateProximityCatchUI();
-            if (state.isHost) { broadcastStateSync(); checkWinConditions(); }
+            state.lastOobSound = Date.now();
           }
         } else {
-          state.oobSinceTs = null;
-          state.oobRemainSec = 20;
-          if (overlay) overlay.classList.remove("show");
+          overlay.classList.remove("show");
         }
       }
 
@@ -2465,8 +1784,8 @@ body.is-playing .ph-avatar-btn {
         return Date.now() + (state.isHost ? 0 : state.clockOffsetMs);
       }
       function sendClockPing() {
-        if (!rtChannel || state.rtStatus !== "connected" || state.isHost) return;
-        sendBroadcast("clock_ping", { type: "clock_ping", from: state.myId, t0: Date.now() });
+        if (!state.channel || state.isHost) return;
+        sendBroadcast("clock_ping", { type: "clock_ping", from: myId, t0: Date.now() });
       }
       function startClientClockSync() {
         if (state.isHost) { state.clockOffsetMs = 0; state.bestRttMs = 0; return; }
@@ -2482,43 +1801,6 @@ body.is-playing .ph-avatar-btn {
         }).catch(() => {});
       }
 
-      function sendBroadcastRetry(event, payload = {}) {
-        [0, 200, 400].forEach((delay) => {
-          setTimeout(() => sendBroadcast(event, payload), delay);
-        });
-      }
-
-      function completeJoinApproval(playerObj) {
-        if (!state.awaitingApproval && state.inRoom) return;
-        clearTimeout(waitingTimer);
-        state.awaitingApproval = false;
-        state.inRoom = true;
-        const gw = document.getElementById("gateWait");
-        if (gw) gw.classList.remove("show");
-        const rgo = document.getElementById("roomGateOverlay");
-        if (rgo) rgo.classList.remove("show");
-        if (playerObj && !state.players.some((p) => p.id === state.myId)) {
-          state.players.push(playerObj);
-        }
-        startClientClockSync();
-        syncPermissionUI();
-        switchView("lobby");
-        showToast(`✅ 방 ${state.roomCode} 입장이 승인되었습니다!`);
-      }
-
-      function approvePlayerRequest(reqId, reqName, silent = false) {
-        state.pendingRequests = state.pendingRequests.filter((r) => r.id !== reqId);
-        let newP = state.players.find((p) => p.id === reqId);
-        if (!newP) {
-          newP = { id: reqId, name: reqName || "참가자", isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false };
-          state.players.push(newP);
-        }
-        sendBroadcastRetry("join_approved", { targetId: reqId, player: newP, players: state.players });
-        broadcastStateSync();
-        syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
-        if (!silent) showToast(`✅ ${newP.name}님 입장 승인 완료`);
-      }
-
       function updatePresenceBadge() {
         const el = document.getElementById("badgePresence");
         if (el) el.textContent = `접속 ${state.presenceCount}명`;
@@ -2531,8 +1813,6 @@ body.is-playing .ph-avatar-btn {
           adminPin: state.adminPin,
           roundDurationSec: state.roundDurationSec,
           pingIntervalSec: state.pingIntervalSec,
-          chestDwellSec: state.chestDwellSec,
-          chestRadiusM: state.chestRadiusM,
           matchId: "sc-" + Date.now().toString(36),
           matchStartAt: state.matchStartAt,
           roundEndAt: state.roundEndAt,
@@ -2540,7 +1820,6 @@ body.is-playing .ph-avatar-btn {
           paused: state.paused,
           running: state.running,
           ended: state.ended,
-          winner: state.lastWinner || "",
           zoneAnchor: state.zoneAnchor,
           zoneRadiusM: state.zoneRadiusM,
           initialRadiusM: state.initialRadiusM,
@@ -2548,11 +1827,7 @@ body.is-playing .ph-avatar-btn {
           catchRadiusM: state.catchRadiusM,
           shrinkEnabled: state.shrinkEnabled,
           players: state.players,
-          pendingRequests: state.pendingRequests,
-          items: state.items,
-          fakePings: state.fakePings,
-          jammingForSeekUntil: state.jammingForSeekUntil,
-          jammingForRunUntil: state.jammingForRunUntil
+          pendingRequests: state.pendingRequests
         });
       }
 
@@ -2566,7 +1841,6 @@ body.is-playing .ph-avatar-btn {
           config: { broadcast: { self: true }, presence: { key: state.myId } }
         });
         rtChannel = ch;
-        if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "scram.html", name: "SCRAM 술래잡기", room: roomCode, nick: (state.nickname || localStorage.getItem("partyHubNickname") || ""), playerId: state.myId, role: state.isHost ? "방장" : "참가자", status: state.running ? "진행중" : (state.ended ? "종료" : "대기중"), count: state.players.length || 1 });
 
         ch.on("presence", { event: "sync" }, () => {
           state.presenceCount = Object.keys(ch.presenceState() || {}).length;
@@ -2584,22 +1858,13 @@ body.is-playing .ph-avatar-btn {
         });
 
         ch.on("broadcast", { event: "join_request" }, ({ payload }) => {
-          if (!payload || !state.isHost || !payload.id) return;
-          const existing = state.players.find((p) => p.id === payload.id);
-          if (existing) {
-            sendBroadcastRetry("join_approved", { targetId: payload.id, player: existing, players: state.players });
-            broadcastStateSync();
-            return;
-          }
+          if (!payload || !state.isHost) return;
           if (state.roomLocked) {
-            sendBroadcastRetry("join_denied", { targetId: payload.id, reason: "locked" });
+            sendBroadcast("join_denied", { targetId: payload.id, reason: "locked" });
             return;
           }
-          if (state.autoApprove) {
-            approvePlayerRequest(payload.id, payload.name, false);
-            return;
-          }
-          if (!state.pendingRequests.some((r) => r.id === payload.id)) {
+          if (!state.pendingRequests.some((r) => r.id === payload.id) &&
+              !state.players.some((p) => p.id === payload.id)) {
             state.pendingRequests.push({ id: payload.id, name: payload.name, time: "방금 전" });
             renderPendingList();
             broadcastStateSync();
@@ -2608,11 +1873,19 @@ body.is-playing .ph-avatar-btn {
         });
 
         ch.on("broadcast", { event: "join_approved" }, ({ payload }) => {
+          if (payload && payload.targetId === myId) startClientClockSync();
           if (!payload || payload.targetId !== state.myId) return;
-          if (Array.isArray(payload.players)) {
-            state.players = payload.players;
+          clearTimeout(waitingTimer);
+          state.awaitingApproval = false;
+          state.inRoom = true;
+          document.getElementById("gateWait").classList.remove("show");
+          document.getElementById("roomGateOverlay").classList.remove("show");
+          if (payload.player && !state.players.some((p) => p.id === state.myId)) {
+            state.players.push(payload.player);
           }
-          completeJoinApproval(payload.player);
+          syncPermissionUI();
+          switchView("lobby");
+          showToast(`✅ 방 ${state.roomCode} 입장이 승인되었습니다!`);
         });
         ch.on("broadcast", { event: "join_denied" }, ({ payload }) => {
           if (!payload || payload.targetId !== state.myId) return;
@@ -2638,7 +1911,7 @@ body.is-playing .ph-avatar-btn {
           sendBroadcast("clock_pong", { type: "clock_pong", to: payload.from, t0: Number(payload.t0) || 0, hostNow: Date.now() });
         });
         ch.on("broadcast", { event: "clock_pong" }, ({ payload }) => {
-          if (state.isHost || !payload || payload.to !== state.myId) return;
+          if (state.isHost || !payload || payload.to !== myId) return;
           const now = Date.now(), t0 = Number(payload.t0), hostNow = Number(payload.hostNow);
           if (!Number.isFinite(t0) || !Number.isFinite(hostNow)) return;
           const rtt = now - t0;
@@ -2653,8 +1926,6 @@ body.is-playing .ph-avatar-btn {
           if (!payload || payload.senderId === state.myId) return;
           state.roundDurationSec = payload.roundDurationSec || state.roundDurationSec;
           state.pingIntervalSec = payload.pingIntervalSec || state.pingIntervalSec;
-          if (typeof payload.chestDwellSec === "number") state.chestDwellSec = payload.chestDwellSec;
-          if (typeof payload.chestRadiusM === "number") state.chestRadiusM = payload.chestRadiusM;
           state.matchStartAt = payload.matchStartAt || (payload.roundEndAt - (payload.roundDurationSec || state.roundDurationSec) * 1000);
           state.roundEndAt = payload.roundEndAt;
           state.roundRemaining = Math.max(0, (payload.roundEndAt - hostNowMs()) / 1000);
@@ -2667,7 +1938,6 @@ body.is-playing .ph-avatar-btn {
           if (payload.zoneAnchor) state.zoneAnchor = payload.zoneAnchor;
           if (typeof payload.zoneRadiusM === "number") state.zoneRadiusM = payload.zoneRadiusM;
           if (typeof payload.catchRadiusM === "number") { state.catchRadiusM = payload.catchRadiusM; syncCatchRadiusUI(); }
-          if (Array.isArray(payload.items)) { state.items = payload.items; renderItemMarkers(); }
           if (Array.isArray(payload.players)) state.players = payload.players;
           state.myRole = (payload.roles && payload.roles[state.myId]) || "RUN";
           state.roleAssigned = true;
@@ -2692,7 +1962,7 @@ body.is-playing .ph-avatar-btn {
 
         ch.on("broadcast", { event: "ping_alert" }, ({ payload }) => {
           if (!payload || payload.senderId === state.myId) return;
-          executeLocalPing(Boolean(payload.manual), payload.revealSec || 8);
+          executeLocalPing(Boolean(payload.manual), payload.revealSec || 6);
         });
 
         ch.on("broadcast", { event: "zone_update" }, ({ payload }) => {
@@ -2731,50 +2001,10 @@ body.is-playing .ph-avatar-btn {
           if (!target) return;
           target.lat = payload.lat;
           target.lng = payload.lng;
-          if (typeof payload.heading === "number") target.heading = payload.heading;
           target.hasGps = true;
           renderPlayerMarkersOnMap();
           updateProximityCatchUI();
           renderRoster();
-        });
-
-        ch.on("broadcast", { event: "oob_out" }, ({ payload }) => {
-          if (!payload || !payload.id) return;
-          const target = state.players.find((p) => p.id === payload.id);
-          if (!target || target.status === "OUT" || target.status === "CAUGHT") return;
-          target.status = "OUT";
-          showCatchAlertBanner(`⚠️ ${target.name}님이 구역 이탈로 탈락했습니다!`);
-          renderRoster(); renderPlayerMarkersOnMap(); updateHud(); updateProximityCatchUI();
-          if (state.isHost) { broadcastStateSync(); checkWinConditions(); }
-        });
-
-        ch.on("broadcast", { event: "item_spawn" }, ({ payload }) => {
-          if (!payload || !payload.item) return;
-          if (!state.items.some((x) => x.id === payload.item.id)) {
-            state.items.push(payload.item); renderItemMarkers();
-          }
-        });
-
-        ch.on("broadcast", { event: "item_pickup" }, ({ payload }) => {
-          if (!payload || !payload.itemId || payload.senderId === state.myId) return;
-          const idx = state.items.findIndex((x) => x.id === payload.itemId);
-          if (idx >= 0) state.items.splice(idx, 1);
-          applyItemEffect({ id: payload.itemId, type: payload.type, lat: payload.lat, lng: payload.lng, pickerId: payload.pickerId }, payload.pickerRole, false);
-          renderItemMarkers();
-          if (state.isHost) {
-            setTimeout(() => {
-              if (!state.running || state.ended) return;
-              const resp = spawnItemInZone();
-              if (resp) { state.items.push(resp); sendBroadcast("item_spawn", { item: resp }); renderItemMarkers(); }
-            }, 45000);
-          }
-        });
-
-        ch.on("broadcast", { event: "shield_used" }, ({ payload }) => {
-          if (!payload || !payload.id) return;
-          const pl = state.players.find((x) => x.id === payload.id);
-          if (pl) pl.hasShield = false;
-          showToast(`🛡️ ${payload.name || "도망자"}님이 방어막으로 검거를 막았습니다!`);
         });
 
         ch.on("broadcast", { event: "status_update" }, ({ payload }) => {
@@ -2841,13 +2071,9 @@ body.is-playing .ph-avatar-btn {
         if (typeof p.adminPin === "string") state.adminPin = p.adminPin;
         if (typeof p.roundDurationSec === "number") state.roundDurationSec = p.roundDurationSec;
         if (typeof p.pingIntervalSec === "number") state.pingIntervalSec = p.pingIntervalSec;
-        if (typeof p.chestDwellSec === "number") state.chestDwellSec = p.chestDwellSec;
-        if (typeof p.chestRadiusM === "number") state.chestRadiusM = p.chestRadiusM;
         if (typeof p.paused === "boolean") state.paused = p.paused;
         if (typeof p.running === "boolean") state.running = p.running;
         if (typeof p.ended === "boolean") state.ended = p.ended;
-        if (p.winner) state.lastWinner = p.winner;
-        if (p.ended && p.winner && !document.getElementById("winnerOverlay").classList.contains("show")) { finishMatch(p.winner, true); }
         if (p.matchStartAt) state.matchStartAt = p.matchStartAt;
         if (p.roundEndAt) state.roundEndAt = p.roundEndAt;
         if (p.zoneAnchor) state.zoneAnchor = p.zoneAnchor;
@@ -2864,10 +2090,6 @@ body.is-playing .ph-avatar-btn {
         }
         if (typeof p.shrinkEnabled === "boolean") state.shrinkEnabled = p.shrinkEnabled;
         if (Array.isArray(p.pendingRequests)) state.pendingRequests = p.pendingRequests;
-        if (Array.isArray(p.items)) { state.items = p.items; renderItemMarkers(); }
-        if (Array.isArray(p.fakePings)) { state.fakePings = p.fakePings; renderItemMarkers(); }
-        if (typeof p.jammingForSeekUntil === "number") state.jammingForSeekUntil = p.jammingForSeekUntil;
-        if (typeof p.jammingForRunUntil === "number") state.jammingForRunUntil = p.jammingForRunUntil;
         if (Array.isArray(p.players)) {
           const oldMe = state.players.find((x) => x.id === state.myId);
           state.players = p.players;
@@ -2875,12 +2097,7 @@ body.is-playing .ph-avatar-btn {
           if (meInSync && oldMe && oldMe.hasGps) {
             meInSync.lat = oldMe.lat; meInSync.lng = oldMe.lng; meInSync.hasGps = true;
           }
-          if (meInSync) {
-            state.myRole = meInSync.role;
-            if (state.awaitingApproval && !state.isHost) {
-              completeJoinApproval(meInSync);
-            }
-          }
+          if (meInSync) state.myRole = meInSync.role;
         }
         renderZoneOnMap();
         renderPlayerMarkersOnMap();
@@ -2916,10 +2133,6 @@ body.is-playing .ph-avatar-btn {
         permBtn.className = "perm-badge " + (isHost ? "host" : "player");
         permBtn.textContent = isHost ? "👑 방장" : "🙋 참가자";
 
-        const aaWrap = document.getElementById("autoApproveWrap");
-        if (aaWrap) aaWrap.style.display = isHost ? "flex" : "none";
-        const aaChk = document.getElementById("chkAutoApprove");
-        if (aaChk) aaChk.checked = Boolean(state.autoApprove);
         const hostBar = document.getElementById("lobbyHostBar");
         hostBar.classList.toggle("locked-view", !isHost);
         document.getElementById("lobbyHostTitle").textContent = isHost ? "👑 방장 제어판 활성화" : "🙋 참가자 모드 (보기 전용)";
@@ -2984,7 +2197,13 @@ body.is-playing .ph-avatar-btn {
             const ok = document.createElement("button");
             ok.className = "p-action rescue"; ok.textContent = "승인";
             ok.addEventListener("click", () => {
-              approvePlayerRequest(req.id, req.name, false);
+              state.pendingRequests = state.pendingRequests.filter((r) => r.id !== req.id);
+              const newP = { id: req.id, name: req.name, isHostPlayer: false, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false };
+              state.players.push(newP);
+              sendBroadcast("join_approved", { targetId: req.id, player: newP });
+              broadcastStateSync();
+              syncLobbySummary(); renderPendingList(); renderRoster(); updateHud();
+              showToast(`${req.name}님 입장 승인 완료`);
             });
             const no = document.createElement("button");
             no.className = "p-action catch"; no.textContent = "거절";
@@ -3028,21 +2247,14 @@ body.is-playing .ph-avatar-btn {
             if (isMe) {
               distHtml = '<span>📍 GPS 수신 중</span>';
             } else if (me && me.hasGps) {
-              const isActiveMatch = Boolean(state.running && !state.ended && state.roleAssigned);
-              const isOpponent = isActiveMatch && p.role !== state.myRole && p.status !== "CAUGHT";
-              if (!isOpponent) {
-                const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-                distHtml = `<span class="dist-chip">📍 ${d}m</span>`;
+              const d = haversineMeters(me.lat, me.lng, p.lat, p.lng);
+              const isHiddenRunner = state.roleAssigned && state.myRole === "SEEK" && p.role === "RUN" && p.status === "ALIVE";
+              const visibleByPingOrProx = !isHiddenRunner || state.pingRevealTimer > 0 || d <= state.catchRadiusM;
+              if (visibleByPingOrProx) {
+                const nearCls = (isHiddenRunner && d <= state.catchRadiusM) ? " near" : "";
+                distHtml = `<span class="dist-chip${nearCls}">📍 ${d}m</span>`;
               } else {
-                const liveD = haversineMeters(me.lat, me.lng, p.lat, p.lng);
-                if (state.myRole === "SEEK" && liveD <= state.catchRadiusM) {
-                  distHtml = `<span class="dist-chip near">📍 근접!</span>`;
-                } else if (state.pingRevealTimer > 0 && typeof p.pingLat === "number" && typeof p.pingLng === "number") {
-                  const snapD = haversineMeters(me.lat, me.lng, p.pingLat, p.pingLng);
-                  distHtml = `<span class="dist-chip">📍 ~${snapD}m (포착)</span>`;
-                } else {
-                  distHtml = '<span>📍 Ping 대기</span>';
-                }
+                distHtml = '<span>📍 Ping 대기</span>';
               }
             } else {
               distHtml = '<span>📍 GPS 공유 중</span>';
@@ -3133,31 +2345,21 @@ body.is-playing .ph-avatar-btn {
         state.pingRevealTimer = 0;
         state.ended = false;
         state.paused = false;
-        state.oobSinceTs = null;
-        state.oobRemainSec = 20;
-        state.fakePings = [];
-        spawnInitialItems();
 
         updateHeaderRole(); syncLobbySummary(); renderRoster(); renderPlayerMarkersOnMap();
 
-        const matchId = "sc-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-        state.seenMatchIds.add(matchId);
-        sendBroadcastRetry("match_start", {
-          matchId,
+        sendBroadcast("match_start", {
           roles: rolesMap,
           matchStartAt: state.matchStartAt,
           roundEndAt: state.roundEndAt,
           roundDurationSec: state.roundDurationSec,
           pingIntervalSec: state.pingIntervalSec,
-          chestDwellSec: state.chestDwellSec,
-          chestRadiusM: state.chestRadiusM,
           zoneAnchor: state.zoneAnchor,
           zoneCenter: state.zoneAnchor,
           zoneRadiusM: state.initialRadiusM,
           initialRadiusM: state.initialRadiusM,
           finalRadiusM: state.finalRadiusM,
           catchRadiusM: state.catchRadiusM,
-          items: state.items,
           players: state.players
         });
 
@@ -3214,27 +2416,25 @@ body.is-playing .ph-avatar-btn {
         revealTimers.push(setTimeout(doFlip, 1100));
       }
 
-      function executeLocalPing(manual = false, revealSec = 8) {
+      function executeLocalPing(manual = false, revealSec = 6) {
         state.pingRemaining = state.pingIntervalSec;
         state.pingRevealTimer = revealSec;
-        // Freeze opponent positions + headings at the exact moment of ping (respects stealth!)
-        snapshotAllPlayersForPing();
         sound.playPing();
         try { if (navigator.vibrate) navigator.vibrate([180, 70, 220]); } catch (e) {}
         renderPlayerMarkersOnMap();
 
         const flash = document.getElementById("pingFlashOverlay");
         document.getElementById("pingFlashSub").textContent = manual
-          ? `강제 Ping! 발동 — ${revealSec}초간 상대 마지막 위치 포착`
-          : `정기 Ping! 발동 — ${revealSec}초간 상대 마지막 위치 포착`;
+          ? `방장 강제 Ping! 발동 — ${revealSec}초간 위치 노출`
+          : `정기 Ping! 발동 — ${revealSec}초간 도망자 위치 노출`;
         flash.classList.remove("show"); void flash.offsetWidth; flash.classList.add("show");
         setTimeout(() => flash.classList.remove("show"), 1750);
         updateHud();
       }
 
       function triggerHostPing(manual = false) {
-        executeLocalPing(manual, 8);
-        sendBroadcast("ping_alert", { manual, revealSec: 8 });
+        executeLocalPing(manual, 6);
+        sendBroadcast("ping_alert", { manual, revealSec: 6 });
       }
 
       function finishMatch(winner, fromRemote = false) {
@@ -3264,16 +2464,13 @@ body.is-playing .ph-avatar-btn {
         }
         document.getElementById("winnerOverlay").classList.add("show");
         updateHud();
-        state.lastWinner = winner;
-        if (!fromRemote && state.isHost) sendBroadcastRetry("match_end", { winner });
+        if (!fromRemote && state.isHost) sendBroadcast("match_end", { winner });
       }
 
       function checkWinConditions() {
         if (!state.roleAssigned || state.ended || state.players.length < 2) return;
         const aliveRunners = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
-        const activeSeekers = state.players.filter((p) => p.role === "SEEK" && p.status !== "OUT" && p.status !== "CAUGHT").length;
         if (aliveRunners === 0) finishMatch("SEEK");
-        else if (activeSeekers === 0) finishMatch("RUN");
         else if (state.roundRemaining <= 0) finishMatch("RUN");
       }
 
@@ -3306,15 +2503,9 @@ body.is-playing .ph-avatar-btn {
             document.getElementById("btnToggleGps").classList.add("active");
             document.getElementById("gpsBtnText").textContent = "GPS ON";
             document.getElementById("gpsNotice").classList.add("hidden");
-            state.myGpsAccuracy = accuracy;
-            document.getElementById("gpsCoordHint").textContent = accuracy > 20 ? `오차 ±${Math.round(accuracy)}m (정밀도 낮음·실외 권장)` : `오차 ±${Math.round(accuracy)}m`;
+            document.getElementById("gpsCoordHint").textContent = `오차 ±${Math.round(accuracy)}m`;
 
-            if (typeof pos.coords.heading === "number" && !Number.isNaN(pos.coords.heading) && !state._hasCompass) {
-              state.myHeading = pos.coords.heading;
-              applyMapRotation();
-            }
-            if (me) { me.lat = latitude; me.lng = longitude; me.hasGps = true; me.heading = state.myHeading; }
-            checkItemAutoPickup();
+            if (me) { me.lat = latitude; me.lng = longitude; me.hasGps = true; }
 
             if (firstLock) {
               if (state.isHost && !state.zoneAnchor) {
@@ -3339,7 +2530,7 @@ body.is-playing .ph-avatar-btn {
             const now = Date.now();
             if (now - lastLocBroadcastTs >= 2500) {
               lastLocBroadcastTs = now;
-              sendBroadcast("loc_update", { id: state.myId, lat: latitude, lng: longitude, heading: Math.round(state.myHeading || 0) });
+              sendBroadcast("loc_update", { id: state.myId, lat: latitude, lng: longitude });
             }
           },
           (err) => {
@@ -3362,7 +2553,15 @@ body.is-playing .ph-avatar-btn {
         document.getElementById("view-" + name).classList.add("active");
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
         if (name === "map") {
-          initLeafletMap();
+          (function prefillHubNick() {
+        const hn = localStorage.getItem("partyHubNickname") || "";
+        if (!hn) return;
+        ["hostNickInput", "playerNickInput", "inpHostNick", "inpPlayerNick"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && !el.value) el.value = hn;
+        });
+      })();
+      initLeafletMap();
           setTimeout(() => {
             if (map) map.invalidateSize();
             renderZoneOnMap();
@@ -3375,7 +2574,7 @@ body.is-playing .ph-avatar-btn {
       function updateHud() {
   document.body.classList.toggle("is-playing", Boolean(state.running && !state.ended));
         document.getElementById("hudRoundTime").textContent = fmtTime(state.roundRemaining);
-        document.getElementById("hudPingTime").textContent = state.pingIntervalSec > 0 ? fmtTime(state.pingRemaining) : "OFF";
+        document.getElementById("hudPingTime").textContent = fmtTime(state.pingRemaining);
         document.getElementById("hudMatchState").textContent = state.ended ? "종료" : (state.paused ? "일시정지" : (state.running ? "진행 중" : "대기"));
         document.getElementById("hudPingActiveTag").textContent = state.pingRevealTimer > 0 ? `노출 ${Math.ceil(state.pingRevealTimer)}초` : "대기";
         const alive = state.players.filter((p) => p.role === "RUN" && p.status === "ALIVE").length;
@@ -3415,15 +2614,10 @@ body.is-playing .ph-avatar-btn {
         if (state.running && !state.paused && !state.ended) {
           if (state.roundEndAt) state.roundRemaining = Math.max(0, (state.roundEndAt - hostNowMs()) / 1000);
           else state.roundRemaining = Math.max(0, state.roundRemaining - dt);
-          if (state.pingIntervalSec > 0) {
-            state.pingRemaining -= dt;
-          }
+          state.pingRemaining -= dt;
           if (state.pingRevealTimer > 0) {
             state.pingRevealTimer = Math.max(0, state.pingRevealTimer - dt);
-            if (state.pingRevealTimer === 0) {
-              state.players.forEach((p) => { p.pingLat = null; p.pingLng = null; });
-              renderPlayerMarkersOnMap();
-            }
+            if (state.pingRevealTimer === 0) renderPlayerMarkersOnMap();
           }
           const storm = computeStormState(now);
           if (storm.active) {
@@ -3437,7 +2631,7 @@ body.is-playing .ph-avatar-btn {
             state.zoneRadiusM = storm.currentRadiusM;
             renderZoneOnMap(storm);
           }
-          if (state.isHost && state.pingIntervalSec > 0 && state.pingRemaining <= 0) triggerHostPing(false);
+          if (state.isHost && state.pingRemaining <= 0) triggerHostPing(false);
           if (state.isHost) checkWinConditions();
         }
         updateHud();
@@ -3468,39 +2662,7 @@ body.is-playing .ph-avatar-btn {
         gateError.classList.remove("show"); gateHostError.classList.remove("show"); gateWait.classList.remove("show");
       });
 
-      function prefillHubNick(force = false) {
-        const hn = localStorage.getItem("partyHubNickname") || "";
-        if (!hn) return;
-        ["hostNickInput", "playerNickInput", "inpHostNick", "inpPlayerNick"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el && (force || !el.value.trim())) el.value = hn;
-        });
-      }
-      prefillHubNick(true);
-      ["hostNickInput", "playerNickInput"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener("input", () => {
-          const v = el.value.trim();
-          if (v) localStorage.setItem("partyHubNickname", v);
-        });
-      });
-      const _chkAA = document.getElementById("chkAutoApprove");
-      if (_chkAA) {
-        _chkAA.addEventListener("change", (ev) => {
-          state.autoApprove = Boolean(ev.target.checked);
-          if (state.autoApprove && state.isHost && state.pendingRequests.length > 0) {
-            const batch = [...state.pendingRequests];
-            batch.forEach((r) => approvePlayerRequest(r.id, r.name, true));
-            showToast(`⚡ 대기 중인 ${batch.length}명을 즉시 자동 승인했습니다.`);
-          } else {
-            showToast(state.autoApprove ? "⚡ 자동 승인 켜짐 (잠금 전 즉시 입장)" : "🔒 수동 승인 모드로 전환됨");
-          }
-        });
-      }
-
       document.getElementById("tabGatePlayer").addEventListener("click", () => {
-        prefillHubNick(false);
         document.getElementById("tabGatePlayer").classList.add("active", "player");
         document.getElementById("tabGateHost").classList.remove("active", "host");
         document.getElementById("gateHostForm").style.display = "none";
@@ -3521,7 +2683,6 @@ body.is-playing .ph-avatar-btn {
 
         gateHostError.classList.remove("show");
         state.adminPin = pinVal; state.isHost = true; state.roomLocked = false;
-        localStorage.setItem("partyHubNickname", nickVal);
         state.myNickname = nickVal; state.pendingRequests = [];
         state.roleAssigned = false; state.running = false;
         state.players = [{ id: state.myId, name: nickVal, isHostPlayer: true, role: "RUN", status: "ALIVE", lat: null, lng: null, hasGps: false }];
@@ -3547,7 +2708,6 @@ body.is-playing .ph-avatar-btn {
         if (!/^\d{4}$/.test(codeVal)) { showGateError("4자리 숫자 방 코드를 입력해 주세요."); return; }
         if (!nickVal) { showGateError("사용할 닉네임을 입력해 주세요."); return; }
 
-        localStorage.setItem("partyHubNickname", nickVal);
         state.roomCode = codeVal; state.myNickname = nickVal;
         state.isHost = false; state.awaitingApproval = true;
         gateError.classList.remove("show");
@@ -3563,7 +2723,6 @@ body.is-playing .ph-avatar-btn {
           gateWait.textContent = `방 ${codeVal}에 입장 요청을 보냈습니다. 방장의 승인을 기다리는 중...`;
           sendBroadcast("state_request", {});
           sendBroadcast("join_request", { id: state.myId, name: nickVal });
-          setTimeout(() => { if (state.awaitingApproval && rtChannel) sendBroadcast("join_request", { id: state.myId, name: nickVal }); }, 450);
           clearTimeout(waitingTimer);
           waitingTimer = setTimeout(() => {
             if (state.awaitingApproval) {
@@ -3675,7 +2834,7 @@ body.is-playing .ph-avatar-btn {
         state.running = true; switchView("map"); updateHud();
       });
 
-      document.getElementById("btnManualPing").addEventListener("click", (ev) => { ev.preventDefault(); showToast("자동 핑 전용 모드입니다."); return;
+      document.getElementById("btnManualPing").addEventListener("click", () => {
         if (!requireHost("강제 Ping! 발송")) return;
         triggerHostPing(true);
       });
@@ -3683,17 +2842,6 @@ body.is-playing .ph-avatar-btn {
         if (state.gpsActive) stopGps(); else startGps();
       });
       document.getElementById("btnNoticeStartGps").addEventListener("click", startGps);
-
-      document.querySelectorAll("#chestDwellChips .chip").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          if (!state.isHost) return;
-          document.querySelectorAll("#chestDwellChips .chip").forEach((c) => c.classList.remove("active"));
-          chip.classList.add("active");
-          state.chestDwellSec = Number(chip.dataset.sec) || 8;
-          showToast(`🎁 보물 상자 체류 시간: ${state.chestDwellSec}초 (반경 8m)`);
-          broadcastStateSync();
-        });
-      });
 
       document.querySelectorAll("#catchRadiusChips .chip").forEach((chip) => {
         chip.addEventListener("click", () => {
@@ -3858,277 +3006,10 @@ body.is-playing .ph-avatar-btn {
         const now = Date.now();
         if (now - state.lastRecoverTs < 2000) return;
         state.lastRecoverTs = now;
-        if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: state.myId }); }
+        if (!state.isHost) { sendClockPing(); sendBroadcast("state_request", { from: myId }); }
       }
-      function onCompassOrient(e) {
-        let h = null;
-        if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
-          h = e.webkitCompassHeading;
-        } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
-          h = (360 - e.alpha) % 360;
-        }
-        if (h === null) return;
-        state._hasCompass = true;
-        state.myHeading = (h + 360) % 360;
-        const me = getMe();
-        if (me) me.heading = state.myHeading;
-        applyMapRotation();
-      }
-      function attachCompass() {
-        window.removeEventListener("deviceorientationabsolute", onCompassOrient, true);
-        window.removeEventListener("deviceorientation", onCompassOrient, true);
-        window.addEventListener("deviceorientationabsolute", onCompassOrient, true);
-        window.addEventListener("deviceorientation", onCompassOrient, true);
-      }
-      const _btnHT = document.getElementById("btnHeadingToggle");
-      if (_btnHT) {
-        _btnHT.addEventListener("click", () => {
-          state.headingUp = !state.headingUp;
-          _btnHT.textContent = state.headingUp ? "🧭 헤딩업 ON" : "🧭 북쪽 고정";
-          applyMapRotation();
-        });
-      }
-      const _btnCP = document.getElementById("btnCompassPerm");
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        if (_btnCP) {
-          _btnCP.style.display = "inline-flex";
-          _btnCP.addEventListener("click", async () => {
-            try {
-              const r = await DeviceOrientationEvent.requestPermission();
-              if (r === "granted") { _btnCP.style.display = "none"; attachCompass(); showToast("🧭 나침반/시야각 센서 허용 완료!"); }
-            } catch (_) { showToast("방향 센서 권한 요청 실패"); }
-          });
-        }
-      } else {
-        attachCompass();
-      }
-      setInterval(() => {
-        if (state.running && !state.ended) {
-          updateBuffBar();
-          renderItemMarkers();
-        }
-      }, 1000);
-      setInterval(() => {
-        if (state.running && !state.ended) {
-          checkItemAutoPickup();
-        }
-      }, 250);
       document.addEventListener("visibilitychange", _onScResume);
       window.addEventListener("pageshow", _onScResume);
-    window.addEventListener("focus", _onScResume);
-    
-
-        // === SOLO MODE (inside main IIFE scope, works even offline/no GPS) ===
-        let _scBotTimer = null;
-        const _btnSolo = document.getElementById("btnStartSolo");
-        if (_btnSolo) {
-          _btnSolo.addEventListener("click", () => {
-            if (_scBotTimer) { clearInterval(_scBotTimer); _scBotTimer = null; }
-            const baseLat = (state.myLat || 35.335);
-            const baseLng = (state.myLng || 129.037);
-            const nick = (document.getElementById("hostNickInput")?.value || localStorage.getItem("partyHubNickname") || "나").trim();
-            state.isHost = true;
-            state.isSolo = true;
-            state.roomCode = "SOLO";
-            state.nickname = nick;
-            state.myLat = baseLat;
-            state.myLng = baseLng;
-            state.zoneAnchor = { lat: baseLat, lng: baseLng };
-            state.players = [
-              { id: state.myId, name: nick, role: "RUN", status: "ALIVE", lat: baseLat, lng: baseLng, heading: 0, isHost: true },
-              { id: "bot-1", name: "🤖 추격봇", role: "SEEK", status: "SEEKER", lat: baseLat + 0.0012, lng: baseLng - 0.0010, heading: 90, isBot: true, _vx: 0, _vy: 0, _patrolIdx: 0, _dashUntil: 0, _nextDashAt: Date.now() + 8000, _aiState: "patrol" },
-              { id: "bot-2", name: "🤖 도망봇A", role: "RUN", status: "ALIVE", lat: baseLat - 0.0011, lng: baseLng + 0.0013, heading: 180, isBot: true, _vx: 0, _vy: 0, _wanderAng: Math.random() * Math.PI * 2, _hideUntil: 0, _aiState: "wander" },
-              { id: "bot-3", name: "🤖 도망봇B", role: "RUN", status: "ALIVE", lat: baseLat + 0.0008, lng: baseLng + 0.0015, heading: 270, isBot: true, _vx: 0, _vy: 0, _wanderAng: Math.random() * Math.PI * 2, _hideUntil: 0, _aiState: "follow" }
-            ];
-            state.myRole = "RUN";
-            state.roleAssigned = true;
-            state.ended = false;
-            state.paused = false;
-            state.running = true;
-            state.roundRemaining = state.roundDurationSec || 120;
-            state.matchStartAt = Date.now();
-            state.roundEndAt = state.matchStartAt + state.roundRemaining * 1000;
-            document.getElementById("roomGateOverlay")?.classList.remove("show");
-            document.getElementById("view-lobby")?.classList.remove("active");
-            document.getElementById("view-map")?.classList.add("active");
-            document.body.classList.add("is-playing");
-            if (typeof syncLobbySummary === "function") syncLobbySummary();
-            if (typeof renderRoster === "function") renderRoster();
-            if (typeof updateHeaderRole === "function") updateHeaderRole();
-            if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
-            if (typeof map !== "undefined" && map && map.setView) {
-              try { map.setView([baseLat, baseLng], 16); setTimeout(() => map.invalidateSize(), 200); } catch (_) {}
-            }
-            if (typeof toast === "function") toast("🤖 가상 구역 싱글(봇 3명) 시작!");
-            const _scPatrolPts = [
-              { lat: baseLat + 0.0014, lng: baseLng + 0.0014 },
-              { lat: baseLat + 0.0014, lng: baseLng - 0.0014 },
-              { lat: baseLat - 0.0014, lng: baseLng - 0.0014 },
-              { lat: baseLat - 0.0014, lng: baseLng + 0.0014 }
-            ];
-            const _scCoverPts = [
-              { lat: baseLat + 0.0018, lng: baseLng + 0.0004 },
-              { lat: baseLat - 0.0018, lng: baseLng - 0.0005 },
-              { lat: baseLat + 0.0003, lng: baseLng + 0.0019 },
-              { lat: baseLat - 0.0004, lng: baseLng - 0.0019 }
-            ];
-            const _scMaxR = 0.0032; // 가상 안전 구역 반경(~350m)
-            const _scSepR = 0.00028; // 밀어내기(Separation) 최소 거리(~30m)
-            _scBotTimer = setInterval(() => {
-              if (!state.running || state.ended) { clearInterval(_scBotTimer); _scBotTimer = null; return; }
-              const nowMs = Date.now();
-              const activeBots = state.players.filter((x) => x.isBot && x.status !== "CAUGHT" && x.status !== "OUT");
-              const seekers = state.players.filter((x) => x.role === "SEEK" && x.status !== "OUT" && x.status !== "CAUGHT");
-              const runners = state.players.filter((x) => x.role === "RUN" && x.status === "ALIVE");
-
-              activeBots.forEach((p) => {
-                const lat = (typeof p.lat === "number") ? p.lat : baseLat;
-                const lng = (typeof p.lng === "number") ? p.lng : baseLng;
-                let tx = 0, ty = 0; // desired vector (lng=x, lat=y)
-                let step = 0.00018;
-
-                if (p.role === "SEEK") {
-                  // 가장 가까운 살아있는 도망자 탐색
-                  let nearest = null, bestD = Infinity;
-                  runners.forEach((r) => {
-                    const dx = (r.lng || baseLng) - lng;
-                    const dy = (r.lat || baseLat) - lat;
-                    const d = Math.hypot(dx, dy);
-                    if (d < bestD) { bestD = d; nearest = r; }
-                  });
-                  if (nearest && bestD < 0.0028) {
-                    // 1) 곧장 쫓기 + 3) 앞질러 쫓기(Intercept / Lead Pursuit)
-                    const leadScale = (bestD > 0.0004) ? 2.2 : 0.6;
-                    const predLng = (nearest.lng || baseLng) + (nearest._vx || 0) * leadScale;
-                    const predLat = (nearest.lat || baseLat) + (nearest._vy || 0) * leadScale;
-                    const dx = predLng - lng;
-                    const dy = predLat - lat;
-                    const dl = Math.hypot(dx, dy) || 1;
-                    tx += dx / dl; ty += dy / dl;
-                    // 4) 돌진(Charge / Dash): 중근거리에서 쿨다운마다 버스트
-                    if (bestD > 0.0005 && bestD < 0.0016 && nowMs >= (p._nextDashAt || 0)) {
-                      p._dashUntil = nowMs + 4200;
-                      p._nextDashAt = nowMs + 14000;
-                    }
-                    if (nowMs < (p._dashUntil || 0)) {
-                      step = 0.00031;
-                      p._aiState = "dash";
-                    } else {
-                      step = 0.00021;
-                      p._aiState = "intercept";
-                    }
-                  } else {
-                    // 8) 순찰(Patrol): 도망자가 멀면 웨이포인트 순환
-                    const wp = _scPatrolPts[(p._patrolIdx || 0) % _scPatrolPts.length];
-                    const dx = wp.lng - lng, dy = wp.lat - lat;
-                    const dl = Math.hypot(dx, dy);
-                    if (dl < 0.00035) p._patrolIdx = ((p._patrolIdx || 0) + 1) % _scPatrolPts.length;
-                    const inv = dl || 1;
-                    tx += dx / inv; ty += dy / inv;
-                    step = 0.00017;
-                    p._aiState = "patrol";
-                  }
-                } else {
-                  // 도망봇 AI: 가장 가까운 술래 거리 계산
-                  let threat = null, threatD = Infinity;
-                  seekers.forEach((s) => {
-                    const d = Math.hypot((s.lng || baseLng) - lng, (s.lat || baseLat) - lat);
-                    if (d < threatD) { threatD = d; threat = s; }
-                  });
-
-                  if (threat && threatD < 0.0015) {
-                    // 6) 도망(Flee): 술래 반대 방향으로 도피
-                    const dx = lng - (threat.lng || baseLng);
-                    const dy = lat - (threat.lat || baseLat);
-                    const dl = Math.hypot(dx, dy) || 1;
-                    tx += (dx / dl) * 1.25;
-                    ty += (dy / dl) * 1.25;
-                    // 7) 숨기(Hide / Take Cover): 위협에서 가장 먼 엄폐 거점 방향 가중치
-                    let bestCover = _scCoverPts[0], maxCoverDist = -1;
-                    _scCoverPts.forEach((c) => {
-                      const cd = Math.hypot(c.lng - (threat.lng || baseLng), c.lat - (threat.lat || baseLat));
-                      if (cd > maxCoverDist) { maxCoverDist = cd; bestCover = c; }
-                    });
-                    const cdx = bestCover.lng - lng, cdy = bestCover.lat - lat;
-                    const cdl = Math.hypot(cdx, cdy) || 1;
-                    tx += (cdx / cdl) * 0.55;
-                    ty += (cdy / cdl) * 0.55;
-                    step = threatD < 0.0008 ? 0.00024 : 0.00019;
-                    p._hideUntil = nowMs + 4000;
-                    p._aiState = "flee";
-                  } else if (nowMs < (p._hideUntil || 0)) {
-                    // 7) 숨기(Take Cover): 엄폐 대기 중 미세 이동
-                    p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 0.5;
-                    tx += Math.cos(p._wanderAng) * 0.3;
-                    ty += Math.sin(p._wanderAng) * 0.3;
-                    step = 0.00005;
-                    p._aiState = "hide";
-                  } else if (p.id === "bot-3") {
-                    // 10) 대장 따라가기(Follow Leader): 위협이 없으면 도망자 리더 후방 추종
-                    const leader = state.players.find((r) => r.id === state.myId && r.role === "RUN" && r.status === "ALIVE")
-                      || state.players.find((r) => r.id === "bot-2" && r.status === "ALIVE");
-                    if (leader) {
-                      const dx = (leader.lng || baseLng) - lng;
-                      const dy = (leader.lat || baseLat) - lat;
-                      const dl = Math.hypot(dx, dy);
-                      if (dl > 0.00055) {
-                        tx += dx / dl; ty += dy / dl;
-                        step = 0.00016;
-                        p._aiState = "follow";
-                      } else {
-                        p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 0.9;
-                        tx += Math.cos(p._wanderAng); ty += Math.sin(p._wanderAng);
-                        step = 0.00011;
-                        p._aiState = "wander";
-                      }
-                    }
-                  } else {
-                    // 9) 돌아다니기(Wander): 부드러운 각도 변화로 배회
-                    p._wanderAng = (p._wanderAng || 0) + (Math.random() - 0.5) * 1.1;
-                    tx += Math.cos(p._wanderAng);
-                    ty += Math.sin(p._wanderAng);
-                    step = 0.00014;
-                    p._aiState = "wander";
-                  }
-                }
-
-                // 12) 밀어내기(Separation / Push Back): 다른 봇/플레이어와 겹침 방지
-                state.players.forEach((other) => {
-                  if (other.id === p.id || other.status === "OUT" || other.status === "CAUGHT") return;
-                  const dx = lng - (other.lng || baseLng);
-                  const dy = lat - (other.lat || baseLat);
-                  const d = Math.hypot(dx, dy);
-                  if (d > 0.00001 && d < _scSepR) {
-                    const push = ((_scSepR - d) / _scSepR) * 1.4;
-                    tx += (dx / d) * push;
-                    ty += (dy / d) * push;
-                  }
-                });
-
-                // 안전 구역 이탈 방지(중심 복귀 힘)
-                const cDx = baseLng - lng, cDy = baseLat - lat;
-                const cDist = Math.hypot(cDx, cDy);
-                if (cDist > _scMaxR * 0.85) {
-                  tx += (cDx / (cDist || 1)) * 1.8;
-                  ty += (cDy / (cDist || 1)) * 1.8;
-                }
-
-                const len = Math.hypot(tx, ty);
-                if (len > 0.001) {
-                  const mx = (tx / len) * step;
-                  const my = (ty / len) * step;
-                  p._vx = mx;
-                  p._vy = my;
-                  p.lng = lng + mx;
-                  p.lat = lat + my;
-                  p.heading = (Math.atan2(my, mx) * 180 / Math.PI + 360) % 360;
-                }
-              });
-              if (typeof renderPlayerMarkersOnMap === "function") renderPlayerMarkersOnMap();
-            }, 2000);
-          });
-        }
-
     })();
   </script>
 
@@ -4247,43 +3128,5 @@ body.is-playing .ph-avatar-btn {
     <path d="M100,100 L100,10 A90,90 0 0,1 164,36 Z" fill="url(#radarBeam)"/>
   </svg>
   <div id="scramEdgePulse" aria-hidden="true"></div>
-  <script>
-    if (window.PartyHubSync) {
-      window.PartyHubSync.autoResumeIfRequested({
-        inputSel: "#playerCodeInput",
-        nickSel: "#playerNickInput",
-        btnSel: "#btnJoinRoom",
-        onBeforeJoin: () => {
-          const tab = document.getElementById("tabPlayer") || document.getElementById("btnRolePlayer");
-          if (tab) tab.click();
-          const form = document.getElementById("gatePlayerForm");
-          if (form) form.style.display = "block";
-        }
-      });
-    }
-  </script>
-  
-
-<!-- PH_ROLE_SPLIT_WIRING -->
-<script>
-  (function () {
-    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
-    window.PartyHubSync.initRoleSplit({"hostOnly": ["#lobbyHostBar", "#hostEndMatchWrap", "#pendingSection", "#btnStartRandom", "#btnForceEndMatch", "#btnResetMatch", "#btnLockRoomQuick", "#chestDwellChips", "#catchRadiusChips", "#durationChips", "#pingChips"], "guestWaitTarget": "#view-lobby", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 역할 배정 및 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 재시작 여부를 결정하는 중... (종료 / 다른 게임 버튼으로 이동 가능)", "defaultRole": "none"});
-    function bindRole(sels, role) {
-      sels.forEach(function (sel) {
-        var el = document.querySelector(sel);
-        if (!el) return;
-        el.addEventListener("click", function () {
-          window.PartyHubSync.setRoleView(role);
-        });
-      });
-    }
-    bindRole(["#btnCreateRoom"], "host");
-    bindRole(["#btnJoinRoom"], "guest");
-    bindRole(["#btnStartSolo"], "solo");
-    bindRole(["#btnLeaveRoom"], "none");
-  })();
-</script>
-<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>

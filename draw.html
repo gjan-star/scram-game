@@ -9,7 +9,6 @@
   <title>송년회 추첨기 4종 · 파티 게임 허브</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./avatar.js?v=20261220j"></script>
-  <script src="./hub-sync.js?v=20261222l"></script>
   <style>
     :root { --bg:#070b14; --line:rgba(148,163,184,0.24); --text:#f8fafc; --muted:#94a3b8; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -130,7 +129,6 @@ body.is-playing .ph-avatar-btn {
           <span id="countLabel" style="font-size:11.5px;color:#fde047;font-weight:800;">0명</span>
         </div>
         <textarea id="inpNames" placeholder="민수, 영희, 철수, 지민, 수현">민수, 영희, 철수, 지민, 수현, 동현</textarea>
-        <button type="button" class="btn-secondary" id="btnFillBots" style="width:100%;margin-top:6px;">🤖 봇 참가자 4명 채우기 (혼자 테스트)</button>
         <div style="font-size:11px;color:#94a3b8;margin-top:8px;">선택 사항: 실시간 방(`draw-room-코드`)에 연결하면 입장한 친구들이 자동 추가됩니다.</div>
         <div class="room-row">
           <input class="text-input" id="inpRoomCode" maxlength="4" inputmode="numeric" placeholder="방 코드 4자리 (선택)" />
@@ -157,7 +155,6 @@ body.is-playing .ph-avatar-btn {
       <div style="font-size:12px;color:#cbd5e1;margin-bottom:16px;" id="winModeLabel">-</div>
       <button type="button" class="btn-primary" id="btnRedraw">🔁 다시 추첨하기</button>
       <button type="button" class="btn-secondary" id="btnCloseWin" style="width:100%;margin-top:8px;">닫기</button>
-      <a class="btn-secondary" href="./index.html" style="width:100%;margin-top:8px;text-decoration:none;display:flex;align-items:center;justify-content:center;">🏠 종료 / 다른 게임</a>
     </div>
   </div>
   <div class="toast" id="toast"></div>
@@ -412,7 +409,6 @@ body.is-playing .ph-avatar-btn {
       if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       if (channel) { try{sbClient.removeChannel(channel);}catch(_){} }
       isDrawHost = Boolean(asHost);
-      if (window.PartyHubSync) window.PartyHubSync.saveActiveRoom({ file: "draw.html", name: "랜덤 추첨기", room: code, nick: myNick || "", playerId: drawClientId, role: isDrawHost ? "방장" : "참가자", status: "대기중", count: 1 });
       clockOffsetMs = 0; bestRttMs = Infinity;
       channel = sbClient.channel(`draw-room-${code}`, { config: { broadcast: { self: false } } });
       channel.on("broadcast", { event: "clock_ping" }, ({ payload }) => {
@@ -497,29 +493,7 @@ body.is-playing .ph-avatar-btn {
     }
     document.addEventListener("visibilitychange", _onDrResume);
     window.addEventListener("pageshow", _onDrResume);
-    window.addEventListener("focus", _onDrResume);
-  
-
-      // === SOLO MODE (inside main IIFE scope) ===
-      const _btnFillBots = document.getElementById("btnFillBots");
-      if (_btnFillBots) {
-        _btnFillBots.addEventListener("click", () => {
-          const el = document.getElementById("inpNames");
-          if (el) {
-            el.value = "나, 🤖 봇민수, 🤖 봇지민, 🤖 봇현우, 🤖 봇수현";
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-            if (typeof parseNames === "function") {
-              const names = parseNames();
-              const cntEl = document.getElementById("countLabel");
-              if (cntEl) cntEl.textContent = names.length + "명";
-            }
-            if (typeof drawPreview === "function") drawPreview();
-            toast("🤖 봇 4명을 채웠습니다! 추첨 시작을 누르세요.");
-          }
-        });
-      }
-
-    })();
+  })();
   </script>
 
   <canvas id="drawStageFx" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:260;"></canvas>
@@ -602,33 +576,5 @@ body.is-playing .ph-avatar-btn {
     requestAnimationFrame(tick);
   })();
   </script>
-  <script>
-    if (window.PartyHubSync) {
-      window.PartyHubSync.autoResumeIfRequested({ inputSel: "#inpRoomCode", btnSel: "#btnJoinRoom" });
-    }
-  </script>
-  
-
-<!-- PH_ROLE_SPLIT_WIRING -->
-<script>
-  (function () {
-    if (!window.PartyHubSync || typeof window.PartyHubSync.initRoleSplit !== "function") return;
-    window.PartyHubSync.initRoleSplit({"hostOnly": ["#modeTabs", "#btnStartDraw"], "guestWaitTarget": ".setup-card", "guestResultTarget": "#resultOverlay", "guestWaitText": "🙋 참가자 모드 · 방장이 게임을 시작하길 기다리는 중...", "guestResultText": "🙋 방장이 다음 라운드를 시작하길 기다리는 중...", "defaultRole": "none"});
-    function bindRole(sels, role) {
-      sels.forEach(function (sel) {
-        var el = document.querySelector(sel);
-        if (!el) return;
-        el.addEventListener("click", function () {
-          window.PartyHubSync.setRoleView(role);
-        });
-      });
-    }
-    bindRole(["#btnHostRoom"], "host");
-    bindRole(["#btnJoinRoom"], "guest");
-    bindRole([], "solo");
-    bindRole([], "none");
-  })();
-</script>
-<!-- /PH_ROLE_SPLIT_WIRING -->
 </body>
 </html>
